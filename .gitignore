@@ -1,0 +1,6 @@
+# Local working docs (specs, plans); not tracked
+docs/superpowers/
+
+# Editors and OS
+.idea/
+.DS_Store
