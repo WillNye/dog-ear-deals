@@ -1,4 +1,4 @@
-"""Kobo device pairing and token refresh, ported from the source app's `kobo.py`. Upstream bodies are never
+"""Kobo device pairing, token refresh and library sync, ported from the source app's `kobo.py`. Upstream bodies are never
 surfaced. The proxy is stateless: the device identity comes in as args and goes back out in the result."""
 
 import base64
@@ -7,12 +7,15 @@ import re
 import secrets
 import string
 import urllib.parse
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 
 from dogear_proxy.http_client import HttpClient
-from dogear_proxy.schemas import KoboTokens
+from dogear_proxy.retailers import LibraryPage
+from dogear_proxy.schemas import BookFormat, KoboTokens, LibraryItem, LibraryRetailer
 from dogear_proxy.stream import OpError
 
 STORE_HOST = "storeapi.kobo.com"
@@ -213,3 +216,122 @@ async def refresh_access_token(http: HttpClient, tokens: KoboTokens) -> KoboToke
         )
     except (ValueError, AttributeError, TypeError, KeyError) as exc:
         raise _unexpected() from exc
+
+
+SYNC_URL = f"{STORE_API}/v1/library/sync"
+SYNC_PARAMS = {"DownloadUrlFilter": "Generic", "PrioritizeRecentReads": "false"}
+_EXPIRED = "Kobo session expired"
+# Entitlement metadata key -> the library item's retailer and format (KoboEbook / KoboAudiobook).
+_ENTITLEMENT_KINDS: tuple[tuple[str, LibraryRetailer, BookFormat], ...] = (
+    ("BookMetadata", "kobo_ebook", "ebook"),
+    ("AudiobookMetadata", "kobo_audiobook", "audiobook"),
+)
+
+
+def cover_url(image_id: str) -> str:
+    """Kobo returns only an ImageId; covers come from a stable CDN template (kobo.py `_kobo_cover_url`)."""
+    return f"https://cdn.kobo.com/book-images/{image_id}/image.jpg"
+
+
+def author_names(contributors: Any) -> list[str]:
+    """kobo.py `_author_names`: one comma-separated string, or a list of strings or `{Name|name}` objects."""
+    if not contributors:
+        return []
+    if isinstance(contributors, str):
+        return [c.strip() for c in contributors.split(",") if c.strip()]
+    names: list[str] = []
+    if isinstance(contributors, list):
+        for c in contributors:
+            if isinstance(c, dict):
+                name = c.get("Name") or c.get("name")
+                if isinstance(name, str) and name:
+                    names.append(name)
+            elif isinstance(c, str):
+                names.append(c)
+    return names
+
+
+def _library_items(entry: Any) -> list[LibraryItem]:
+    """Items from one sync entry. Like the source, only `NewEntitlement`/`ChangedEntitlement` entries count (sync
+    also sends e.g. `ChangedProductMetadata`, `ChangedReadingState`), and a product needs a `Title`."""
+    if not isinstance(entry, dict):
+        return []
+    entitlement = entry.get("NewEntitlement") or entry.get("ChangedEntitlement")
+    if not isinstance(entitlement, dict):
+        return []
+    items = []
+    for key, retailer, book_format in _ENTITLEMENT_KINDS:
+        product = entitlement.get(key)
+        if not isinstance(product, dict) or not isinstance(product.get("Title"), str) or not product["Title"]:
+            continue
+        image_id = product.get("ImageId")
+        items.append(
+            LibraryItem(
+                retailer=retailer,
+                format=book_format,
+                title=product["Title"],
+                authors=", ".join(author_names(product.get("Contributors") or product.get("ContributorRoles"))),
+                ebook_asin=None,
+                audiobook_isbn=None,
+                image_url=cover_url(image_id) if isinstance(image_id, str) and image_id else None,
+            )
+        )
+    return items
+
+
+class KoboSession:
+    """The op's Kobo tokens. On a 401 the access token is refreshed once and the request retried; the refreshed
+    tokens (with the rotated refresh token) go to `on_refresh` before any further request. A second 401 is
+    `auth_expired`."""
+
+    def __init__(
+        self, http: HttpClient, tokens: KoboTokens, on_refresh: Callable[[KoboTokens], Awaitable[None]]
+    ) -> None:
+        self.http = http
+        self.tokens = tokens
+        self._on_refresh = on_refresh
+        self._refreshed = False
+
+    async def _sync_request(self, sync_token: str) -> httpx.Response:
+        return await _send(
+            self.http,
+            "GET",
+            SYNC_URL,
+            params=SYNC_PARAMS,
+            headers={
+                **_HEADERS,
+                "Accept": "application/json",
+                "Authorization": f"Bearer {self.tokens.access_token}",
+                "x-kobo-synctoken": sync_token,
+            },
+        )
+
+    async def library_page(self, sync_token: str) -> LibraryPage[str]:
+        """One `/v1/library/sync` page. `sync_token` is "" for the first page; the next one comes from the
+        `x-kobo-synctoken` response header, and there is more while `x-kobo-sync` is `continue`. Unlike the source,
+        a failed page is an error, not the silent end of the library."""
+        resp = await self._sync_request(sync_token)
+        if resp.status_code == 401:
+            if self._refreshed:
+                raise OpError("auth_expired", _EXPIRED, upstream_status=401)
+            self._refreshed = True
+            self.tokens = await refresh_access_token(self.http, self.tokens)
+            await self._on_refresh(self.tokens)
+            resp = await self._sync_request(sync_token)
+        status = resp.status_code
+        if status in _AUTH_REJECTED:
+            raise OpError("auth_expired", _EXPIRED, upstream_status=status)
+        if not resp.is_success:
+            raise _unavailable(status)
+        try:
+            entries = resp.json()
+        except ValueError as exc:
+            raise _unexpected() from exc
+        if not isinstance(entries, list):
+            raise _unexpected()
+        next_token = resp.headers.get("x-kobo-synctoken", "")
+        more = resp.headers.get("x-kobo-sync", "").lower() == "continue"
+        if more and (not next_token or next_token == sync_token):  # no new token: continuing would loop forever
+            raise _unexpected()
+        items = [item for entry in entries for item in _library_items(entry)]
+        return LibraryPage(items=items, next=next_token, more=more)

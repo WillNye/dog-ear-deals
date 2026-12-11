@@ -359,6 +359,81 @@
       ],
       "type": "object"
     },
+    "LibraryArgs": {
+      "additionalProperties": false,
+      "description": "Library ops take no args (Plan 1 has no incremental `since`).",
+      "properties": {},
+      "type": "object"
+    },
+    "LibraryItem": {
+      "description": "One owned book from a library op. `title` and `authors` are raw (normalization is the site's job);\n`authors` is comma-joined like the source app's `Book.authors`. ISBNs are digits only.",
+      "properties": {
+        "audiobookIsbn": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "authors": {
+          "type": "string"
+        },
+        "ebookAsin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "format": {
+          "enum": [
+            "audiobook",
+            "ebook"
+          ],
+          "type": "string"
+        },
+        "imageUrl": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retailer": {
+          "enum": [
+            "audible",
+            "kindle",
+            "chirp",
+            "librofm",
+            "kobo_ebook",
+            "kobo_audiobook"
+          ],
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "retailer",
+        "format",
+        "title",
+        "authors",
+        "ebookAsin",
+        "audiobookIsbn",
+        "imageUrl"
+      ],
+      "type": "object"
+    },
     "LibroSignInArgs": {
       "additionalProperties": false,
       "properties": {

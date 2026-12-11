@@ -101,6 +101,8 @@ class OpContext:
     emit: Callable[[StreamLine], Awaitable[None]]
     deadline: float
     clock: Callable[[], float] = time.monotonic
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
+    """Waits that pace upstream requests go through `sleep`, so tests can run them on a fake clock."""
 
     def should_yield(self) -> bool:
         """True when less than 15 s of the op's budget remain: checkpoint and return `DoneLine` soon."""
@@ -119,6 +121,7 @@ async def run_op(
     heartbeat_s: float = 10.0,
     budget_s: float = 300.0,
     clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> AsyncIterator[bytes]:
     """Run `spec`'s handler and yield its NDJSON lines, with heartbeats whenever it is quiet for `heartbeat_s`."""
     try:
@@ -136,7 +139,7 @@ async def run_op(
         await queue.put(line)
 
     http = http_factory(spec.hosts(req.locale))
-    ctx = OpContext(locale=req.locale, http=http, emit=emit, deadline=clock() + budget_s, clock=clock)
+    ctx = OpContext(locale=req.locale, http=http, emit=emit, deadline=clock() + budget_s, clock=clock, sleep=sleep)
     task = asyncio.create_task(_run_handler(spec, args, tokens, ctx, req.cursor, queue))
     try:
         while True:

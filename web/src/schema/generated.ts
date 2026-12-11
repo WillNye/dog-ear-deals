@@ -144,6 +144,29 @@ export interface KoboTokens {
   userKey: string;
 }
 /**
+ * Library ops take no args (Plan 1 has no incremental `since`).
+ *
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "LibraryArgs".
+ */
+export interface LibraryArgs {}
+/**
+ * One owned book from a library op. `title` and `authors` are raw (normalization is the site's job);
+ * `authors` is comma-joined like the source app's `Book.authors`. ISBNs are digits only.
+ *
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "LibraryItem".
+ */
+export interface LibraryItem {
+  audiobookIsbn: string | null;
+  authors: string;
+  ebookAsin: string | null;
+  format: "audiobook" | "ebook";
+  imageUrl: string | null;
+  retailer: "audible" | "kindle" | "chirp" | "librofm" | "kobo_ebook" | "kobo_audiobook";
+  title: string;
+}
+/**
  * This interface was referenced by `ProxySchema`'s JSON-Schema
  * via the `definition` "LibroSignInArgs".
  */

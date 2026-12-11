@@ -73,3 +73,20 @@ class KoboTokens(CamelModel):
     user_key: str
     user_id: str
     user_email: str | None = None
+
+
+LibraryRetailer = Literal["audible", "kindle", "chirp", "librofm", "kobo_ebook", "kobo_audiobook"]
+BookFormat = Literal["audiobook", "ebook"]
+
+
+class LibraryItem(CamelModel):
+    """One owned book from a library op. `title` and `authors` are raw (normalization is the site's job);
+    `authors` is comma-joined like the source app's `Book.authors`. ISBNs are digits only."""
+
+    retailer: LibraryRetailer
+    format: BookFormat
+    title: str
+    authors: str
+    ebook_asin: str | None
+    audiobook_isbn: str | None
+    image_url: str | None

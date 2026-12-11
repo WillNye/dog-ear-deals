@@ -21,7 +21,8 @@ from dogear_proxy.ops.auth_ops import (
     LibroSignInArgs,
     RegisterArgs,
 )
-from dogear_proxy.schemas import AmazonTokens, ChirpTokens, KoboTokens, LibroTokens, OpRequest
+from dogear_proxy.ops.library_ops import LibraryArgs
+from dogear_proxy.schemas import AmazonTokens, ChirpTokens, KoboTokens, LibraryItem, LibroTokens, OpRequest
 from dogear_proxy.stream import (
     CheckpointLine,
     DoneLine,
@@ -62,6 +63,8 @@ MODELS: list[tuple[type[BaseModel], Mode]] = [
     (LibroSignInArgs, "validation"),
     (KoboActivateStartArgs, "validation"),
     (KoboActivatePollArgs, "validation"),
+    (LibraryItem, "serialization"),
+    (LibraryArgs, "validation"),
 ]
 
 
