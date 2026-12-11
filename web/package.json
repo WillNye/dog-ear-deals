@@ -13,9 +13,11 @@
     "gen:schema": "node scripts/gen-schema.mjs"
   },
   "dependencies": {
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
     "react": "^19",
     "react-dom": "^19",
-    "react-router-dom": "^7"
+    "react-router-dom": "^7",
+    "workbox-precaching": "^7.4.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -33,6 +35,9 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.75.0",
     "vite": "^8.4.2",
-    "vitest": "^5.1.2"
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2",
+    "workbox-build": "^7.4.1",
+    "workbox-window": "^7.4.1"
   }
 }

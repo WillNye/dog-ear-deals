@@ -3,8 +3,17 @@ import { sha256Hex } from "./contentHash";
 import { parseNdjson } from "./ndjson";
 import { SessionError, type SessionManager } from "./session";
 
+/** Things the transport handles internally, reported for diagnostics (the lab's tallies). */
+export type TransportEvent = { type: "heartbeat" } | { type: "resume"; attempt: number };
+
+export interface OpOptions {
+  signal?: AbortSignal;
+  /** Called for each heartbeat line (which is not yielded) and before each resume attempt. */
+  onEvent?: (e: TransportEvent) => void;
+}
+
 export interface Transport {
-  op(req: OpRequest, opts?: { signal?: AbortSignal }): AsyncIterable<StreamLine>;
+  op(req: OpRequest, opts?: OpOptions): AsyncIterable<StreamLine>;
 }
 
 export interface ProxyTransportOptions {
@@ -63,10 +72,12 @@ export class ProxyTransport implements Transport {
    * idempotent. If a `tokens` line arrived, resumes send the updated tokens.
    *
    * Abort: when `signal` aborts, iteration ends quietly (no error line, no
-   * throw, no resume).
+   * throw, no resume). `onEvent` sees the swallowed heartbeats and each
+   * resume attempt.
    */
-  async *op(req: OpRequest, opts?: { signal?: AbortSignal }): AsyncIterable<StreamLine> {
+  async *op(req: OpRequest, opts?: OpOptions): AsyncIterable<StreamLine> {
     const signal = opts?.signal;
+    const onEvent = opts?.onEvent;
     const doFetch = this.opts.fetch ?? fetch;
     const sleep = this.opts.sleep ?? defaultSleep;
     const backoffMs = this.opts.backoffMs ?? 500;
@@ -117,7 +128,10 @@ export class ProxyTransport implements Transport {
         if (res.ok && res.body) {
           for await (const raw of parseNdjson(res.body, signal)) {
             const line = raw as StreamLine;
-            if (line.type === "heartbeat") continue;
+            if (line.type === "heartbeat") {
+              onEvent?.({ type: "heartbeat" });
+              continue;
+            }
             if (line.type === "checkpoint") {
               cursor = line.cursor;
               resumes = 0; // progress earns a fresh resume budget
@@ -148,6 +162,7 @@ export class ProxyTransport implements Transport {
         return;
       }
       resumes += 1;
+      onEvent?.({ type: "resume", attempt: resumes });
       await sleep(backoffMs * resumes, signal);
     }
   }

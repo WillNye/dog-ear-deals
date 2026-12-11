@@ -62,6 +62,16 @@ describe("ProxyTransport", () => {
     expect(h["x-amz-content-sha256"]).toBe(await sha256Hex(calls[0].body as string));
   });
 
+  it("reports swallowed heartbeats and resume attempts to onEvent", async () => {
+    const { t } = setup((_i, n) =>
+      n === 0 ? ok(nd({ type: "heartbeat" }, item("A"))) : ok(nd({ type: "heartbeat" }, done)),
+    );
+    const events: string[] = [];
+    const out = await collect(t.op(REQ, { onEvent: (e) => events.push(e.type) }));
+    expect(out.map((l) => l.type)).toEqual(["item", "done"]);
+    expect(events).toEqual(["heartbeat", "resume", "heartbeat"]);
+  });
+
   it("resumes from last checkpoint after a dropped stream", async () => {
     const { t, bodies } = setup((_i, n) =>
       n === 0 ? ok(nd(item("A"), { type: "checkpoint", cursor: "c1" }, item("B"))) : ok(nd(item("B"), done)),

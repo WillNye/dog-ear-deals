@@ -1,4 +1,5 @@
 import { HashRouter, Route, Routes } from "react-router-dom";
+import LabPage from "./lab/LabPage";
 
 function Home() {
   return (
@@ -9,21 +10,12 @@ function Home() {
   );
 }
 
-function Lab() {
-  return (
-    <main>
-      <h1>Lab</h1>
-      <p>Placeholder until Task 13.</p>
-    </main>
-  );
-}
-
 export default function App() {
   return (
     <HashRouter>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/lab" element={<Lab />} />
+        <Route path="/lab" element={<LabPage />} />
       </Routes>
     </HashRouter>
   );
