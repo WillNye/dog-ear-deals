@@ -15,7 +15,9 @@ ErrorCode = Literal[
 class CamelModel(BaseModel):
     """Base model: snake_case in Python, camelCase on the wire; either is accepted on input."""
 
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+    model_config = ConfigDict(
+        alias_generator=to_camel, populate_by_name=True, json_schema_serialization_defaults_required=True
+    )
 
 
 class OpArgs(CamelModel):

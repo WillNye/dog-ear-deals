@@ -1,0 +1,136 @@
+// Generated from schemas/proxy.schema.json. Do not edit.
+
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "StreamLine".
+ */
+export type StreamLine =
+  ItemLine | ProgressLine | TokensLine | WarningLine | CheckpointLine | HeartbeatLine | DoneLine | ErrorLine;
+
+export interface ProxySchema {
+  [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "CheckpointLine".
+ */
+export interface CheckpointLine {
+  cursor: string;
+  type: "checkpoint";
+}
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "DoneLine".
+ */
+export interface DoneLine {
+  retryAfterMs: number | null;
+  state: {
+    [k: string]: unknown;
+  } | null;
+  type: "done";
+}
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "ErrorLine".
+ */
+export interface ErrorLine {
+  code: "auth_expired" | "throttled" | "upstream_error" | "bad_request" | "unknown_op" | "session_invalid" | "disabled";
+  message: string;
+  retryable: boolean;
+  type: "error";
+}
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "FxResponse".
+ */
+export interface FxResponse {
+  date: string;
+  /**
+   * Units of each currency per 1 EUR
+   */
+  perEur: {
+    [k: string]: number;
+  };
+}
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "HeartbeatLine".
+ */
+export interface HeartbeatLine {
+  type: "heartbeat";
+}
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "ItemLine".
+ */
+export interface ItemLine {
+  data: {
+    [k: string]: unknown;
+  };
+  type: "item";
+}
+/**
+ * The `/v1/op` envelope. It is not versioned (only each op's `v` is), and the site and proxy deploy in
+ * either order, so unknown top-level fields are ignored. Op args, by contrast, forbid unknown keys.
+ *
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "OpRequest".
+ */
+export interface OpRequest {
+  args?: {
+    [k: string]: unknown;
+  };
+  cursor?: string | null;
+  locale: "us" | "ca" | "uk" | "au" | "fr" | "de" | "it" | "es" | "jp" | "in" | "br";
+  op: string;
+  tokens?: {
+    [k: string]: {
+      [k: string]: unknown;
+    };
+  };
+  v: number;
+}
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "ProgressLine".
+ */
+export interface ProgressLine {
+  done: number;
+  total: number | null;
+  type: "progress";
+}
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "SessionRequest".
+ */
+export interface SessionRequest {
+  turnstileToken: string;
+}
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "SessionResponse".
+ */
+export interface SessionResponse {
+  expiresAt: number;
+  session: string;
+}
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "TokensLine".
+ */
+export interface TokensLine {
+  provider: "amazon" | "chirp" | "librofm" | "kobo";
+  tokens: {
+    [k: string]: unknown;
+  };
+  type: "tokens";
+}
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "WarningLine".
+ */
+export interface WarningLine {
+  code: string;
+  message: string;
+  type: "warning";
+}

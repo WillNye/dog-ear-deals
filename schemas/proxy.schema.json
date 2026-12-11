@@ -1,0 +1,352 @@
+{
+  "$defs": {
+    "CheckpointLine": {
+      "properties": {
+        "cursor": {
+          "type": "string"
+        },
+        "type": {
+          "const": "checkpoint",
+          "default": "checkpoint",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "cursor"
+      ],
+      "type": "object"
+    },
+    "DoneLine": {
+      "properties": {
+        "retryAfterMs": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "state": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "const": "done",
+          "default": "done",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "retryAfterMs",
+        "state"
+      ],
+      "type": "object"
+    },
+    "ErrorLine": {
+      "properties": {
+        "code": {
+          "enum": [
+            "auth_expired",
+            "throttled",
+            "upstream_error",
+            "bad_request",
+            "unknown_op",
+            "session_invalid",
+            "disabled"
+          ],
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "type": {
+          "const": "error",
+          "default": "error",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "code",
+        "message",
+        "retryable"
+      ],
+      "type": "object"
+    },
+    "FxResponse": {
+      "properties": {
+        "date": {
+          "type": "string"
+        },
+        "perEur": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Units of each currency per 1 EUR",
+          "type": "object"
+        }
+      },
+      "required": [
+        "date",
+        "perEur"
+      ],
+      "type": "object"
+    },
+    "HeartbeatLine": {
+      "properties": {
+        "type": {
+          "const": "heartbeat",
+          "default": "heartbeat",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "ItemLine": {
+      "properties": {
+        "data": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "type": {
+          "const": "item",
+          "default": "item",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "data"
+      ],
+      "type": "object"
+    },
+    "OpRequest": {
+      "description": "The `/v1/op` envelope. It is not versioned (only each op's `v` is), and the site and proxy deploy in\neither order, so unknown top-level fields are ignored. Op args, by contrast, forbid unknown keys.",
+      "properties": {
+        "args": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "cursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "locale": {
+          "enum": [
+            "us",
+            "ca",
+            "uk",
+            "au",
+            "fr",
+            "de",
+            "it",
+            "es",
+            "jp",
+            "in",
+            "br"
+          ],
+          "type": "string"
+        },
+        "op": {
+          "type": "string"
+        },
+        "tokens": {
+          "additionalProperties": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "propertyNames": {
+            "enum": [
+              "amazon",
+              "chirp",
+              "librofm",
+              "kobo"
+            ]
+          },
+          "type": "object"
+        },
+        "v": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "op",
+        "v",
+        "locale"
+      ],
+      "type": "object"
+    },
+    "ProgressLine": {
+      "properties": {
+        "done": {
+          "type": "integer"
+        },
+        "total": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "const": "progress",
+          "default": "progress",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "done",
+        "total"
+      ],
+      "type": "object"
+    },
+    "SessionRequest": {
+      "properties": {
+        "turnstileToken": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "turnstileToken"
+      ],
+      "type": "object"
+    },
+    "SessionResponse": {
+      "properties": {
+        "expiresAt": {
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "session",
+        "expiresAt"
+      ],
+      "type": "object"
+    },
+    "StreamLine": {
+      "discriminator": {
+        "mapping": {
+          "checkpoint": "#/$defs/CheckpointLine",
+          "done": "#/$defs/DoneLine",
+          "error": "#/$defs/ErrorLine",
+          "heartbeat": "#/$defs/HeartbeatLine",
+          "item": "#/$defs/ItemLine",
+          "progress": "#/$defs/ProgressLine",
+          "tokens": "#/$defs/TokensLine",
+          "warning": "#/$defs/WarningLine"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ItemLine"
+        },
+        {
+          "$ref": "#/$defs/ProgressLine"
+        },
+        {
+          "$ref": "#/$defs/TokensLine"
+        },
+        {
+          "$ref": "#/$defs/WarningLine"
+        },
+        {
+          "$ref": "#/$defs/CheckpointLine"
+        },
+        {
+          "$ref": "#/$defs/HeartbeatLine"
+        },
+        {
+          "$ref": "#/$defs/DoneLine"
+        },
+        {
+          "$ref": "#/$defs/ErrorLine"
+        }
+      ]
+    },
+    "TokensLine": {
+      "properties": {
+        "provider": {
+          "enum": [
+            "amazon",
+            "chirp",
+            "librofm",
+            "kobo"
+          ],
+          "type": "string"
+        },
+        "tokens": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "type": {
+          "const": "tokens",
+          "default": "tokens",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "provider",
+        "tokens"
+      ],
+      "type": "object"
+    },
+    "WarningLine": {
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "type": {
+          "const": "warning",
+          "default": "warning",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "code",
+        "message"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}
