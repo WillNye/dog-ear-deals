@@ -181,7 +181,8 @@
             "bad_request",
             "unknown_op",
             "session_invalid",
-            "disabled"
+            "disabled",
+            "rate_limited"
           ],
           "type": "string"
         },

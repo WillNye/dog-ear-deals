@@ -76,7 +76,15 @@ export interface DoneLine {
  * via the `definition` "ErrorLine".
  */
 export interface ErrorLine {
-  code: "auth_expired" | "throttled" | "upstream_error" | "bad_request" | "unknown_op" | "session_invalid" | "disabled";
+  code:
+    | "auth_expired"
+    | "throttled"
+    | "upstream_error"
+    | "bad_request"
+    | "unknown_op"
+    | "session_invalid"
+    | "disabled"
+    | "rate_limited";
   message: string;
   retryable: boolean;
   type: "error";

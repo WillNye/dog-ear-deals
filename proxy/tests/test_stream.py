@@ -329,3 +329,17 @@ def test_system_ping_is_registered() -> None:
     spec = lookup("system.ping", 1)
     assert spec.provider is None
     assert spec.hosts("us") == frozenset()
+
+
+async def test_system_ping_ends_with_more_when_out_of_budget() -> None:
+    now = [0.0]
+
+    def clock() -> float:
+        now[0] += 100.0  # every budget check moves the clock on
+        return now[0]
+
+    spec = lookup("system.ping", 1)
+    req = OpRequest(op="system.ping", v=1, locale="us", args={"count": 5})
+    lines = [json.loads(c) for c in await collect(spec, req, budget_s=300, clock=clock)]
+    assert lines[-2]["type"] == "checkpoint"
+    assert lines[-1] == {"type": "done", "state": {"more": True}}

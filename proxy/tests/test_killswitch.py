@@ -188,9 +188,61 @@ def test_check_over_budget_kills(env: Env) -> None:
     env.block_flow(BLOCK_V4, BLOCK_V6)
     env.concurrency(0)
     env.ssm_put("true")
-    env.publish("Dog-Ear Deals proxy disabled: month-to-date estimate $5.33")
+    env.publish(
+        "Dog-Ear Deals proxy disabled: month-to-date estimate $5.33 is at or above the $4.00 budget. Still over "
+        "budget; enable has no lasting effect until next month or a higher BUDGET_USD"
+    )
     result = ks.handler({"action": "check"}, None)
-    assert result["ok"] is True and result["killed"] is True
+    assert result["ok"] is True and result["killed"] is True and result["notified"] is True
+    env.verify()
+
+
+def test_check_over_budget_when_already_killed_is_silent(env: Env) -> None:
+    env.metrics(3_200_000_000, 10)
+    env.get_ipset("dogear-v4", "id4", "IPV4", BLOCK_V4)
+    env.update_ipset("dogear-v4", "id4", BLOCK_V4)
+    env.get_ipset("dogear-v6", "id6", "IPV6", BLOCK_V6)
+    env.update_ipset("dogear-v6", "id6", BLOCK_V6)
+    env.concurrency(0)
+    env.ssm_put("true")
+    # No publish queued: the Stubber rejects any sns.publish call, which would show up as a failed notify step.
+    result = ks.handler({"action": "check"}, None)
+    assert result == {"ok": True, "notified": False, "killed": True, "estimate_usd": 5.33}
+    env.verify()
+
+
+def test_check_after_manual_enable_rekills_and_notifies_once(env: Env) -> None:
+    # Hour 1 after enable: the IP sets are empty, so the check re-kills and sends one notice.
+    env.metrics(3_200_000_000, 10)
+    env.block_flow(BLOCK_V4, BLOCK_V6)
+    env.concurrency(0)
+    env.ssm_put("true")
+    env.publish()
+    assert ks.handler({"action": "check"}, None)["notified"] is True
+    env.verify()
+    # Hour 2: still over budget and already blocking, so no second notice.
+    env.metrics(3_200_000_000, 10)
+    env.get_ipset("dogear-v4", "id4", "IPV4", BLOCK_V4)
+    env.update_ipset("dogear-v4", "id4", BLOCK_V4)
+    env.get_ipset("dogear-v6", "id6", "IPV6", BLOCK_V6)
+    env.update_ipset("dogear-v6", "id6", BLOCK_V6)
+    env.concurrency(0)
+    env.ssm_put("true")
+    assert ks.handler({"action": "check"}, None)["notified"] is False
+    env.verify()
+
+
+def test_check_notifies_when_prior_state_unknown(env: Env) -> None:
+    # If an IP set cannot be read, the kill is not known to be in place already, so the notice still goes out.
+    env.metrics(3_200_000_000, 10)
+    env.waf.add_client_error("get_ip_set", "WAFInternalErrorException")
+    env.get_ipset("dogear-v6", "id6", "IPV6", BLOCK_V6)
+    env.update_ipset("dogear-v6", "id6", BLOCK_V6)
+    env.concurrency(0)
+    env.ssm_put("true")
+    env.publish()
+    result = ks.handler({"action": "check"}, None)
+    assert result["notified"] is True and result["failed"] == ["ipset_v4"]
     env.verify()
 
 
@@ -251,7 +303,13 @@ def test_status(env: Env) -> None:
     )
     env.metrics(0, 0)
     result = ks.handler({"action": "status"}, None)
-    assert result == {"ipsets_blocking": True, "concurrency": 0, "disabled_param": "true", "estimate_usd": 0.0}
+    assert result == {
+        "ipsets_blocking": True,
+        "concurrency": 0,
+        "disabled_param": "true",
+        "estimate_usd": 0.0,
+        "budget_usd": 4.0,
+    }
     env.verify()
 
 
@@ -323,6 +381,7 @@ def test_status_survives_ssm_failure(env: Env) -> None:
         "concurrency": None,
         "disabled_param": None,
         "estimate_usd": None,
+        "budget_usd": 4.0,
     }
 
 

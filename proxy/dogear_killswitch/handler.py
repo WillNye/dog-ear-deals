@@ -61,7 +61,8 @@ def _log(action: str, outcome: str, failed: list[str] | None = None) -> None:
     print(json.dumps({"action": action, "outcome": outcome, "failed": failed or []}))
 
 
-def _set_ip_set(c: Clients, name: str, ip_id: str, addresses: list[str]) -> None:
+def _set_ip_set(c: Clients, name: str, ip_id: str, addresses: list[str]) -> list[str]:
+    """Sets the IP set's addresses and returns the addresses it held before."""
     for attempt in range(LOCK_RETRIES + 1):
         current = c.wafv2.get_ip_set(Name=name, Scope="CLOUDFRONT", Id=ip_id)
         try:
@@ -72,15 +73,22 @@ def _set_ip_set(c: Clients, name: str, ip_id: str, addresses: list[str]) -> None
                 Addresses=addresses,
                 LockToken=current["LockToken"],
             )
-            return
+            return list(current["IPSet"]["Addresses"])
         except c.wafv2.exceptions.WAFOptimisticLockException:
             if attempt == LOCK_RETRIES:
                 raise
+    raise AssertionError("unreachable")
 
 
-def _apply(c: Clients, *, block: bool, reason: str) -> dict[str, Any]:
+def _apply(c: Clients, *, block: bool, reason: str, quiet_if_already_blocking: bool = False) -> dict[str, Any]:
+    """Applies (block=True) or clears every kill control, then notifies.
+
+    With quiet_if_already_blocking, the notice is skipped when both IP sets were already blocking before this call,
+    so a repeated kill of an already-killed proxy sends no e-mail. The steps still run (they are idempotent).
+    """
     env = os.environ
     failed: list[str] = []
+    prior: dict[str, list[str]] = {}
 
     def step(name: str, fn: Callable[[], object]) -> None:
         try:
@@ -88,14 +96,12 @@ def _apply(c: Clients, *, block: bool, reason: str) -> dict[str, Any]:
         except Exception:  # noqa: BLE001 - best-effort: every step must be attempted
             failed.append(name)
 
-    step(
-        "ipset_v4",
-        lambda: _set_ip_set(c, env["IPSET_V4_NAME"], env["IPSET_V4_ID"], BLOCK_V4 if block else []),
-    )
-    step(
-        "ipset_v6",
-        lambda: _set_ip_set(c, env["IPSET_V6_NAME"], env["IPSET_V6_ID"], BLOCK_V6 if block else []),
-    )
+    def set_ip(key: str, addresses: list[str]) -> None:
+        prior[key] = _set_ip_set(c, env[f"IPSET_{key}_NAME"], env[f"IPSET_{key}_ID"], addresses)
+
+    step("ipset_v4", lambda: set_ip("V4", BLOCK_V4 if block else []))
+    step("ipset_v6", lambda: set_ip("V6", BLOCK_V6 if block else []))
+    already_blocking = all(len(prior.get(key, [])) > 0 for key in ("V4", "V6"))
 
     def set_concurrency() -> None:
         name = env["PROXY_FUNCTION_NAME"]
@@ -117,14 +123,18 @@ def _apply(c: Clients, *, block: bool, reason: str) -> dict[str, Any]:
     message = f"Dog-Ear Deals proxy disabled: {reason}" if block else f"Dog-Ear Deals proxy enabled: {reason}"
     if failed:
         message += f" (failed steps: {', '.join(failed)})"
-    step("notify", lambda: c.sns.publish(TopicArn=env["NOTICES_TOPIC_ARN"], Message=message))
+    notify = not (quiet_if_already_blocking and already_blocking)
+    if notify:
+        step("notify", lambda: c.sns.publish(TopicArn=env["NOTICES_TOPIC_ARN"], Message=message))
 
     action = "kill" if block else "enable"
+    result: dict[str, Any] = {"ok": not failed}
     if failed:
-        _log(action, "partial_failure", failed)
-        return {"ok": False, "failed": failed}
-    _log(action, "ok")
-    return {"ok": True}
+        result["failed"] = failed
+    if quiet_if_already_blocking:
+        result["notified"] = notify
+    _log(action, "partial_failure" if failed else "ok", failed)
+    return result
 
 
 def _month_to_date(c: Clients) -> tuple[float, int]:
@@ -175,7 +185,13 @@ def _check(c: Clients) -> dict[str, Any]:
         return {"ok": False, "error": "metrics_unavailable"}
     budget = float(os.environ["BUDGET_USD"])
     if estimate >= budget:
-        result = _apply(c, block=True, reason=f"month-to-date estimate ${estimate:.2f}")
+        # Also re-kills after a manual enable while still over budget: the cap is a cap. The notice goes out once per
+        # kill (skipped while the IP sets were already blocking), not every hour.
+        reason = (
+            f"month-to-date estimate ${estimate:.2f} is at or above the ${budget:.2f} budget. Still over budget; "
+            "enable has no lasting effect until next month or a higher BUDGET_USD"
+        )
+        result = _apply(c, block=True, reason=reason, quiet_if_already_blocking=True)
         return {**result, "killed": True, "estimate_usd": round(estimate, 2)}
     _log("check", "under_budget")
     return {"ok": True, "killed": False, "estimate_usd": round(estimate, 2)}
@@ -214,6 +230,7 @@ def _status(c: Clients) -> dict[str, Any]:
         "concurrency": concurrency,
         "disabled_param": disabled,
         "estimate_usd": estimate,
+        "budget_usd": float(env["BUDGET_USD"]),
     }
 
 

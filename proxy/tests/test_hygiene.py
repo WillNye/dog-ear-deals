@@ -131,7 +131,7 @@ def test_run_sh_disables_access_log() -> None:
     exec_lines = [line for line in RUN_SH.read_text().splitlines() if line.startswith("exec ")]
     assert len(exec_lines) == 1
     argv = shlex.split(exec_lines[0])
-    assert argv[:4] == ["exec", "python", "-m", "uvicorn"]
+    assert argv[:4] == ["exec", "python3", "-m", "uvicorn"]
     assert "--no-access-log" in argv
     assert "--access-log" not in argv
     assert "--log-level" not in argv or argv[argv.index("--log-level") + 1] not in ("debug", "trace")

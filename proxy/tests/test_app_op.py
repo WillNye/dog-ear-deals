@@ -193,6 +193,21 @@ async def test_unknown_args_field_is_bad_request_line() -> None:
     assert ndjson(resp) == [{"type": "error", "code": "bad_request", "message": "invalid args", "retryable": False}]
 
 
+@pytest.mark.parametrize("args", [{"count": 5, "delayMs": 24_001}, {"count": 20, "delayMs": 30_000}])
+async def test_ping_total_duration_over_cap_is_bad_request(args: dict[str, Any]) -> None:
+    async with app_client() as client:
+        resp = await client.post("/v1/op", json=op_body(args=args), headers=SESSION)
+    assert resp.status_code == 200
+    assert ndjson(resp) == [{"type": "error", "code": "bad_request", "message": "invalid args", "retryable": False}]
+
+
+def test_ping_total_duration_at_cap_is_accepted() -> None:
+    from dogear_proxy.ops.system import PingArgs
+
+    assert PingArgs.model_validate({"count": 4, "delayMs": 30_000}).delay_ms == 30_000
+    assert PingArgs.model_validate({"count": 20, "delayMs": 6_000}).count == 20
+
+
 async def test_unknown_route_and_method_are_generic_bad_request() -> None:
     async with app_client() as client:
         missing = await client.get("/nope?password=hunter2-SENTINEL")
