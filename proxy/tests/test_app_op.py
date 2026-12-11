@@ -156,7 +156,6 @@ async def test_body_at_exact_limit_is_accepted() -> None:
     "content",
     [
         b'{"op":"chirp.signIn","v":"notanint","password":"hunter2-SENTINEL"}',
-        b'{"op":"chirp.signIn","v":1,"locale":"us","args":{},"password":"hunter2-SENTINEL"}',
         b'{"op":"chirp.signIn","v":1,"locale":"xx-hunter2-SENTINEL"}',
         b'{"op":"chirp.signIn", "password":"hunter2-SENTINEL"',
         b'["hunter2-SENTINEL"]',
@@ -170,6 +169,27 @@ async def test_validation_error_does_not_echo(content: bytes, caplog: pytest.Log
     assert resp.json() == BAD_REQUEST
     assert "SENTINEL" not in resp.text
     assert "SENTINEL" not in caplog.text
+
+
+async def test_unknown_top_level_field_is_ignored(caplog: pytest.LogCaptureFixture) -> None:
+    """The envelope is not versioned, so a site deployed before the proxy may add fields: they are ignored."""
+    caplog.set_level(logging.DEBUG)
+    body = op_body(requestId="r-1", clientVersion="9.9.9", password="hunter2-SENTINEL")
+    async with app_client() as client:
+        resp = await client.post("/v1/op", json=body, headers=SESSION)
+    assert resp.status_code == 200
+    assert [line["type"] for line in ndjson(resp)] == ["item", "item", "done"]
+    assert "SENTINEL" not in resp.text
+    assert "SENTINEL" not in caplog.text
+
+
+async def test_unknown_args_field_is_bad_request_line() -> None:
+    async with app_client() as client:
+        resp = await client.post(
+            "/v1/op", json=op_body(args={"count": 1, "extra": "hunter2-SENTINEL"}), headers=SESSION
+        )
+    assert resp.status_code == 200
+    assert ndjson(resp) == [{"type": "error", "code": "bad_request", "message": "invalid args", "retryable": False}]
 
 
 async def test_unknown_route_and_method_are_generic_bad_request() -> None:

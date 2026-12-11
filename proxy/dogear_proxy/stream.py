@@ -6,7 +6,7 @@ neither counts as dropped, and the client resumes from its last checkpoint.
 
 import asyncio
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
@@ -14,7 +14,7 @@ import httpx
 from pydantic import Field, ValidationError
 
 from dogear_proxy.http_client import DisallowedRequest, HttpClient
-from dogear_proxy.logs import log_op_failure
+from dogear_proxy.logs import log_cleanup_timeout, log_op_failure
 from dogear_proxy.schemas import CamelModel, ErrorCode, Locale, OpRequest, Provider
 
 if TYPE_CHECKING:
@@ -22,6 +22,9 @@ if TYPE_CHECKING:
 
 YIELD_MARGIN_S = 15.0
 """`OpContext.should_yield()` turns True when less than this much of the op's budget remains."""
+
+CLEANUP_TIMEOUT_S = 5.0
+"""How long cleanup waits for a cancelled handler to stop before closing its HttpClient regardless."""
 
 _QUEUE_MAX = 64
 _CLEANUPS: set[asyncio.Task[None]] = set()  # strong refs, so a shielded cleanup is never garbage-collected
@@ -148,19 +151,58 @@ async def run_op(
     finally:
         # On client disconnect Starlette cancels this generator, and anyio keeps re-delivering that cancellation,
         # so cleanup runs as its own task, shielded: it completes even if this await is interrupted.
-        cleanup = asyncio.create_task(_cleanup(task, http))
+        cleanup = asyncio.create_task(_cleanup(spec.name, task, http))
         _CLEANUPS.add(cleanup)
         cleanup.add_done_callback(_CLEANUPS.discard)
         await asyncio.shield(cleanup)
 
 
-async def _cleanup(task: "asyncio.Task[None]", http: HttpClient) -> None:
+async def _cleanup(op: str, task: "asyncio.Task[None]", http: HttpClient) -> None:
     try:
         if not task.done():
             task.cancel()
-            await asyncio.wait({task})
+            _, pending = await asyncio.wait({task}, timeout=CLEANUP_TIMEOUT_S)
+            if pending:  # the handler swallowed cancellation; closing its client makes further requests fail fast
+                log_cleanup_timeout(op)
     finally:
         await http.aclose()
+
+
+def _leaves(exc: BaseException) -> Iterator[BaseException]:
+    """Depth-first leaves of a (possibly nested) exception group."""
+    if isinstance(exc, BaseExceptionGroup):
+        for inner in exc.exceptions:
+            yield from _leaves(inner)
+    else:
+        yield exc
+
+
+def _group_error(group: ExceptionGroup[Exception]) -> OpError | DisallowedRequest | None:
+    """The error a group stands for: the first non-retryable OpError, else the first OpError, else the first
+    DisallowedRequest, depth-first. None means a generic failure."""
+    leaves = list(_leaves(group))
+    op_errors = [e for e in leaves if isinstance(e, OpError)]
+    chosen = next((e for e in op_errors if not e.retryable), op_errors[0] if op_errors else None)
+    if chosen is not None:
+        return chosen
+    return next((e for e in leaves if isinstance(e, DisallowedRequest)), None)
+
+
+def _upstream_status(exc: BaseException) -> int | None:
+    for leaf in _leaves(exc):
+        if isinstance(leaf, httpx.HTTPStatusError):
+            return leaf.response.status_code
+    return None
+
+
+def _op_error_line(op: str, exc: OpError) -> ErrorLine:
+    log_op_failure(op, exc.code, exc.upstream_status)
+    return ErrorLine(code=exc.code, message=exc.message, retryable=exc.retryable)
+
+
+def _disallowed_line(op: str) -> ErrorLine:
+    log_op_failure(op, "disallowed_request", None)
+    return ErrorLine(code="upstream_error", message="internal error", retryable=False)
 
 
 async def _run_handler(
@@ -176,15 +218,18 @@ async def _run_handler(
         result = await spec.handler(args, tokens, ctx, cursor)
         terminal = result if result is not None else DoneLine()
     except OpError as exc:
-        log_op_failure(spec.name, exc.code, exc.upstream_status)
-        terminal = ErrorLine(code=exc.code, message=exc.message, retryable=exc.retryable)
+        terminal = _op_error_line(spec.name, exc)
     except DisallowedRequest:
-        log_op_failure(spec.name, "disallowed_request", None)
-        terminal = ErrorLine(code="upstream_error", message="internal error", retryable=False)
-    # Deliberately broad: any handler failure becomes a generic error line. Never log or echo the exception
-    # itself, which may carry input or secrets.
+        terminal = _disallowed_line(spec.name)
+    # Deliberately broad: any handler failure becomes an error line. Never log or echo the exception itself,
+    # which may carry input or secrets. A TaskGroup's ExceptionGroup keeps the code of the OpError inside it.
     except Exception as exc:  # noqa: BLE001
-        status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
-        log_op_failure(spec.name, "upstream_error", status)
-        terminal = ErrorLine(code="upstream_error", message="internal error", retryable=True)
+        found = _group_error(exc) if isinstance(exc, ExceptionGroup) else None
+        if isinstance(found, OpError):
+            terminal = _op_error_line(spec.name, found)
+        elif isinstance(found, DisallowedRequest):
+            terminal = _disallowed_line(spec.name)
+        else:
+            log_op_failure(spec.name, "upstream_error", _upstream_status(exc))
+            terminal = ErrorLine(code="upstream_error", message="internal error", retryable=True)
     await queue.put(terminal)

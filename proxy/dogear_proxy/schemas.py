@@ -25,7 +25,10 @@ class OpArgs(CamelModel):
 
 
 class OpRequest(CamelModel):
-    model_config = ConfigDict(extra="forbid")
+    """The `/v1/op` envelope. It is not versioned (only each op's `v` is), and the site and proxy deploy in
+    either order, so unknown top-level fields are ignored. Op args, by contrast, forbid unknown keys."""
+
+    model_config = ConfigDict(extra="ignore")
 
     op: str
     v: int

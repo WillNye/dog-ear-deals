@@ -25,3 +25,8 @@ def log_op_failure(op: str, code: str, upstream_status: int | None) -> None:
 def log_unhandled_error() -> None:
     """An exception escaped a route. Nothing about the request or the exception is logged."""
     _LOG.error(json.dumps({"event": "unhandled_error"}))
+
+
+def log_cleanup_timeout(op: str) -> None:
+    """A cancelled op handler did not stop within the cleanup timeout; its HttpClient was closed anyway."""
+    _LOG.warning(json.dumps({"event": "cleanup_timeout", "op": op}))

@@ -189,6 +189,107 @@ async def test_emitting_a_terminal_line_is_an_internal_error() -> None:
     assert lines == [{"type": "error", "code": "upstream_error", "message": "internal error", "retryable": True}]
 
 
+def test_op_request_ignores_unknown_top_level_fields() -> None:
+    req = OpRequest.model_validate({"op": "x.y", "v": 1, "locale": "us", "requestId": "r-1"})
+    assert req.model_dump() == {"op": "x.y", "v": 1, "locale": "us", "cursor": None, "args": {}, "tokens": {}}
+
+
+def _raise_in_task_group(*errors: BaseException) -> Callable[..., Any]:
+    async def handler(args: Any, tokens: Any, ctx: OpContext, cursor: str | None) -> None:
+        async def fail(exc: BaseException) -> None:
+            await asyncio.sleep(0)
+            raise exc
+
+        async with asyncio.TaskGroup() as tg:
+            for exc in errors:
+                tg.create_task(fail(exc))
+
+    return handler
+
+
+async def test_operror_inside_task_group_keeps_its_code(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    handler = _raise_in_task_group(OpError("auth_expired", "sign in again", upstream_status=401))
+    lines = parse(await collect(make_spec(handler)))
+    assert lines == [{"type": "error", "code": "auth_expired", "message": "sign in again", "retryable": False}]
+    assert [r.getMessage() for r in caplog.records if r.name == "dogear_proxy"] == [
+        '{"event": "op_failure", "op": "test.op", "code": "auth_expired", "upstreamStatus": 401}'
+    ]
+
+
+async def test_task_group_prefers_non_retryable_operror() -> None:
+    async def nested(args: Any, tokens: Any, ctx: OpContext, cursor: str | None) -> None:
+        raise ExceptionGroup(
+            "outer",
+            [
+                ValueError("secret-token-123"),
+                ExceptionGroup("inner", [OpError("throttled", "slow down", retryable=True)]),
+                OpError("auth_expired", "sign in again"),
+                OpError("upstream_error", "later", retryable=False),
+            ],
+        )
+
+    lines = parse(await collect(make_spec(nested)))
+    assert lines == [{"type": "error", "code": "auth_expired", "message": "sign in again", "retryable": False}]
+
+    only_retryable = _raise_in_task_group(ValueError("x"), OpError("throttled", "slow down", retryable=True))
+    lines = parse(await collect(make_spec(only_retryable)))
+    assert lines == [{"type": "error", "code": "throttled", "message": "slow down", "retryable": True}]
+
+
+async def test_disallowed_request_inside_task_group_is_not_retryable() -> None:
+    from dogear_proxy.http_client import DisallowedRequest
+
+    lines = parse(await collect(make_spec(_raise_in_task_group(ValueError("x"), DisallowedRequest("host")))))
+    assert lines == [{"type": "error", "code": "upstream_error", "message": "internal error", "retryable": False}]
+
+
+async def test_task_group_without_operror_is_generic() -> None:
+    chunks = await collect(make_spec(_raise_in_task_group(ValueError("secret-token-123"), KeyError("k"))))
+    assert parse(chunks) == [
+        {"type": "error", "code": "upstream_error", "message": "internal error", "retryable": True}
+    ]
+    assert not any(b"secret-token-123" in c for c in chunks)
+
+
+def test_cleanup_is_bounded_when_handler_swallows_cancellation(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    events: list[str] = []
+
+    class RecordingClient(HttpClient):
+        async def aclose(self) -> None:
+            await super().aclose()
+            events.append("http-closed")
+
+    async def stubborn(args: Any, tokens: Any, ctx: OpContext, cursor: str | None) -> None:
+        await ctx.emit(ItemLine(data={"n": 0}))
+        try:
+            await asyncio.sleep(3600)
+        except asyncio.CancelledError:
+            events.append("swallowed")
+        await asyncio.sleep(60)  # keeps running after cancellation
+        events.append("handler-finished")
+
+    async def scenario(loop: asyncio.AbstractEventLoop) -> float:
+        gen = run_op(make_spec(stubborn), REQ, RecordingClient, clock=loop.time)
+        assert json.loads(await anext(gen))["type"] == "item"
+        started = loop.time()
+        await gen.aclose()
+        elapsed = loop.time() - started
+        assert events == ["swallowed", "http-closed"]
+        await asyncio.sleep(120)  # let the stubborn handler end so the loop closes cleanly
+        return elapsed
+
+    with asyncio.Runner(loop_factory=VirtualTimeLoop) as runner:
+        elapsed = runner.run(scenario(runner.get_loop()))
+
+    assert 5 <= elapsed < 6
+    assert events == ["swallowed", "http-closed", "handler-finished"]
+    assert [r.getMessage() for r in caplog.records if r.name == "dogear_proxy"] == [
+        '{"event": "cleanup_timeout", "op": "test.op"}'
+    ]
+
+
 def test_lookup_supports_current_and_previous_version(monkeypatch: pytest.MonkeyPatch) -> None:
     from dogear_proxy.ops import registry
 
