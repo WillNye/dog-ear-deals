@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { OpRequest, StreamLine } from "../schema/generated";
 import { sha256Hex } from "./contentHash";
 import { streamOf } from "../test/streams";
-import { ProxyTransport } from "./proxyTransport";
+import { ProxyTransport, type TransportEvent } from "./proxyTransport";
 import type { SessionManager } from "./session";
 
 const REQ: OpRequest = { op: "kobo.library", v: 1, locale: "us", args: { a: 1 }, tokens: { kobo: { rt: "old" } } };
@@ -26,7 +26,12 @@ function fakeSessions(): SessionManager & { calls: unknown[] } {
 }
 
 type Responder = (init: RequestInit, i: number) => Response | Promise<Response>;
-function setup(responder: Responder, maxResumes?: number, sessions: SessionManager = fakeSessions()) {
+function setup(
+  responder: Responder,
+  maxResumes?: number,
+  sessions: SessionManager = fakeSessions(),
+  maxContinuations?: number,
+) {
   const sleeps: number[] = [];
   const calls: RequestInit[] = [];
   const f = vi.fn(async (_u: unknown, init?: RequestInit) => {
@@ -38,6 +43,7 @@ function setup(responder: Responder, maxResumes?: number, sessions: SessionManag
     sessions,
     fetch: f as typeof fetch,
     maxResumes,
+    maxContinuations,
     sleep: async (ms: number) => {
       sleeps.push(ms);
     },
@@ -235,12 +241,144 @@ describe("ProxyTransport", () => {
   });
 
   it("cancels the response body on non-streaming paths", async () => {
-    for (const status of [401, 503, 400]) {
+    for (const status of [401, 503, 400, 429]) {
       const cancel = vi.fn();
       const body = new ReadableStream<Uint8Array>({ start() {}, cancel });
       const { t } = setup(() => new Response(body, { status }));
       await collect(t.op(REQ));
       expect(cancel).toHaveBeenCalled();
     }
+  });
+  describe("continuation after done + state.more", () => {
+    const more = { type: "done", state: { more: true } };
+    const cp = (c: string) => ({ type: "checkpoint", cursor: c });
+
+    it("continues from the checkpoint with merged tokens and yields only the final done", async () => {
+      const { t, bodies, sleeps } = setup((_i, n) =>
+        n === 0
+          ? ok(nd(item("A"), { type: "tokens", provider: "kobo", tokens: { rt: "new" } }, cp("c1"), more))
+          : n === 1
+            ? ok(nd(item("B"), cp("c2"), more))
+            : ok(nd(item("C"), done)),
+      );
+      const events: TransportEvent[] = [];
+      const out = await collect(t.op(REQ, { onEvent: (e) => events.push(e) }));
+      expect(out.map((l) => l.type)).toEqual(["item", "tokens", "checkpoint", "item", "checkpoint", "item", "done"]);
+      expect(out.filter((l) => l.type === "done")).toEqual([done]);
+      expect(bodies().map((b) => b.cursor)).toEqual([undefined, "c1", "c2"]);
+      expect(bodies()[1].tokens).toEqual({ kobo: { rt: "new" } });
+      expect(events).toEqual([
+        { type: "continue", count: 1 },
+        { type: "continue", count: 2 },
+      ]);
+      expect(sleeps).toEqual([]); // no backoff: a continuation is not a failure
+    });
+
+    it("does not spend the resume budget on continuations", async () => {
+      // maxResumes=1: drop, continue, drop, continue, done only works if continuations leave the budget alone.
+      const { t, calls } = setup(
+        (_i, n) =>
+          [
+            () => ok(nd(cp("c1"))), // drop after progress
+            () => ok(nd(cp("c2"), more)),
+            () => ok(nd(item("x"))), // drop without progress (resume 1 of 1)
+            () => ok(nd(cp("c3"), more)),
+            () => ok(nd(done)),
+          ][n](),
+        1,
+      );
+      const out = await collect(t.op(REQ));
+      expect(out.at(-1)).toEqual(done);
+      expect(calls).toHaveLength(5);
+    });
+
+    it("gives up with retryable upstream_error after maxContinuations", async () => {
+      let c = 0;
+      const { t, calls } = setup(() => ok(nd(cp(`c${++c}`), more)), 3, fakeSessions(), 2);
+      const out = await collect(t.op(REQ));
+      expect(calls).toHaveLength(3);
+      expect(out.at(-1)).toEqual({ type: "error", code: "upstream_error", message: "upstream_error", retryable: true });
+      expect(out.some((l) => l.type === "done")).toBe(false);
+    });
+
+    it("defaults to a cap of 200 continuations", async () => {
+      let c = 0;
+      const { t, calls } = setup(() => ok(nd(cp(`c${++c}`), more)));
+      const out = await collect(t.op(REQ));
+      expect(calls).toHaveLength(201);
+      expect(out.at(-1)).toMatchObject({ code: "upstream_error", retryable: true });
+    });
+
+    it("treats more without a checkpoint in that response as a failure, not a loop", async () => {
+      const { t, calls } = setup(() => ok(nd(item("A"), more)));
+      const out = await collect(t.op({ ...REQ, cursor: "start" }));
+      expect(calls).toHaveLength(1);
+      expect(out.at(-1)).toMatchObject({ code: "upstream_error", retryable: true });
+    });
+
+    it("passes through a done whose state has no more", async () => {
+      const final = { type: "done", state: { syncToken: "s" } };
+      const { t, calls } = setup(() => ok(nd(cp("c1"), final)));
+      expect((await collect(t.op(REQ))).at(-1)).toEqual(final);
+      expect(calls).toHaveLength(1);
+    });
+  });
+
+  describe("non-idempotent ops", () => {
+    it("never resumes after a dropped stream", async () => {
+      const { t, calls } = setup(() => ok(nd({ type: "tokens", provider: "amazon", tokens: { a: 1 } })));
+      const out = await collect(t.op(REQ, { idempotent: false }));
+      expect(calls).toHaveLength(1);
+      expect(out.map((l) => l.type)).toEqual(["tokens", "error"]);
+      expect(out.at(-1)).toMatchObject({ code: "upstream_error", retryable: true });
+    });
+
+    it("never resumes after a network error or a 5xx", async () => {
+      for (const responder of [() => Promise.reject(new TypeError("net")), () => jsonRes(502, "x")]) {
+        const { t, calls, sleeps } = setup(responder);
+        const out = await collect(t.op(REQ, { idempotent: false }));
+        expect(calls).toHaveLength(1);
+        expect(sleeps).toEqual([]);
+        expect(out).toMatchObject([{ code: "upstream_error", retryable: true }]);
+      }
+    });
+
+    it("never continues after done + state.more", async () => {
+      const { t, calls } = setup(() => ok(nd({ type: "checkpoint", cursor: "c1" }, { type: "done", state: { more: true } })));
+      const out = await collect(t.op(REQ, { idempotent: false }));
+      expect(calls).toHaveLength(1);
+      expect(out.at(-1)).toMatchObject({ code: "upstream_error", retryable: true });
+    });
+
+    it("still renews the session once on 401, since the op never ran", async () => {
+      const { t, calls } = setup((_i, n) => (n === 0 ? jsonRes(401, "session_invalid") : ok(nd(done))));
+      expect((await collect(t.op(REQ, { idempotent: false }))).map((l) => l.type)).toEqual(["done"]);
+      expect(calls).toHaveLength(2);
+    });
+
+    it("still retries a session failure before anything was sent", async () => {
+      const { SessionError } = await import("./session");
+      let n = 0;
+      const getSession = vi.fn(async () => {
+        if (n++ === 0) throw new SessionError("unavailable");
+        return "s";
+      });
+      const { t, calls } = setup(() => ok(nd(done)), 3, { getSession } as unknown as SessionManager);
+      expect((await collect(t.op(REQ, { idempotent: false }))).map((l) => l.type)).toEqual(["done"]);
+      expect(calls).toHaveLength(1);
+    });
+  });
+
+  it("maps 429 to retryable rate_limited without resuming", async () => {
+    const { t, calls, sleeps } = setup(() => jsonRes(429, "rate_limited"));
+    const out = await collect(t.op(REQ));
+    expect(out).toEqual([{ type: "error", code: "rate_limited", message: "rate_limited", retryable: true }]);
+    expect(calls).toHaveLength(1);
+    expect(sleeps).toEqual([]);
+  });
+
+  it("maps the WAF kill-switch 503 body to disabled", async () => {
+    const { t } = setup(() => new Response(JSON.stringify({ code: "disabled", message: "proxy disabled" }), { status: 503 }));
+    expect(await collect(t.op(REQ))).toMatchObject([{ code: "disabled", retryable: false }]);
   });
 });

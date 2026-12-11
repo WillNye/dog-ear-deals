@@ -122,7 +122,14 @@ interface StreamOutcome {
 async function runStream(
   deps: LabDeps,
   req: OpRequest,
-  opts: { signal?: AbortSignal; record?: boolean; keepItems?: boolean; onProgress?: (t: Tallies) => void } = {},
+  opts: {
+    signal?: AbortSignal;
+    record?: boolean;
+    keepItems?: boolean;
+    onProgress?: (t: Tallies) => void;
+    /** False for ops that must never be sent twice (sign-ins, registration, activation). Default true. */
+    idempotent?: boolean;
+  } = {},
 ): Promise<StreamOutcome> {
   const started = deps.now();
   const tallies = emptyTallies();
@@ -132,9 +139,10 @@ async function runStream(
   try {
     const lines = deps.transport.op(req, {
       signal: opts.signal,
+      idempotent: opts.idempotent,
       onEvent: (e) => {
         if (e.type === "heartbeat") tallies.heartbeats += 1;
-        else tallies.resumes += 1;
+        else if (e.type === "resume") tallies.resumes += 1;
         progress();
       },
     });
@@ -354,12 +362,16 @@ function AmazonSection({
       }
       setBusy(true);
       setMessage("Registering this device with Amazon…");
-      const out = await runStream(deps, {
-        op: "amazon.register",
-        v: 1,
-        locale: pending.locale,
-        args: { code, codeVerifier: pending.verifier, serial: pending.serial },
-      });
+      const out = await runStream(
+        deps,
+        {
+          op: "amazon.register",
+          v: 1,
+          locale: pending.locale,
+          args: { code, codeVerifier: pending.verifier, serial: pending.serial },
+        },
+        { idempotent: false },
+      );
       if (out.status === "done" && out.tallies.tokens > 0) {
         setPendingAmazon(undefined);
         setPasted("");
@@ -454,13 +466,17 @@ function AmazonSection({
     if (!tokens) return;
     setBusy(true);
     setMessage("Deregistering this device from Amazon…");
-    const out = await runStream(deps, {
-      op: "amazon.deregister",
-      v: 1,
-      locale: amazonLocaleOf(tokens) ?? locale,
-      args: {},
-      tokens: { amazon: tokens },
-    });
+    const out = await runStream(
+      deps,
+      {
+        op: "amazon.deregister",
+        v: 1,
+        locale: amazonLocaleOf(tokens) ?? locale,
+        args: {},
+        tokens: { amazon: tokens },
+      },
+      { idempotent: false },
+    );
     if (out.status === "done") {
       dropTokens("amazon");
       setMessage("Amazon device deregistered.");
@@ -546,7 +562,7 @@ function PasswordSignIn(props: {
     setPassword(""); // cleared at once; never stored
     setBusy(true);
     setMessage("Signing in…");
-    const out = await runStream(deps, { op, v: 1, locale, args: { [userArg]: user, password: secret } });
+    const out = await runStream(deps, { op, v: 1, locale, args: { [userArg]: user, password: secret } }, { idempotent: false });
     setMessage(out.status === "done" && out.tallies.tokens > 0 ? `${title} connected.` : `${title} sign-in failed (${out.status}).`);
     setBusy(false);
     refresh();
@@ -615,7 +631,11 @@ function KoboSection({ deps, lab, refresh, locale }: SectionProps) {
     setRunning(true);
     setActivation(null);
     setMessage("Starting Kobo activation…");
-    const begun = await runStream(deps, { op: "kobo.activateStart", v: 1, locale, args: {} }, { signal: ac.signal, keepItems: true });
+    const begun = await runStream(deps, { op: "kobo.activateStart", v: 1, locale, args: {} }, {
+      signal: ac.signal,
+      keepItems: true,
+      idempotent: false,
+    });
     const data = begun.items[0] ?? {};
     const activationUrl = httpsUrl(data.activationUrl);
     const { code, pollUrl, deviceId, serialNumber } = data;
@@ -645,7 +665,7 @@ function KoboSection({ deps, lab, refresh, locale }: SectionProps) {
       const out = await runStream(
         deps,
         { op: "kobo.activatePoll", v: 1, locale, args: { pollUrl, deviceId, serialNumber } },
-        { signal: ac.signal, keepItems: true, record: false },
+        { signal: ac.signal, keepItems: true, record: false, idempotent: false },
       );
       if (out.items.some((i) => i.status === "complete")) {
         status = "done";

@@ -2,18 +2,21 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpRequest, StreamLine } from "../schema/generated";
-import type { Transport } from "../transport/proxyTransport";
+import type { OpOptions, Transport } from "../transport/proxyTransport";
 import LabPage, { type LabDeps } from "./LabPage";
 import { LAB_STORE_KEY, loadLab, saveLab } from "./labStore";
 
 type Script = (req: OpRequest) => StreamLine[];
 
-function fakeTransport(script: Script): Transport & { requests: OpRequest[] } {
+function fakeTransport(script: Script): Transport & { requests: OpRequest[]; options: (OpOptions | undefined)[] } {
   const requests: OpRequest[] = [];
+  const options: (OpOptions | undefined)[] = [];
   return {
     requests,
-    async *op(req: OpRequest) {
+    options,
+    async *op(req: OpRequest, opts?: OpOptions) {
       requests.push(req);
+      options.push(opts);
       for (const line of script(req)) yield line;
     },
   };
@@ -66,6 +69,7 @@ describe("LabPage", () => {
     expect(chirp.getByText(/checkpoints 1/)).toBeTruthy();
     expect(chirp.getByText(/heartbeats 1/)).toBeTruthy();
     expect(t.requests[0]).toMatchObject({ op: "chirp.library", v: 1, args: {} });
+    expect(t.options[0]?.idempotent).not.toBe(false); // library runs may be resumed and continued
     expect(loadLab().results.at(-1)).toMatchObject({ op: "chirp.library", status: "done", items: 2 });
   });
 
@@ -98,6 +102,7 @@ describe("LabPage", () => {
       op: "chirp.signIn",
       args: { email: "reader@example.com", password: "hunter2-pass" },
     });
+    expect(t.options[0]?.idempotent).toBe(false); // a sign-in is never replayed
     const raw = localStorage.getItem(LAB_STORE_KEY) ?? "";
     expect(raw).not.toContain("hunter2-pass");
     expect(raw).not.toContain("reader@example.com");
@@ -164,6 +169,7 @@ describe("LabPage", () => {
       locale: "uk",
       args: { code: "ANcode1", codeVerifier: "V".repeat(43), serial: "0123456789ABCDEF0123456789ABCDEF" },
     });
+    expect(t.options[0]?.idempotent).toBe(false); // the code is single-use: never replayed
     expect(loadLab().pendingAmazon).toBeUndefined();
   });
 
