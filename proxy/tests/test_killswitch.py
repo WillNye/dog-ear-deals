@@ -368,3 +368,13 @@ def test_status_reports_unreserved(env: Env) -> None:
     result = ks.handler({"action": "status"}, None)
     assert result["concurrency"] == "unreserved"
     env.verify()
+
+
+def test_enable_unreserved_delete_failure_reported(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ENABLED_CONCURRENCY", "unreserved")
+    env.block_flow([], [])
+    env.lam.add_client_error("delete_function_concurrency", "ServiceException")
+    env.ssm_put("false")
+    env.publish("Dog-Ear Deals proxy enabled: re-enabled by owner (failed steps: concurrency)")
+    assert ks.handler({"action": "enable"}, None) == {"ok": False, "failed": ["concurrency"]}
+    env.verify()

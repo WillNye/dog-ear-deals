@@ -99,13 +99,23 @@ While subscribed, CloudFront refuses to replace the distribution's web ACL or de
 - **Lambda concurrency.** The proxy is unreserved by default and shares the account's concurrency pool. This
   account's limit was 10 on 2026-12-11. The Lambda docs
   (https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html) say new accounts' reduced quotas are
-  raised automatically based on usage, and that a Service Quotas request for `L-B99A9384` was rejected for a value
-  of 50 because the requested value must exceed the default of 1000. To reserve concurrency later, set
-  `proxy_reserved_concurrency`; this needs enough account headroom, since the docs state Lambda keeps 100 units
-  unreserved on a standard account. Check the current limit:
+  raised automatically based on usage, and that Lambda keeps 100 units unreserved on a standard account, so
+  reserving needs enough account headroom. Separately: on 2026-12-11 this account's Service Quotas request
+  (`L-B99A9384`) for 50 was rejected, and the rejection stated that the value must be greater than the default of
+  1000. Check the current limit:
 
       AWS_PROFILE=WillDogEarAccount aws lambda get-account-settings --region us-east-2 \
         --query 'AccountLimit.ConcurrentExecutions'
+
+  To reserve concurrency later, set `proxy_reserved_concurrency`. Because Terraform ignores changes to the
+  function's reservation, an apply never changes an existing function: the variable sets the reservation only when
+  the function is created, and is the value the kill switch's `enable` action restores. On an existing function,
+  run the apply (so the kill switch gets the new value), then invoke `enable`:
+
+      AWS_PROFILE=WillDogEarAccount aws lambda invoke --region us-east-2 --function-name dogear-killswitch \
+        --cli-binary-format raw-in-base64-out --payload '{"action":"enable"}' /dev/stdout
+
+  `enable` also clears the WAF block and the disabled flag, so only run it when the proxy should be live.
 
 - **Free-plan eligibility.** Confirm that the account can subscribe to CloudFront flat-rate plans, and that the Free
   tier accepts this web ACL (five custom rules, including a header-keyed rate rule), `PriceClass_100`, and the

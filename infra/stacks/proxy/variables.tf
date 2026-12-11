@@ -51,7 +51,7 @@ variable "proxy_reserved_concurrency" {
   nullable    = true
 
   validation {
-    condition     = var.proxy_reserved_concurrency == null || try(var.proxy_reserved_concurrency >= 1, false)
-    error_message = "proxy_reserved_concurrency must be null or at least 1."
+    condition     = var.proxy_reserved_concurrency == null || try(var.proxy_reserved_concurrency >= 1 && floor(var.proxy_reserved_concurrency) == var.proxy_reserved_concurrency, false)
+    error_message = "proxy_reserved_concurrency must be null or a whole number of at least 1."
   }
 }
