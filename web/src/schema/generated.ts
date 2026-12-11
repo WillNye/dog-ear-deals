@@ -11,6 +11,28 @@ export interface ProxySchema {
   [k: string]: unknown;
 }
 /**
+ * Amazon device registration, as the browser stores it. `access_token_expires_ms` is epoch milliseconds.
+ *
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "AmazonTokens".
+ */
+export interface AmazonTokens {
+  accessToken: string;
+  accessTokenExpiresMs: number;
+  adpToken: string;
+  deviceName: string | null;
+  devicePrivateKey: string;
+  deviceSerial: string;
+  locale: "us" | "ca" | "uk" | "au" | "fr" | "de" | "it" | "es" | "jp" | "in" | "br";
+  refreshToken: string;
+  storeAuthenticationCookie: {
+    [k: string]: unknown;
+  } | null;
+  websiteCookies: {
+    [k: string]: string;
+  };
+}
+/**
  * This interface was referenced by `ProxySchema`'s JSON-Schema
  * via the `definition` "CheckpointLine".
  */
@@ -18,6 +40,11 @@ export interface CheckpointLine {
   cursor: string;
   type: "checkpoint";
 }
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "DeregisterArgs".
+ */
+export interface DeregisterArgs {}
 /**
  * This interface was referenced by `ProxySchema`'s JSON-Schema
  * via the `definition` "DoneLine".
@@ -98,6 +125,15 @@ export interface ProgressLine {
   done: number;
   total: number | null;
   type: "progress";
+}
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "RegisterArgs".
+ */
+export interface RegisterArgs {
+  code: string;
+  codeVerifier: string;
+  serial: string;
 }
 /**
  * This interface was referenced by `ProxySchema`'s JSON-Schema

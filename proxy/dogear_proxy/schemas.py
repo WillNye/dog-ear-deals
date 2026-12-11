@@ -38,3 +38,18 @@ class OpRequest(CamelModel):
     cursor: str | None = None
     args: dict[str, Any] = Field(default_factory=dict)
     tokens: dict[Provider, dict[str, Any]] = Field(default_factory=dict)
+
+
+class AmazonTokens(CamelModel):
+    """Amazon device registration, as the browser stores it. `access_token_expires_ms` is epoch milliseconds."""
+
+    locale: Locale
+    adp_token: str
+    device_private_key: str
+    access_token: str
+    access_token_expires_ms: int
+    refresh_token: str
+    website_cookies: dict[str, str]
+    store_authentication_cookie: dict[str, Any] | None
+    device_serial: str
+    device_name: str | None = None

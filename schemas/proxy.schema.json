@@ -1,5 +1,85 @@
 {
   "$defs": {
+    "AmazonTokens": {
+      "description": "Amazon device registration, as the browser stores it. `access_token_expires_ms` is epoch milliseconds.",
+      "properties": {
+        "accessToken": {
+          "type": "string"
+        },
+        "accessTokenExpiresMs": {
+          "type": "integer"
+        },
+        "adpToken": {
+          "type": "string"
+        },
+        "deviceName": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "devicePrivateKey": {
+          "type": "string"
+        },
+        "deviceSerial": {
+          "type": "string"
+        },
+        "locale": {
+          "enum": [
+            "us",
+            "ca",
+            "uk",
+            "au",
+            "fr",
+            "de",
+            "it",
+            "es",
+            "jp",
+            "in",
+            "br"
+          ],
+          "type": "string"
+        },
+        "refreshToken": {
+          "type": "string"
+        },
+        "storeAuthenticationCookie": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "websiteCookies": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "locale",
+        "adpToken",
+        "devicePrivateKey",
+        "accessToken",
+        "accessTokenExpiresMs",
+        "refreshToken",
+        "websiteCookies",
+        "storeAuthenticationCookie",
+        "deviceSerial",
+        "deviceName"
+      ],
+      "type": "object"
+    },
     "CheckpointLine": {
       "properties": {
         "cursor": {
@@ -15,6 +95,11 @@
         "type",
         "cursor"
       ],
+      "type": "object"
+    },
+    "DeregisterArgs": {
+      "additionalProperties": false,
+      "properties": {},
       "type": "object"
     },
     "DoneLine": {
@@ -228,6 +313,29 @@
         "type",
         "done",
         "total"
+      ],
+      "type": "object"
+    },
+    "RegisterArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "codeVerifier": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "serial": {
+          "pattern": "^[0-9A-F]{32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "codeVerifier",
+        "serial"
       ],
       "type": "object"
     },

@@ -1,0 +1,31 @@
+{
+  "response": {
+    "success": {
+      "tokens": {
+        "bearer": {
+          "access_token": "Atna|FAKE-ACCESS-TOKEN",
+          "refresh_token": "Atnr|FAKE-REFRESH-TOKEN",
+          "expires_in": "3600"
+        },
+        "mac_dms": {
+          "adp_token": "FAKE-ADP-TOKEN",
+          "device_private_key": "FAKE-DEVICE-PRIVATE-KEY"
+        },
+        "website_cookies": [
+          {"Name": "session-id", "Value": "\"FAKE-SESSION-ID\"", "Path": "/", "Secure": "true", "HttpOnly": "false"},
+          {"Name": "ubid-main", "Value": "FAKE-UBID", "Path": "/", "Secure": "true", "HttpOnly": "false"}
+        ],
+        "store_authentication_cookie": {"cookie": "FAKE-STORE-COOKIE"}
+      },
+      "extensions": {
+        "device_info": {
+          "device_name": "FAKE-DEVICE-NAME",
+          "device_serial_number": "FAKE-SERIAL",
+          "device_type": "A2CZJZGLK2JJVM"
+        },
+        "customer_info": {"user_id": "FAKE-USER-ID", "name": "FAKE-NAME"}
+      }
+    }
+  },
+  "request_id": "FAKE-REQUEST-ID"
+}
