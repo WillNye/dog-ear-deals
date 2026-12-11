@@ -20,12 +20,15 @@ class LibraryPage[P: (int, str)]:
 
 
 def digits_only(value: object) -> str | None:
-    """An ISBN as a digits-only string, or None. Numbers (Libro.fm sends JSON numbers) and float strings such as
-    `'9780000000002.0'` (the source app's DB round-trip, librofm.py:200) keep their integer part."""
+    """An ISBN as a string of digits (an ISBN-10 keeps its trailing check character `X`, uppercased), or None.
+    Numbers (Libro.fm sends JSON numbers) and float strings such as `'9780000000002.0'` (the source app's DB
+    round-trip, librofm.py:200) keep their integer part; separators such as hyphens are dropped."""
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, float):
         return str(int(value)) if value.is_integer() else None
-    text = _FLOAT_SUFFIX.sub("", str(value).strip())
+    text = _FLOAT_SUFFIX.sub("", str(value).strip()).upper()
     digits = re.sub(r"\D", "", text)
-    return digits or None
+    if not digits:
+        return None
+    return f"{digits}X" if re.search(r"\dX$", re.sub(r"[^0-9X]", "", text)) else digits

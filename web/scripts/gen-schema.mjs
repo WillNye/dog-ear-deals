@@ -14,5 +14,9 @@ const ts = await compile(schema, "ProxySchema", {
   format: true,
 });
 
+// An empty interface accepts any non-nullish value (@typescript-eslint/no-empty-object-type). Arg models with no
+// fields mean "an empty object", which is Record<string, never>.
+const typed = ts.replace(/^export interface (\w+) \{\}$/gm, "export type $1 = Record<string, never>;");
+
 await mkdir(dirname(out), { recursive: true });
-await writeFile(out, ts.endsWith("\n") ? ts : `${ts}\n`);
+await writeFile(out, typed.endsWith("\n") ? typed : `${typed}\n`);

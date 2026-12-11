@@ -3,8 +3,8 @@
 Usage: uv run python scripts/try_op.py {audible,kindle,chirp,librofm,kobo}.library
 
 Reads `~/Library/Application Support/TBR Deal Finder/{audible,chirp,librofm,kobo}.json` and never writes them. Prints
-only counts, the sequence of line types and the elapsed time: never a token, cookie, title or other response value.
-An Amazon refresh stays in memory. A Kobo refresh is refused (it would rotate the desktop app's refresh token): the
+only counts, the sequence of line types, the elapsed time and the lengths of Kobo sync tokens: never a token, cookie,
+title or other response value. An Amazon refresh stays in memory. A Kobo refresh is refused (it would rotate the desktop app's refresh token): the
 run stops instead.
 """
 
@@ -16,6 +16,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+import httpx
 
 import dogear_proxy.ops  # noqa: F401 -- registers the ops
 from dogear_proxy.http_client import HttpClient
@@ -96,6 +98,19 @@ def _compress(types: list[str]) -> str:
     return " ".join(out)
 
 
+SYNC_TOKEN_LENGTHS: list[int] = []
+"""Length of every Kobo `x-kobo-synctoken` response header seen. Only lengths are kept, never values."""
+
+
+class MeasuringHttpClient(HttpClient):
+    async def request(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
+        response = await super().request(method, url, **kwargs)
+        token = response.headers.get("x-kobo-synctoken")
+        if token is not None:
+            SYNC_TOKEN_LENGTHS.append(len(token))
+        return response
+
+
 @dataclass
 class Invocation:
     types: list[str] = field(default_factory=list)
@@ -116,7 +131,7 @@ async def _invoke(
         elif isinstance(line, CheckpointLine):
             result.checkpoint = line.cursor
 
-    http = HttpClient(spec.hosts(locale))
+    http = MeasuringHttpClient(spec.hosts(locale))
     ctx = OpContext(locale=locale, http=http, emit=emit, deadline=time.monotonic() + BUDGET_S)
     try:
         done = await spec.handler(spec.args.model_validate({}), tokens, ctx, cursor)
@@ -154,6 +169,8 @@ async def run(op_name: str) -> int:
     print(f"{op_name}: {total} items ({per_retailer}) in {elapsed:.1f}s over {invocation} invocation(s)")
     if result.state is not None and "syncToken" in result.state:
         print(f"{op_name}: done state has a sync token: {result.state['syncToken'] is not None}")
+    if SYNC_TOKEN_LENGTHS:
+        print(f"{op_name}: x-kobo-synctoken lengths {SYNC_TOKEN_LENGTHS} (max {max(SYNC_TOKEN_LENGTHS)})")
     return 0
 
 

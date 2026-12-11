@@ -743,3 +743,71 @@ async def test_args_must_be_empty(retailer: str) -> None:
             "/v1/op", json=op_body(op, args={"since": 1}, tokens={provider: tokens}), headers=SESSION
         )
     assert ndjson(resp)[0]["code"] == "bad_request"
+
+
+# --- fix round 1 ----------------------------------------------------------------------------------------------------
+
+
+@respx.mock
+async def test_kobo_resumes_from_cursor_with_long_sync_token() -> None:
+    long_token = "T" * 4096
+    second = kobo_page_2()
+
+    def side_effect(request: httpx.Request) -> httpx.Response:
+        token = request.headers["x-kobo-synctoken"]
+        if token == "":
+            return httpx.Response(
+                200, json=page("kobo", 1), headers={"x-kobo-sync": "continue", "x-kobo-synctoken": long_token}
+            )
+        assert token == long_token
+        return httpx.Response(200, json=second, headers={"x-kobo-synctoken": "PAGE-TOKEN-2"})
+
+    respx.get(KOBO_URL).mock(side_effect=side_effect)
+    cursor = checkpoints(await run("kobo.library", "kobo", KOBO))[0]
+    assert len(cursor) > 4096
+    lines = await run("kobo.library", "kobo", KOBO, cursor=cursor)
+    assert titles(lines) == ["Page2 Title 1", "Page2 Title 2", "Page2 Title 3"]
+    assert lines[-1] == {"type": "done", "state": {"syncToken": "PAGE-TOKEN-2"}}
+
+
+@respx.mock
+async def test_cursor_too_long_to_resume_is_never_emitted() -> None:
+    respx.get(KOBO_URL).respond(
+        200, json=page("kobo", 1), headers={"x-kobo-sync": "continue", "x-kobo-synctoken": "T" * 13_000}
+    )
+    lines = await run("kobo.library", "kobo", KOBO)
+    assert "checkpoint" not in types(lines)
+    assert lines[-1] == {"type": "error", "code": "upstream_error", "message": "internal error", "retryable": False}
+
+
+async def test_cursor_over_the_cap_is_bad_request() -> None:
+    cursor = encode_cursor({"op": "kobo.library", "token": "T" * 13_000, "done": 0})
+    assert len(cursor) > 16_384
+    lines = await run("kobo.library", "kobo", KOBO, cursor=cursor)
+    assert lines == [{"type": "error", "code": "bad_request", "message": "invalid cursor", "retryable": False}]
+
+
+@respx.mock
+async def test_kindle_backoff_stops_instead_of_sleeping_past_the_budget() -> None:
+    time = FakeTime()
+
+    def side_effect(request: httpx.Request) -> httpx.Response:
+        time.now = 299.5  # the 1 s backoff would end after the 300 s budget
+        return httpx.Response(503)
+
+    route = respx.get(KINDLE_URL).mock(side_effect=side_effect)
+    lines = await run("kindle.library", "amazon", AMAZON, time=time)
+    assert route.call_count == 1
+    assert time.sleeps == []
+    assert lines[-1] == {
+        "type": "error",
+        "code": "upstream_error",
+        "message": "Amazon is throttling requests",
+        "retryable": True,
+    }
+
+
+def test_digits_only_keeps_isbn10_check_x() -> None:
+    assert digits_only("080442957X") == "080442957X"
+    assert digits_only("0-8044-2957-x") == "080442957X"
+    assert digits_only("X") is None

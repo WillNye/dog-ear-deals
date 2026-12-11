@@ -34,6 +34,7 @@ _REJECTED = frozenset({401, 403})
 _UNAVAILABLE = "Amazon is unavailable"
 _UNEXPECTED = "Amazon returned an unexpected response"
 _EXPIRED = "Amazon session expired"
+_THROTTLING = "Amazon is throttling requests"
 
 
 def audible_host(domain: str) -> str:
@@ -175,16 +176,23 @@ async def audible_library_page(session: AmazonSession, page: int) -> LibraryPage
 class KindlePacer:
     """Spaces request starts (kindle.py `_wait_for_request_slot`); the interval adapts to throttling."""
 
-    def __init__(self, clock: Callable[[], float], sleep: Callable[[float], Awaitable[None]]) -> None:
+    def __init__(
+        self, clock: Callable[[], float], sleep: Callable[[float], Awaitable[None]], deadline: float = math.inf
+    ) -> None:
         self._clock = clock
         self._sleep = sleep
+        self._deadline = deadline
         self.interval = KINDLE_MIN_INTERVAL_S
         self._next_at: float | None = None
 
     async def wait_for_slot(self) -> None:
+        """Wait for the next request slot. A wait that would end past the op's deadline is not started: the op
+        fails retryably and the client resumes from its last checkpoint in a fresh invocation."""
         if self._next_at is not None:
             delay = self._next_at - self._clock()
             if delay > 0:
+                if self._clock() + delay > self._deadline:
+                    raise OpError("upstream_error", _THROTTLING, retryable=True)
                 await self._sleep(delay)
         self._next_at = self._clock() + self.interval
 
@@ -215,9 +223,7 @@ async def _kindle_get(session: AmazonSession, pacer: KindlePacer, url: str, para
         if resp.status_code in _THROTTLED:
             pacer.throttled()
             if attempt == KINDLE_ATTEMPTS:
-                raise OpError(
-                    "upstream_error", "Amazon is throttling requests", retryable=True, upstream_status=resp.status_code
-                )
+                raise OpError("upstream_error", _THROTTLING, retryable=True, upstream_status=resp.status_code)
             continue
         pacer.succeeded()
         return resp

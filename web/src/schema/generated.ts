@@ -59,7 +59,7 @@ export interface ChirpTokens {
  * This interface was referenced by `ProxySchema`'s JSON-Schema
  * via the `definition` "DeregisterArgs".
  */
-export interface DeregisterArgs {}
+export type DeregisterArgs = Record<string, never>;
 /**
  * This interface was referenced by `ProxySchema`'s JSON-Schema
  * via the `definition` "DoneLine".
@@ -149,7 +149,7 @@ export interface KoboTokens {
  * This interface was referenced by `ProxySchema`'s JSON-Schema
  * via the `definition` "LibraryArgs".
  */
-export interface LibraryArgs {}
+export type LibraryArgs = Record<string, never>;
 /**
  * One owned book from a library op. `title` and `authors` are raw (normalization is the site's job);
  * `authors` is comma-joined like the source app's `Book.authors`. ISBNs are digits only.

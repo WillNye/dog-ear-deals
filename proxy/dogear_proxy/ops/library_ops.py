@@ -34,7 +34,10 @@ class LibraryArgs(OpArgs):
     """Library ops take no args (Plan 1 has no incremental `since`)."""
 
 
-_CURSOR_CHARS = re.compile(r"[A-Za-z0-9_-]{1,2048}")
+CURSOR_MAX_CHARS = 16_384
+"""Longest cursor accepted, and so the longest one emitted. Kobo sync tokens are opaque upstream values of unknown
+length; this leaves them room while staying far under the 65,536-byte request body limit."""
+_CURSOR_CHARS = re.compile(r"[A-Za-z0-9_-]+")
 
 
 def _invalid_cursor() -> OpError:
@@ -44,11 +47,14 @@ def _invalid_cursor() -> OpError:
 def encode_cursor(op_name: str, position: int | str, done: int) -> str:
     key = "page" if isinstance(position, int) else "token"
     raw = json.dumps({"op": op_name, key: position, "done": done}, separators=(",", ":")).encode()
-    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    cursor = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+    if len(cursor) > CURSOR_MAX_CHARS:  # never hand out a cursor that resuming would reject
+        raise OpError("upstream_error", "internal error")
+    return cursor
 
 
 def _decode_cursor(cursor: str, op_name: str, key: str) -> tuple[object, int]:
-    if not _CURSOR_CHARS.fullmatch(cursor):
+    if len(cursor) > CURSOR_MAX_CHARS or not _CURSOR_CHARS.fullmatch(cursor):
         raise _invalid_cursor()
     try:
         data = json.loads(base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)))
@@ -167,7 +173,7 @@ async def kindle_library(
     session = await _amazon_session(ctx, tokens)
     start = _resume_token(cursor, "kindle.library")
     await session.start()  # the access token rides in Kindle's Cookie header
-    pacer = KindlePacer(ctx.clock, ctx.sleep)
+    pacer = KindlePacer(ctx.clock, ctx.sleep, ctx.deadline)
     return await _stream(ctx, "kindle.library", start, lambda token: kindle_library_page(session, pacer, token))
 
 
