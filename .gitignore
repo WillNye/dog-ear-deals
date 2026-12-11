@@ -17,4 +17,5 @@ build/
 .ruff_cache/
 __pycache__/
 .tools/
-infra/bootstrap/terraform.tfstate*
+*.tfstate
+*.tfstate.*

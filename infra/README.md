@@ -52,7 +52,8 @@ A local plan of the proxy stack (read-only, never `apply`):
 
     proxy/scripts/build_lambda_zip.sh
     AWS_PROFILE=WillDogEarAccount terraform -chdir=infra/stacks/proxy init
-    AWS_PROFILE=WillDogEarAccount terraform -chdir=infra/stacks/proxy plan -lock=false \
+    AWS_PROFILE=WillDogEarAccount TF_VAR_alert_email='<alert address>' \
+      terraform -chdir=infra/stacks/proxy plan -lock=false \
       -var "proxy_zip_path=$PWD/build/proxy.zip" -var "killswitch_zip_path=$PWD/build/killswitch.zip"
 
 Each stack (and bootstrap) commits a `.terraform.lock.hcl` with hashes for `linux_amd64` (CI) and `darwin_arm64`
@@ -75,12 +76,22 @@ The widget secret is stored in this stack's state (the private, encrypted state 
   hostnames are `https://willnye.github.io` / `willnye.github.io` only; local development uses a local proxy.
 - CloudFront distribution (HTTPS-only, OAC to the Function URL, `PriceClass_100`, no logging) and a CloudFront-scope
   WAF web ACL `dogear-proxy` in us-east-1 with five rules: `kill-switch`, `rate-per-ip`, `rate-per-session`,
-  `shape`, `rate-fx-per-ip`.
+  `shape`, `rate-fx-per-ip`. Each Block returns a JSON body with `access-control-allow-origin` set to the site, so
+  the site can tell a block from a network failure: `kill-switch` 503 `{"code":"disabled"}`, the rate rules 429
+  `{"code":"rate_limited"}`, `shape` 403 `{"code":"forbidden"}`. A blocked CORS preflight still fails in the browser
+  (preflights need a 2xx), so a POST sees these only while its preflight is cached; `GET /v1/fx` always does.
 - Kill switch `dogear-killswitch`: triggered by the `dogear-burst-cost` alarm and the `dogear-monthly` budget (via
   SNS `dogear-alerts`) and by an hourly month-to-date check. It fills the WAF kill IP sets, sets the proxy's
   concurrency to 0, sets `/dogear/prod/proxy-disabled` to `true`, and emails via `dogear-notices`. Terraform ignores
   the IP set addresses, the proxy's reserved concurrency and the disabled flag after creation. Re-enable by invoking
-  the kill switch with `{"action": "enable"}` (the `proxy-enable` workflow).
+  the kill switch with `{"action": "enable"}` (the `proxy-enable` workflow; see "Deploying" for the over-budget case).
+- Burst alarm `dogear-burst-cost`: proxy Lambda GB-seconds per 5-minute period (`Duration` sum x 0.25 GB) at or above
+  600 for 3 consecutive periods. 600 GB-s per 5 min is 2 GB-s per second, about 8 proxy Lambdas running flat out
+  for 15 minutes, so a sustained burst trips the kill switch within about 15-20 minutes (a Lambda reports its
+  duration when it finishes, so up to one 360 s invocation of lag). Normal use (a few library runs a day) never gets
+  near it. Slower burns are caught by the hourly month-to-date check and, hours later, by the budget.
+- `system.ping` (the streaming diagnostic) is capped at 120 s of total sleep per call (`count x delay_ms`), so a
+  session holder cannot use it to pin a Lambda for the full 300 s op budget.
 - SSM `/dogear/prod/session-hmac-key` (SecureString, random). The key is stored in this stack's state (the private,
   encrypted state bucket) as well as in SSM. The Turnstile secret is only read: its ARN is built from the name, so
   this stack plans before `stacks/turnstile` is applied, but the proxy cannot start sessions until it is.
@@ -90,9 +101,13 @@ The widget secret is stored in this stack's state (the private, encrypted state 
 Terraform subscribes the distribution and the web ACL to the Free plan (`aws_pricingplanmanager_subscription`, AWS
 provider >= 6.69) in the same apply. Until the subscription is active, the web ACL and its rules are billed at
 standard WAF rates (prorated hourly), so check it right after the first apply (Task 15). Applies run only through
-the `deploy` workflow: if the subscription is rejected, set the `flat_rate_plan_enabled` variable to `false` in the
-deploy workflow (a tfvars change), deploy again, and subscribe the distribution in the CloudFront console instead.
-While subscribed, CloudFront refuses to replace the distribution's web ACL or delete the distribution.
+the `deploy` workflow: if the subscription is rejected, change the `flat_rate_plan_enabled` default in
+`stacks/proxy/variables.tf` to `false` in a PR (or add `-var flat_rate_plan_enabled=false` to the `Apply
+stacks/proxy` step of `deploy.yml`), deploy again, and subscribe the distribution in the CloudFront console instead.
+While the plan is not active, the web ACL is billed at standard WAF rates (about $5 per month for the ACL plus $1 per
+rule, about $10 per month in all), and the kill switch neither counts nor stops those fixed fees: they are outside
+the $4 cap. If the plan cannot be made active the same day, detach or destroy the web ACL. While subscribed,
+CloudFront refuses to replace the distribution's web ACL or delete the distribution.
 
 #### Before the first apply
 
@@ -117,6 +132,14 @@ While subscribed, CloudFront refuses to replace the distribution's web ACL or de
 
   `enable` also clears the WAF block and the disabled flag, so only run it when the proxy should be live.
 
+- **The kill switch shares the concurrency pool.** While the proxy is unreserved, `dogear-killswitch` (also
+  unreserved) draws from the same account pool. If the proxy saturates the pool, the kill switch's invocations are
+  throttled. SNS (alarm and budget) and EventBridge (hourly check) invoke it asynchronously, and Lambda retries
+  throttled async invocations for up to 6 hours, so a kill can be delayed while the pool stays full (the budget
+  e-mail still arrives, since SNS e-mail does not need Lambda). Once the account limit has grown enough, reserve
+  concurrency for the proxy (`proxy_reserved_concurrency`) and keep at least 1 unreserved unit free for the kill
+  switch, so the kill path cannot be starved.
+
 - **Free-plan eligibility.** Confirm that the account can subscribe to CloudFront flat-rate plans, and that the Free
   tier accepts this web ACL (five custom rules, including a header-keyed rate rule), `PriceClass_100`, and the
   custom `dogear-fx` cache policy. If it does not, use the fallback above.
@@ -125,7 +148,8 @@ While subscribed, CloudFront refuses to replace the distribution's web ACL or de
 
 #### Manual steps after the first apply
 
-- Confirm the two SNS email subscriptions (`dogear-alerts`, `dogear-notices`) from the inbox of `alert_email`.
+- Confirm the two SNS email subscriptions (`dogear-alerts`, `dogear-notices`) from the inbox of `alert_email` (the
+  `ALERT_EMAIL` repository variable).
   Until confirmed, alerts reach only the kill switch.
 
 ## Deploying
@@ -144,11 +168,20 @@ All AWS access is GitHub OIDC; there are no stored AWS keys.
   Deploys are serialised (`concurrency: deploy`, never cancelled); a newer push replaces an older *pending* run in
   the same concurrency group.
 - **After the kill switch trips** (the $4 budget), run the `Re-enable proxy` workflow from the Actions tab, give a
-  reason, and approve the `production` environment. It invokes `dogear-killswitch` with `{"action":"enable"}`,
-  prints the response in the job summary and fails if the invoke returns a `FunctionError` or the response is not
-  `"ok": true`.
+  reason, and approve the `production` environment. It first invokes `dogear-killswitch` with `{"action":"status"}`
+  and prints the month-to-date estimate and budget (warning if the estimate is at or above it), then invokes it
+  with `{"action":"enable"}`, prints the response in the job summary and fails if the invoke returns a
+  `FunctionError` or the response is not `"ok": true`.
+- **Re-enabling while still over budget has no lasting effect.** The hourly `check` kills the proxy again whenever
+  the month-to-date estimate is at or above `BUDGET_USD`, including right after a manual enable. That is
+  deliberate: the cap is a cap. The proxy stays off until the next month (the estimate resets on the 1st, UTC) or
+  until `BUDGET_USD` is raised in `stacks/proxy/killswitch.tf` and deployed. The check sends one notice per kill
+  ("still over budget; enable has no lasting effect until next month or a higher BUDGET_USD"); while the WAF IP
+  sets are already blocking, it re-applies the kill silently, so there is no hourly e-mail.
 - The `production` environment must have required reviewers and deployment branches limited to `main`: the deploy
   role trusts the environment itself, and `workflow_dispatch` can be started from any branch.
-- Required GitHub settings: repo variables `AWS_DEPLOY_ROLE_ARN`, `AWS_PLAN_ROLE_ARN`; `production` environment
+- Required GitHub settings: repo variables `AWS_DEPLOY_ROLE_ARN`, `AWS_PLAN_ROLE_ARN` and `ALERT_EMAIL` (the address
+  for kill-switch alerts and notices; `deploy` and `infra-plan` pass it as `TF_VAR_alert_email` and fail early if it
+  is empty, and it is deliberately not written anywhere in the repo); `production` environment
   with required reviewers, secret `CLOUDFLARE_API_TOKEN` and variable `CLOUDFLARE_ACCOUNT_ID`; Pages source set to
   GitHub Actions.

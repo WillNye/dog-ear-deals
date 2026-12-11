@@ -40,7 +40,7 @@ provider "aws" {
 resource "cloudflare_turnstile_widget" "site" {
   account_id = var.cloudflare_account_id
   name       = "dog-ear-deals"
-  domains    = ["willnye.github.io", "localhost"]
+  domains    = ["localhost", "willnye.github.io"] # sorted: the API may return them sorted
   mode       = "managed"
 }
 

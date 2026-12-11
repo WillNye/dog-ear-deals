@@ -1,6 +1,17 @@
 # CloudFront-scoped WAF (us-east-1). Five rules, the most the CloudFront Free flat-rate plan includes.
 # Request body size (64 KiB) is enforced in the app, not here (Review Focus 3).
 # Sampled requests are off everywhere: samples include request headers (session tokens).
+#
+# Every Block returns a JSON body with CORS headers so the site can read it (the default WAF 403 has none and looks
+# like a network failure): kill switch 503 `disabled`, rate rules 429 `rate_limited`, shape 403 `forbidden`.
+# Content-Type comes from the body's content_type (WAF refuses a custom content-type header). A blocked CORS
+# preflight still fails in the browser (a preflight needs a 2xx), so a POST only sees these bodies while its
+# preflight is cached (Access-Control-Max-Age); GET /v1/fx is a simple request and always sees them.
+
+locals {
+  # Access-Control-Allow-Origin takes a single origin: the production site.
+  waf_cors_origin = var.allowed_origins[0]
+}
 
 # Empty until the kill switch fills them with 0.0.0.0/1 + 128.0.0.0/1 and ::/1 + 8000::/1 (block everything).
 resource "aws_wafv2_ip_set" "kill_v4" {
@@ -39,12 +50,45 @@ resource "aws_wafv2_web_acl" "proxy" {
     allow {}
   }
 
+  custom_response_body {
+    key          = "disabled"
+    content      = jsonencode({ code = "disabled", message = "proxy disabled" })
+    content_type = "APPLICATION_JSON"
+  }
+
+  custom_response_body {
+    key          = "rate_limited"
+    content      = jsonencode({ code = "rate_limited", message = "slow down" })
+    content_type = "APPLICATION_JSON"
+  }
+
+  custom_response_body {
+    key          = "forbidden"
+    content      = jsonencode({ code = "forbidden", message = "forbidden" })
+    content_type = "APPLICATION_JSON"
+  }
+
   rule {
     name     = "kill-switch"
     priority = 1
 
     action {
-      block {}
+      block {
+        custom_response {
+          response_code            = 503
+          custom_response_body_key = "disabled"
+
+          response_header {
+            name  = "access-control-allow-origin"
+            value = local.waf_cors_origin
+          }
+
+          response_header {
+            name  = "vary"
+            value = "Origin"
+          }
+        }
+      }
     }
 
     statement {
@@ -75,7 +119,22 @@ resource "aws_wafv2_web_acl" "proxy" {
     priority = 2
 
     action {
-      block {}
+      block {
+        custom_response {
+          response_code            = 429
+          custom_response_body_key = "rate_limited"
+
+          response_header {
+            name  = "access-control-allow-origin"
+            value = local.waf_cors_origin
+          }
+
+          response_header {
+            name  = "vary"
+            value = "Origin"
+          }
+        }
+      }
     }
 
     statement {
@@ -99,7 +158,22 @@ resource "aws_wafv2_web_acl" "proxy" {
     priority = 3
 
     action {
-      block {}
+      block {
+        custom_response {
+          response_code            = 429
+          custom_response_body_key = "rate_limited"
+
+          response_header {
+            name  = "access-control-allow-origin"
+            value = local.waf_cors_origin
+          }
+
+          response_header {
+            name  = "vary"
+            value = "Origin"
+          }
+        }
+      }
     }
 
     statement {
@@ -135,7 +209,22 @@ resource "aws_wafv2_web_acl" "proxy" {
     priority = 4
 
     action {
-      block {}
+      block {
+        custom_response {
+          response_code            = 403
+          custom_response_body_key = "forbidden"
+
+          response_header {
+            name  = "access-control-allow-origin"
+            value = local.waf_cors_origin
+          }
+
+          response_header {
+            name  = "vary"
+            value = "Origin"
+          }
+        }
+      }
     }
 
     statement {
@@ -435,7 +524,22 @@ resource "aws_wafv2_web_acl" "proxy" {
     priority = 5
 
     action {
-      block {}
+      block {
+        custom_response {
+          response_code            = 429
+          custom_response_body_key = "rate_limited"
+
+          response_header {
+            name  = "access-control-allow-origin"
+            value = local.waf_cors_origin
+          }
+
+          response_header {
+            name  = "vary"
+            value = "Origin"
+          }
+        }
+      }
     }
 
     statement {

@@ -1,16 +1,19 @@
-# Burst: proxy GB-seconds in the last hour. 29,000 GB-s/h is about $4 per 24 h after the always-free allowance.
+# Burst: proxy GB-seconds per 5 minutes. 600 GB-s per 5 min is 2 GB-s/s, about 8 Lambdas at 256 MB running flat out.
+# Three breaching periods in a row (15 min) trip the kill switch, so a sustained burst stops within ~15-20 min while a
+# short spike does not. The hourly month-to-date check remains the backstop for slower burns.
 resource "aws_cloudwatch_metric_alarm" "burst_cost" {
   alarm_name          = "dogear-burst-cost"
-  alarm_description   = "Proxy Lambda GB-seconds per hour on pace for $4 in 24 h; trips the kill switch"
+  alarm_description   = "Proxy Lambda GB-seconds >= 600 per 5 min for 15 min (about 8 concurrent); trips the kill switch"
   comparison_operator = "GreaterThanOrEqualToThreshold"
-  evaluation_periods  = 1
-  threshold           = 29000
+  evaluation_periods  = 3
+  datapoints_to_alarm = 3
+  threshold           = 600
   treat_missing_data  = "notBreaching"
   alarm_actions       = [aws_sns_topic.alerts.arn]
 
   metric_query {
     id          = "gbs"
-    label       = "GB-seconds per hour"
+    label       = "GB-seconds per 5 minutes"
     expression  = "m1/1000*${local.proxy_memory_mb / 1024}"
     return_data = true
   }
@@ -22,7 +25,7 @@ resource "aws_cloudwatch_metric_alarm" "burst_cost" {
       namespace   = "AWS/Lambda"
       metric_name = "Duration"
       stat        = "Sum"
-      period      = 3600
+      period      = 300
 
       dimensions = {
         FunctionName = aws_lambda_function.proxy.function_name
