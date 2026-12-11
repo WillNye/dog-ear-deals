@@ -89,12 +89,33 @@ The widget secret is stored in this stack's state (the private, encrypted state 
 
 Terraform subscribes the distribution and the web ACL to the Free plan (`aws_pricingplanmanager_subscription`, AWS
 provider >= 6.69) in the same apply. Until the subscription is active, the web ACL and its rules are billed at
-standard WAF rates (prorated hourly), so check it right after the first apply (Task 15). If the subscription is
-rejected, apply with `-var flat_rate_plan_enabled=false` and subscribe the distribution in the CloudFront console
-instead. While subscribed, CloudFront refuses to replace the distribution's web ACL or delete the distribution.
+standard WAF rates (prorated hourly), so check it right after the first apply (Task 15). Applies run only through
+the `deploy` workflow: if the subscription is rejected, set the `flat_rate_plan_enabled` variable to `false` in the
+deploy workflow (a tfvars change), deploy again, and subscribe the distribution in the CloudFront console instead.
+While subscribed, CloudFront refuses to replace the distribution's web ACL or delete the distribution.
+
+#### Before the first apply
+
+- **Lambda concurrency quota.** The proxy reserves 40 concurrent executions, and Lambda keeps at least 10
+  unreserved, so the account limit must be at least 50. New accounts start at 10, and at that limit the first
+  apply fails on `dogear-proxy` (on 2026-12-11 this account was at 10). Check the limit:
+
+      AWS_PROFILE=WillDogEarAccount aws lambda get-account-settings --region us-east-2 \
+        --query 'AccountLimit.ConcurrentExecutions'
+
+  If it is below 50, request an increase in Service Quotas: AWS Lambda, "Concurrent executions" (quota code
+  `L-B99A9384`), region us-east-2. Requesting it is free.
+
+      AWS_PROFILE=WillDogEarAccount aws service-quotas request-service-quota-increase --region us-east-2 \
+        --service-code lambda --quota-code L-B99A9384 --desired-value 50
+
+- **Free-plan eligibility.** Confirm that the account can subscribe to CloudFront flat-rate plans, and that the Free
+  tier accepts this web ACL (five custom rules, including a header-keyed rate rule), `PriceClass_100`, and the
+  custom `dogear-fx` cache policy. If it does not, use the fallback above.
+- The Lambda Web Adapter layer `arn:aws:lambda:us-east-2:753240598075:layer:LambdaAdapterLayerArm64:30` (the
+  `lwa_layer_arn` default) has been verified to exist for arm64.
 
 #### Manual steps after the first apply
 
 - Confirm the two SNS email subscriptions (`dogear-alerts`, `dogear-notices`) from the inbox of `alert_email`.
   Until confirmed, alerts reach only the kill switch.
-- Check the account's Lambda concurrency quota: reserving 40 for the proxy needs an account limit of at least 50.
