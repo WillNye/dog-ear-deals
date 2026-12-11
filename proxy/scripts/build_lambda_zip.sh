@@ -33,4 +33,20 @@ if find "$BUILD/proxy" -name '*.so' | grep -E 'x86_64|darwin' >/dev/null; then
   echo "non-arm64 native extension found" >&2; exit 1
 fi
 find "$BUILD/proxy" -path '*pydantic_core*' -name '*.so' | grep -q aarch64 || { echo "pydantic_core is not aarch64" >&2; exit 1; }
+# Import checks: the zipped code must import with runtime deps only (no dev-only type stubs).
+# The venv holds native (host) runtime deps, no dev group, and no stubs; aarch64 binaries in the zip cannot run here,
+# so for the proxy only the zipped dogear_proxy package is put on the path.
+CHECK_DIR="$(mktemp -d)"
+trap 'rm -rf "$CHECK_DIR"' EXIT
+uv venv -q --python 3.13 "$CHECK_DIR/venv"
+(cd "$PROXY_DIR" && uv export --frozen --no-dev --no-hashes --no-emit-project) \
+  | uv pip install -q -r - --python "$CHECK_DIR/venv/bin/python"
+mkdir -p "$CHECK_DIR/ks" "$CHECK_DIR/px"
+unzip -q "$BUILD/killswitch.zip" -d "$CHECK_DIR/ks"
+unzip -q "$BUILD/proxy.zip" 'dogear_proxy/*' -d "$CHECK_DIR/px"
+"$CHECK_DIR/venv/bin/python" -I -c "import sys; sys.path.insert(0, '$CHECK_DIR/ks'); import dogear_killswitch.handler" \
+  || { echo "killswitch.zip does not import with runtime deps only" >&2; exit 1; }
+"$CHECK_DIR/venv/bin/python" -I -c "import sys; sys.path.insert(0, '$CHECK_DIR/px'); import dogear_proxy.app" \
+  || { echo "proxy.zip does not import with runtime deps only" >&2; exit 1; }
+echo "import checks ok"
 echo "built: $(ls -l "$BUILD"/proxy.zip "$BUILD"/killswitch.zip | awk '{print $5, $9}')"

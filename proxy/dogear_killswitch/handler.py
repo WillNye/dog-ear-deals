@@ -1,19 +1,22 @@
 """Spend-cap kill switch: blocks CloudFront traffic at the WAF, zeroes proxy concurrency, flips an SSM flag, notifies."""
 
+from __future__ import annotations
+
 import json
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import boto3
-from botocore.exceptions import ClientError
-from mypy_boto3_cloudwatch import CloudWatchClient
-from mypy_boto3_lambda import LambdaClient
-from mypy_boto3_sns import SNSClient
-from mypy_boto3_ssm import SSMClient
-from mypy_boto3_wafv2 import WAFV2Client
+
+if TYPE_CHECKING:  # stubs are dev-only and absent from the Lambda runtime
+    from mypy_boto3_cloudwatch import CloudWatchClient
+    from mypy_boto3_lambda import LambdaClient
+    from mypy_boto3_sns import SNSClient
+    from mypy_boto3_ssm import SSMClient
+    from mypy_boto3_wafv2 import WAFV2Client
 
 GB_SECOND_USD = 0.0000133334
 REQUEST_USD_PER_MILLION = 0.20
@@ -92,11 +95,11 @@ def _apply(c: Clients, *, block: bool, reason: str) -> dict[str, Any]:
         "ipset_v6",
         lambda: _set_ip_set(c, env["IPSET_V6_NAME"], env["IPSET_V6_ID"], BLOCK_V6 if block else []),
     )
-    concurrency = 0 if block else int(env["ENABLED_CONCURRENCY"])
     step(
         "concurrency",
         lambda: c.lambda_.put_function_concurrency(
-            FunctionName=env["PROXY_FUNCTION_NAME"], ReservedConcurrentExecutions=concurrency
+            FunctionName=env["PROXY_FUNCTION_NAME"],
+            ReservedConcurrentExecutions=0 if block else int(env["ENABLED_CONCURRENCY"]),
         ),
     )
     step(
@@ -192,7 +195,7 @@ def _status(c: Clients) -> dict[str, Any]:
         concurrency = None
     try:
         disabled: str | None = c.ssm.get_parameter(Name=env["DISABLED_PARAM"])["Parameter"].get("Value")
-    except ClientError:
+    except Exception:  # noqa: BLE001 - reported, never fatal
         disabled = None
     try:
         estimate: float | None = round(_estimate(c), 2)
@@ -222,6 +225,11 @@ def _action_of(event: dict[str, Any]) -> str | None:
     return None
 
 
+def _clean_reason(raw: str) -> str:
+    cleaned = "".join(ch for ch in raw if ch.isprintable())[:200].strip()
+    return cleaned or SNS_REASON
+
+
 def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     action = _action_of(event)
     if action is None or action not in ("kill", "enable", "check", "status"):
@@ -229,7 +237,8 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
         return {"ok": False, "error": "unknown_action"}
     c = make_clients()
     if action == "kill":
-        reason = event["reason"] if isinstance(event.get("reason"), str) else SNS_REASON
+        raw = event.get("reason")
+        reason = _clean_reason(raw) if isinstance(raw, str) else SNS_REASON
         return _apply(c, block=True, reason=reason)
     if action == "enable":
         return _apply(c, block=False, reason="re-enabled by owner")

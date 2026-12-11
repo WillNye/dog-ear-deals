@@ -269,3 +269,58 @@ def test_logs_are_json_without_event_bodies(env: Env, capsys: pytest.CaptureFixt
     assert "secret body text" not in out
     for line in out.strip().splitlines():
         assert json.loads(line)["action"] == "kill"
+
+
+def test_reason_is_capped_and_stripped(env: Env) -> None:
+    env.block_flow(BLOCK_V4, BLOCK_V6)
+    env.concurrency(0)
+    env.ssm_put("true")
+    env.publish("Dog-Ear Deals proxy disabled: " + "a" * 200)
+    assert ks.handler({"action": "kill", "reason": "\n\x00" + "a" * 500}, None) == {"ok": True}
+    env.verify()
+
+
+def test_lock_retry_exhaustion_fails_step_but_continues(env: Env) -> None:
+    for _ in range(4):  # initial attempt + 3 retries
+        env.get_ipset("dogear-v4", "id4", "IPV4", [])
+        env.waf.add_client_error("update_ip_set", "WAFOptimisticLockException")
+    env.get_ipset("dogear-v6", "id6", "IPV6", [])
+    env.update_ipset("dogear-v6", "id6", BLOCK_V6)
+    env.concurrency(0)
+    env.ssm_put("true")
+    env.publish()
+    assert ks.handler({"action": "kill"}, None) == {"ok": False, "failed": ["ipset_v4"]}
+    env.verify()
+
+
+def test_enable_partial_failure(env: Env) -> None:
+    env.get_ipset("dogear-v4", "id4", "IPV4", BLOCK_V4)
+    env.update_ipset("dogear-v4", "id4", [])
+    env.waf.add_client_error("get_ip_set", "WAFInternalErrorException")
+    env.concurrency(40)
+    env.ssm_put("false")
+    env.publish("Dog-Ear Deals proxy enabled: re-enabled by owner (failed steps: ipset_v6)")
+    assert ks.handler({"action": "enable"}, None) == {"ok": False, "failed": ["ipset_v6"]}
+    env.verify()
+
+
+def test_bad_enabled_concurrency_only_fails_that_step(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ENABLED_CONCURRENCY", "forty")
+    env.block_flow([], [])
+    env.ssm_put("false")
+    env.publish()
+    assert ks.handler({"action": "enable"}, None) == {"ok": False, "failed": ["concurrency"]}
+    env.verify()
+
+
+def test_status_survives_ssm_failure(env: Env) -> None:
+    env.waf.add_client_error("get_ip_set", "WAFInternalErrorException")
+    env.lam.add_client_error("get_function_concurrency", "ServiceException")
+    env.ssm.add_client_error("get_parameter", "ParameterNotFound")
+    env.cw.add_client_error("get_metric_data", "AccessDenied")
+    assert ks.handler({"action": "status"}, None) == {
+        "ipsets_blocking": None,
+        "concurrency": None,
+        "disabled_param": None,
+        "estimate_usd": None,
+    }
