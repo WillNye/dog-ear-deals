@@ -61,7 +61,8 @@ jobs:
             const marker = '<!-- dogear-infra-plan -->';
             const raw = fs.existsSync(process.env.PLAN_FILE)
               ? fs.readFileSync(process.env.PLAN_FILE, 'utf8') : '';
-            const tail = raw.trimEnd().split('\n').slice(-60).join('\n');
+            const tail = raw.trimEnd().split('\n').slice(-60).join('\n')
+              .replace(/```/g, "'''");
             const status = process.env.PLAN_OUTCOME === 'success' ? 'succeeded' : 'FAILED';
             const body = marker + '\n### Terraform plan (stacks/proxy): ' + status +
               '\n\n<details open><summary>Last 60 lines</summary>\n\n```\n' + tail +

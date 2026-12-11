@@ -3,6 +3,11 @@ name: Deploy
 on:
   push:
     branches: [main]
+    paths:
+      - "infra/**"
+      - "proxy/**"
+      - "web/**"
+      - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
 permissions: {}
@@ -67,6 +72,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     permissions:
       pages: write
+      # id-token is required by deploy-pages (Pages OIDC), not for AWS.
       id-token: write
       contents: read
     env:

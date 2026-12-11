@@ -140,10 +140,15 @@ All AWS access is GitHub OIDC; there are no stored AWS keys.
   it waits for a **manual approval** there. After approval it assumes `dogear-gha-deploy`
   (`AWS_DEPLOY_ROLE_ARN`), applies `stacks/turnstile` then `stacks/proxy`, and passes `proxy_url` and `sitekey`
   to the `site` job, which builds `web/` and publishes it to GitHub Pages. The site job fails if either value is
-  empty or the proxy URL is not `https://`. Deploys are serialised (`concurrency: deploy`, never cancelled).
+  empty or the proxy URL is not `https://`. Deploys run only for changes under `infra/`, `proxy/`, `web/` or the deploy workflow (or manually).
+  Deploys are serialised (`concurrency: deploy`, never cancelled); a newer push replaces an older *pending* run in
+  the same concurrency group.
 - **After the kill switch trips** (the $4 budget), run the `Re-enable proxy` workflow from the Actions tab, give a
   reason, and approve the `production` environment. It invokes `dogear-killswitch` with `{"action":"enable"}`,
-  prints the response in the job summary and fails if it reports `"ok": false`.
+  prints the response in the job summary and fails if the invoke returns a `FunctionError` or the response is not
+  `"ok": true`.
+- The `production` environment must have required reviewers and deployment branches limited to `main`: the deploy
+  role trusts the environment itself, and `workflow_dispatch` can be started from any branch.
 - Required GitHub settings: repo variables `AWS_DEPLOY_ROLE_ARN`, `AWS_PLAN_ROLE_ARN`; `production` environment
   with required reviewers, secret `CLOUDFLARE_API_TOKEN` and variable `CLOUDFLARE_ACCOUNT_ID`; Pages source set to
   GitHub Actions.

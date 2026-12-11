@@ -36,7 +36,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           aws lambda invoke --function-name dogear-killswitch \
             --cli-binary-format raw-in-base64-out \
-            --payload '{"action":"enable"}' out.json
+            --payload '{"action":"enable"}' out.json > invoke.json
+          cat invoke.json
           cat out.json
           echo
           {
@@ -45,7 +46,11 @@ jobs:
             echo
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          if jq -e '.ok == false' out.json > /dev/null; then
-            echo "::error::Kill switch reported ok=false"
+          if grep -q FunctionError invoke.json; then
+            echo "::error::Kill switch Lambda raised an error"
+            exit 1
+          fi
+          if ! jq -e '.ok == true' out.json > /dev/null; then
+            echo "::error::Kill switch did not report ok=true"
             exit 1
           fi
