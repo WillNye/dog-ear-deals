@@ -1,0 +1,51 @@
+name: Re-enable proxy
+
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: Why the proxy is being re-enabled
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  enable:
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-2
+      - name: Invoke the kill switch with action enable
+        env:
+          REASON: ${{ inputs.reason }}
+        run: |
+          {
+            echo "### Re-enable proxy"
+            echo "Reason: $REASON"
+          } >> "$GITHUB_STEP_SUMMARY"
+          aws lambda invoke --function-name dogear-killswitch \
+            --cli-binary-format raw-in-base64-out \
+            --payload '{"action":"enable"}' out.json
+          cat out.json
+          echo
+          {
+            echo '```json'
+            cat out.json
+            echo
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if jq -e '.ok == false' out.json > /dev/null; then
+            echo "::error::Kill switch reported ok=false"
+            exit 1
+          fi

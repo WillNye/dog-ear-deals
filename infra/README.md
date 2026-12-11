@@ -127,3 +127,23 @@ While subscribed, CloudFront refuses to replace the distribution's web ACL or de
 
 - Confirm the two SNS email subscriptions (`dogear-alerts`, `dogear-notices`) from the inbox of `alert_email`.
   Until confirmed, alerts reach only the kill switch.
+
+## Deploying
+
+All AWS access is GitHub OIDC; there are no stored AWS keys.
+
+- **Pull requests** touching `infra/**` or `proxy/**` run `infra-plan.yml` (same-repo PRs only; fork PRs are
+  skipped). It assumes `dogear-gha-plan` (repo variable `AWS_PLAN_ROLE_ARN`), builds the zips and runs a read-only
+  `terraform plan -lock=false` of `stacks/proxy`. The last 60 lines appear as a single PR comment (updated in
+  place on each push); a failed plan fails the check after the comment is posted.
+- **Pushes to `main`** (and manual runs) start `deploy.yml`. The `infra` job uses the `production` environment, so
+  it waits for a **manual approval** there. After approval it assumes `dogear-gha-deploy`
+  (`AWS_DEPLOY_ROLE_ARN`), applies `stacks/turnstile` then `stacks/proxy`, and passes `proxy_url` and `sitekey`
+  to the `site` job, which builds `web/` and publishes it to GitHub Pages. The site job fails if either value is
+  empty or the proxy URL is not `https://`. Deploys are serialised (`concurrency: deploy`, never cancelled).
+- **After the kill switch trips** (the $4 budget), run the `Re-enable proxy` workflow from the Actions tab, give a
+  reason, and approve the `production` environment. It invokes `dogear-killswitch` with `{"action":"enable"}`,
+  prints the response in the job summary and fails if it reports `"ok": false`.
+- Required GitHub settings: repo variables `AWS_DEPLOY_ROLE_ARN`, `AWS_PLAN_ROLE_ARN`; `production` environment
+  with required reviewers, secret `CLOUDFLARE_API_TOKEN` and variable `CLOUDFLARE_ACCOUNT_ID`; Pages source set to
+  GitHub Actions.
