@@ -39,12 +39,42 @@ describe("SessionManager", () => {
     expect(f).toHaveBeenCalledTimes(1);
   });
 
+  it("treats network errors, 429 and 5xx (not 503) as unavailable", async () => {
+    const cases: Array<() => Promise<Response>> = [
+      async () => { throw new TypeError("net"); },
+      async () => new Response("{}", { status: 502 }),
+      async () => new Response("{}", { status: 429 }),
+      async () => new Response("{}", { status: 500 }),
+    ];
+    for (const c of cases) {
+      const m = new SessionManager({ proxyUrl: "https://p", getTurnstileToken: async () => "t", fetch: vi.fn(c) as unknown as typeof fetch });
+      await expect(m.getSession()).rejects.toMatchObject({ name: "SessionError", code: "unavailable" });
+    }
+  });
+
+  it("keeps a still-valid session when a renewal fails", async () => {
+    let t = 0;
+    let fail = false;
+    const f = vi.fn(async () => {
+      if (fail) return new Response("{}", { status: 502 });
+      return new Response(JSON.stringify({ session: "s1", expiresAt: 3_600_000 }), { status: 200 });
+    });
+    const m = new SessionManager({ proxyUrl: "https://p", getTurnstileToken: async () => "t", fetch: f as unknown as typeof fetch, now: () => t });
+    expect(await m.getSession()).toBe("s1");
+    t = 3_400_000; // renewal due, 200s left
+    fail = true;
+    expect(await m.getSession()).toBe("s1"); // old session still usable
+    // forced renewal (session rejected) must not return the rejected session
+    await expect(m.getSession({ forceRenew: true })).rejects.toMatchObject({ code: "unavailable" });
+  });
+
   it("maps 403 and 503 to typed errors", async () => {
     for (const [status, code] of [[403, "session_invalid"], [503, "disabled"]] as const) {
       const f = vi.fn(async () => new Response(JSON.stringify({ code }), { status }));
       const m = new SessionManager({ proxyUrl: "https://p", getTurnstileToken: async () => "t", fetch: f as typeof fetch });
       await expect(m.getSession()).rejects.toMatchObject({ name: "SessionError", code });
       expect(await m.getSession().catch((e) => e)).toBeInstanceOf(SessionError);
+      expect(f).toHaveBeenCalledTimes(2); // in-flight promise was cleared after the failure
     }
   });
 });

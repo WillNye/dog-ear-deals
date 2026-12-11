@@ -12,6 +12,33 @@ export interface ProxyTransportOptions {
   sessions: SessionManager;
   fetch?: typeof fetch;
   maxResumes?: number;
+  /** Delay before resume attempt n is `backoffMs * n`. Default 500. */
+  backoffMs?: number;
+  /** Injectable for tests. Must resolve early if `signal` aborts. */
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+}
+
+function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener("abort", done, { once: true });
+  });
+}
+
+function dropBody(res: Response): void {
+  res.body?.cancel().catch(() => undefined);
+}
+
+function sessionFailureLine(e: unknown): ErrorLine | null {
+  if (e instanceof SessionError && e.code === "disabled") return errorLine("disabled", false);
+  if (e instanceof SessionError && e.code === "session_invalid") return errorLine("session_invalid", false);
+  return null; // unavailable or unexpected: transient, resume-eligible
 }
 
 function errorLine(code: ErrorLine["code"], retryable: boolean): ErrorLine {
@@ -27,11 +54,13 @@ export class ProxyTransport implements Transport {
 
   /**
    * Runs an op and yields its stream lines in order (heartbeats are consumed
-   * internally). Dropped streams and network failures are resumed with a fresh
-   * POST whose `cursor` is the last checkpoint, up to `maxResumes` (default 3),
-   * then an `upstream_error` line is yielded. Items after the last checkpoint
-   * may therefore be delivered more than once; consumers must be idempotent.
-   * If a `tokens` line arrived, resumes send the updated tokens.
+   * internally). Dropped streams, network failures and transient session
+   * failures are resumed with a fresh POST whose `cursor` is the last
+   * checkpoint, up to `maxResumes` (default 3) consecutive failures without
+   * progress (a new checkpoint resets the budget), with a short backoff between
+   * attempts. Then an `upstream_error` line is yielded. Items after the last
+   * checkpoint may therefore be delivered more than once; consumers must be
+   * idempotent. If a `tokens` line arrived, resumes send the updated tokens.
    *
    * Abort: when `signal` aborts, iteration ends quietly (no error line, no
    * throw, no resume).
@@ -39,6 +68,8 @@ export class ProxyTransport implements Transport {
   async *op(req: OpRequest, opts?: { signal?: AbortSignal }): AsyncIterable<StreamLine> {
     const signal = opts?.signal;
     const doFetch = this.opts.fetch ?? fetch;
+    const sleep = this.opts.sleep ?? defaultSleep;
+    const backoffMs = this.opts.backoffMs ?? 500;
     const maxResumes = this.opts.maxResumes ?? 3;
     let cursor = req.cursor;
     let tokens = req.tokens;
@@ -46,21 +77,13 @@ export class ProxyTransport implements Transport {
     let renewed = false;
 
     while (!signal?.aborted) {
-      let session: string;
       try {
-        session = await this.opts.sessions.getSession();
-      } catch (e) {
-        if (signal?.aborted) return;
-        yield errorLine(e instanceof SessionError && e.code === "disabled" ? "disabled" : "session_invalid", false);
-        return;
-      }
-      const body = JSON.stringify({
-        ...req,
-        ...(cursor !== undefined ? { cursor } : {}),
-        ...(tokens !== undefined ? { tokens } : {}),
-      });
-
-      try {
+        const session = await this.opts.sessions.getSession();
+        const body = JSON.stringify({
+          ...req,
+          ...(cursor !== undefined ? { cursor } : {}),
+          ...(tokens !== undefined ? { tokens } : {}),
+        });
         const res = await doFetch(`${this.opts.proxyUrl}/v1/op`, {
           method: "POST",
           headers: {
@@ -72,25 +95,22 @@ export class ProxyTransport implements Transport {
           signal,
         });
         if (res.status === 401) {
+          dropBody(res);
           if (renewed) {
             yield errorLine("session_invalid", false);
             return;
           }
-          renewed = true;
-          try {
-            await this.opts.sessions.getSession({ forceRenew: true });
-          } catch (e) {
-            if (signal?.aborted) return;
-            yield errorLine(e instanceof SessionError && e.code === "disabled" ? "disabled" : "session_invalid", false);
-            return;
-          }
+          await this.opts.sessions.getSession({ forceRenew: true });
+          renewed = true; // only once the renewal succeeded
           continue;
         }
         if (res.status === 503) {
+          dropBody(res);
           yield errorLine("disabled", false);
           return;
         }
         if (res.status === 400 || res.status === 413) {
+          dropBody(res);
           yield errorLine("bad_request", false);
           return;
         }
@@ -98,16 +118,28 @@ export class ProxyTransport implements Transport {
           for await (const raw of parseNdjson(res.body, signal)) {
             const line = raw as StreamLine;
             if (line.type === "heartbeat") continue;
-            if (line.type === "checkpoint") cursor = line.cursor;
+            if (line.type === "checkpoint") {
+              cursor = line.cursor;
+              resumes = 0; // progress earns a fresh resume budget
+            }
             if (line.type === "tokens") tokens = { ...tokens, [line.provider]: line.tokens };
             yield line;
             if (line.type === "done" || line.type === "error") return;
           }
           // stream ended without done/error: fall through to resume
+        } else {
+          dropBody(res); // other non-OK status (e.g. 429/502): resume-eligible
         }
-      } catch {
+      } catch (e) {
         if (signal?.aborted) return;
-        // network failure: fall through to resume
+        const fatal = sessionFailureLine(e);
+        if (fatal) {
+          yield fatal;
+          return;
+        }
+        // Network error, transient session failure, or a malformed stream
+        // line (JSON.parse / bad shape throws): all treated as a dropped
+        // stream and resumed.
       }
       if (signal?.aborted) return;
       // Every path that reaches here is a failed attempt (success returns above).
@@ -116,6 +148,7 @@ export class ProxyTransport implements Transport {
         return;
       }
       resumes += 1;
+      await sleep(backoffMs * resumes, signal);
     }
   }
 }

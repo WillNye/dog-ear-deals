@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { OpRequest, StreamLine } from "../schema/generated";
 import { sha256Hex } from "./contentHash";
-import { streamOf } from "./testStreams";
+import { streamOf } from "../test/streams";
 import { ProxyTransport } from "./proxyTransport";
 import type { SessionManager } from "./session";
 
@@ -26,16 +26,24 @@ function fakeSessions(): SessionManager & { calls: unknown[] } {
 }
 
 type Responder = (init: RequestInit, i: number) => Response | Promise<Response>;
-function setup(responder: Responder, maxResumes?: number) {
+function setup(responder: Responder, maxResumes?: number, sessions: SessionManager = fakeSessions()) {
+  const sleeps: number[] = [];
   const calls: RequestInit[] = [];
   const f = vi.fn(async (_u: unknown, init?: RequestInit) => {
     calls.push(init!);
     return responder(init!, calls.length - 1);
   });
-  const sessions = fakeSessions();
-  const t = new ProxyTransport({ proxyUrl: "https://p", sessions, fetch: f as typeof fetch, maxResumes });
+  const t = new ProxyTransport({
+    proxyUrl: "https://p",
+    sessions,
+    fetch: f as typeof fetch,
+    maxResumes,
+    sleep: async (ms: number) => {
+      sleeps.push(ms);
+    },
+  });
   const bodies = () => calls.map((c) => JSON.parse(c.body as string) as OpRequest);
-  return { t, calls, bodies, sessions };
+  return { t, calls, bodies, sessions: sessions as SessionManager & { calls: unknown[] }, sleeps };
 }
 async function collect(it: AsyncIterable<StreamLine>) {
   const out: StreamLine[] = [];
@@ -145,5 +153,84 @@ describe("ProxyTransport", () => {
     expect(out.map((l) => l.type)).toEqual(["item"]);
     expect(calls).toHaveLength(1);
     expect(calls[0].signal).toBe(ac.signal);
+  });
+
+  it("does not resume after a retryable server error line", async () => {
+    const err = { type: "error", code: "throttled", message: "slow", retryable: true };
+    const { t, calls } = setup(() => ok(nd(item("A"), err)));
+    const out = await collect(t.op(REQ));
+    expect(out.at(-1)).toMatchObject({ code: "throttled", retryable: true });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("advances the cursor across two consecutive resumes", async () => {
+    const { t, bodies } = setup((_i, n) =>
+      n === 0
+        ? ok(nd({ type: "checkpoint", cursor: "c1" }))
+        : n === 1
+          ? ok(nd({ type: "checkpoint", cursor: "c2" }))
+          : ok(nd(done)),
+    );
+    const out = await collect(t.op(REQ));
+    expect(out.at(-1)?.type).toBe("done");
+    expect(bodies().map((b) => b.cursor)).toEqual([undefined, "c1", "c2"]);
+  });
+
+  it("resets the resume budget after a checkpoint and backs off between resumes", async () => {
+    const { t, calls, sleeps } = setup((_i, n) => {
+      if (n === 0) return ok(nd({ type: "checkpoint", cursor: "c1" }));
+      if (n === 1) return ok(nd({ type: "checkpoint", cursor: "c2" }));
+      return ok(nd(done));
+    }, 1);
+    const out = await collect(t.op(REQ));
+    expect(out.at(-1)?.type).toBe("done");
+    expect(calls).toHaveLength(3); // two drops with maxResumes=1 only works if checkpoints reset the budget
+    expect(sleeps).toEqual([500, 500]);
+  });
+
+  it("backs off 500ms x attempt", async () => {
+    const { t, sleeps } = setup(() => ok(nd(item("A"))), 3);
+    await collect(t.op(REQ));
+    expect(sleeps).toEqual([500, 1000, 1500]);
+  });
+
+  it("resumes after a malformed line", async () => {
+    const { t, calls } = setup((_i, n) => (n === 0 ? ok("{not json\n") : ok(nd(done))));
+    expect((await collect(t.op(REQ))).at(-1)?.type).toBe("done");
+    expect(calls).toHaveLength(2);
+  });
+
+  it("treats session network failures as resumable, then upstream_error", async () => {
+    const { SessionError } = await import("./session");
+    const getSession = vi.fn(async () => {
+      throw new SessionError("unavailable");
+    });
+    const { t, calls } = setup(() => ok(nd(done)), 2, { getSession } as unknown as SessionManager);
+    const out = await collect(t.op(REQ));
+    expect(out).toMatchObject([{ type: "error", code: "upstream_error", retryable: true }]);
+    expect(getSession).toHaveBeenCalledTimes(3);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("recovers when the session endpoint comes back", async () => {
+    const { SessionError } = await import("./session");
+    let n = 0;
+    const getSession = vi.fn(async () => {
+      if (n++ === 0) throw new TypeError("net");
+      if (n === 2) throw new SessionError("unavailable");
+      return "s";
+    });
+    const { t } = setup(() => ok(nd(done)), 3, { getSession } as unknown as SessionManager);
+    expect((await collect(t.op(REQ))).map((l) => l.type)).toEqual(["done"]);
+  });
+
+  it("cancels the response body on non-streaming paths", async () => {
+    for (const status of [401, 503, 400]) {
+      const cancel = vi.fn();
+      const body = new ReadableStream<Uint8Array>({ start() {}, cancel });
+      const { t } = setup(() => new Response(body, { status }));
+      await collect(t.op(REQ));
+      expect(cancel).toHaveBeenCalled();
+    }
   });
 });
