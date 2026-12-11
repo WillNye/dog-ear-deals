@@ -7,26 +7,32 @@ import httpx
 
 from dogear_proxy.app import AppDeps, create_app
 from dogear_proxy.config import Settings
+from dogear_proxy.fx import FxResponse
 from dogear_proxy.http_client import HttpClient
 
 GOOD_SESSION = "good-session-token-QX7"
 SITE_ORIGIN = "https://willnye.github.io"
 
 
-def _not_in_task_3(*_args: Any, **_kwargs: Any) -> Any:
-    raise AssertionError("not used by Task 3 routes")
+SESSION_EXPIRES_MS = 1_800_003_600_000
 
 
-def fake_deps(*, disabled: bool = False) -> AppDeps:
+def fake_deps(*, disabled: bool = False, turnstile_ok: bool = True) -> AppDeps:
     async def disabled_flag() -> bool:
         return disabled
 
+    async def turnstile(token: str, remote_ip: str | None) -> bool:
+        return turnstile_ok
+
+    async def fx_fetcher() -> FxResponse:
+        return FxResponse(date="2026-12-11", per_eur={"EUR": 1.0, "USD": 1.08})
+
     return AppDeps(
         verify_session=lambda token: token == GOOD_SESSION,
-        issue_session=_not_in_task_3,
-        turnstile=_not_in_task_3,
+        issue_session=lambda: (GOOD_SESSION, SESSION_EXPIRES_MS),
+        turnstile=turnstile,
         disabled_flag=disabled_flag,
-        fx_fetcher=_not_in_task_3,
+        fx_fetcher=fx_fetcher,
         http_factory=HttpClient,
     )
 

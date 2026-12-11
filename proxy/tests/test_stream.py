@@ -2,8 +2,8 @@ import asyncio
 import json
 import logging
 import selectors
-from collections.abc import Callable
-from typing import Any
+from collections.abc import AsyncGenerator, Callable
+from typing import Any, cast
 
 import pytest
 from pydantic import BaseModel
@@ -14,7 +14,7 @@ from dogear_proxy.schemas import OpRequest
 from dogear_proxy.stream import CheckpointLine, DoneLine, ItemLine, OpContext, OpError, run_op
 
 
-class _VirtualSelector(selectors.DefaultSelector):  # type: ignore[misc,valid-type]
+class _VirtualSelector(selectors.DefaultSelector):
     """Never blocks: when nothing is ready, it jumps virtual time forward by the requested timeout."""
 
     def __init__(self) -> None:
@@ -274,7 +274,7 @@ def test_cleanup_is_bounded_when_handler_swallows_cancellation(caplog: pytest.Lo
         gen = run_op(make_spec(stubborn), REQ, RecordingClient, clock=loop.time)
         assert json.loads(await anext(gen))["type"] == "item"
         started = loop.time()
-        await gen.aclose()
+        await cast(AsyncGenerator[bytes], gen).aclose()
         elapsed = loop.time() - started
         assert events == ["swallowed", "http-closed"]
         await asyncio.sleep(120)  # let the stubborn handler end so the loop closes cleanly

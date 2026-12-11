@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+from collections.abc import MutableMapping
 from typing import Any
 
 import pytest
@@ -96,7 +97,7 @@ async def test_body_limit_holds_when_content_length_understates() -> None:
     incoming: list[dict[str, Any]] = [
         {"type": "http.request", "body": p, "more_body": i < len(pieces) - 1} for i, p in enumerate(pieces)
     ]
-    sent: list[dict[str, Any]] = []
+    sent: list[MutableMapping[str, Any]] = []
 
     async def receive() -> dict[str, Any]:
         if incoming:
@@ -104,7 +105,7 @@ async def test_body_limit_holds_when_content_length_understates() -> None:
         await asyncio.sleep(0)
         return {"type": "http.disconnect"}
 
-    async def send(message: dict[str, Any]) -> None:
+    async def send(message: MutableMapping[str, Any]) -> None:
         sent.append(message)
 
     scope = {
@@ -270,13 +271,6 @@ def test_settings_from_env() -> None:
     assert defaults.ssm_disabled_param == "/dogear/prod/proxy-disabled"
 
 
-def test_build_lambda_app_is_wired_in_task_4() -> None:
-    from dogear_proxy.app import build_lambda_app
-
-    with pytest.raises(NotImplementedError, match="wired in Task 4"):
-        build_lambda_app()
-
-
 def test_create_app_quiets_http_loggers() -> None:
     create_app(Settings(), fake_deps())
     assert logging.getLogger("httpx").level == logging.WARNING
@@ -314,7 +308,7 @@ async def test_client_disconnect_cancels_op_and_closes_http(monkeypatch: pytest.
     app = create_app(Settings(), AppDeps(**{**deps.__dict__, "http_factory": RecordingClient}))
     body = json.dumps(op_body("test.slow", args={})).encode()
     incoming: list[dict[str, Any]] = [{"type": "http.request", "body": body, "more_body": False}]
-    sent: list[dict[str, Any]] = []
+    sent: list[MutableMapping[str, Any]] = []
     first_item = asyncio.Event()
 
     async def receive() -> dict[str, Any]:
@@ -323,7 +317,7 @@ async def test_client_disconnect_cancels_op_and_closes_http(monkeypatch: pytest.
         await first_item.wait()
         return {"type": "http.disconnect"}
 
-    async def send(message: dict[str, Any]) -> None:
+    async def send(message: MutableMapping[str, Any]) -> None:
         sent.append(message)
         if message.get("body"):
             first_item.set()
