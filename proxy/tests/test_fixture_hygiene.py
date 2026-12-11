@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from dogear_proxy.testing.sanitize import load_denylist, sanitize, scan_text
+from dogear_proxy.testing.sanitize import Sanitizer, load_denylist, sanitize, scan_text
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 # The golden signing vector holds a labeled throwaway RSA key; it is the only file exempt from the scan.
@@ -126,6 +126,61 @@ def test_scanner_flags_planted_secrets() -> None:
     assert "email" in scan_text("mail me at someone@example.com", [])
     assert "denylist" in scan_text("A Book By SOMEBODY Famous", ["somebody"])
     assert scan_text("Sample Title 1, https://example.invalid/cover.jpg, they.said.so", []) == []
+
+
+def test_sanitize_replaces_unrecognized_free_text() -> None:
+    out = sanitize(
+        {
+            "gift_message": "Happy birthday from your aunt",
+            "shippingAddress": "12 Some Street",
+            "bio": "Short bio",
+            "format_type": "unabridged",
+            "status": "Active",
+        }
+    )
+    assert out["gift_message"] == "Sample Text 1"
+    assert out["shippingAddress"] == "Sample Text 2"
+    assert out["bio"] == "Sample Text 3"
+    assert out["format_type"] == "unabridged"  # codes and enums have no whitespace and stay
+    assert out["status"] == "Active"
+
+
+def test_sanitize_redacts_secret_named_keys() -> None:
+    out = sanitize(
+        {
+            "password": "hunter2",
+            "client_secret": "abc",
+            "Cookie": "k=v",
+            "x-adp-signature": "sig",
+            "credentials": {"pin": "1234"},
+            "private_key": "short",
+            "secretCode": 123456,
+            "is_private": True,
+        }
+    )
+    assert out["password"] == "REDACTED"
+    assert out["client_secret"] == "REDACTED"
+    assert out["Cookie"] == "REDACTED"
+    assert out["x-adp-signature"] == "REDACTED"
+    assert out["private_key"] == "REDACTED"
+    assert out["secretCode"] == "REDACTED"
+    assert out["is_private"] is True
+    assert out["credentials"] == {"pin": "1234"}  # containers recurse; leaves are judged by their own key
+
+
+def test_sanitize_tracks_replaced_numbers() -> None:
+    sanitizer = Sanitizer()
+    sanitizer.sanitize({"size_bytes": 904599430, "order_id": 1122334455})
+    assert {"904599430", "1122334455"} <= sanitizer.replaced
+
+
+@pytest.mark.parametrize("retailer", ["audible", "kindle", "chirp", "librofm", "kobo"])
+def test_committed_fixtures_are_unchanged_by_sanitize(retailer: str) -> None:
+    """The committed pages are a fixed point of the current rules (incl. the whitespace rule)."""
+    sanitizer = Sanitizer(max_list_items=3)  # one per retailer, pages in order, as the recorder does
+    for path in sorted((FIXTURES / retailer).glob("library_page_*.json")):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        assert sanitizer.sanitize(data) == data, path.name
 
 
 def _fixture_files() -> list[Path]:

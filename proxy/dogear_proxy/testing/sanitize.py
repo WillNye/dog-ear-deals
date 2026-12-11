@@ -15,6 +15,9 @@ PERSONAL_KEY = re.compile(
     r"|review|copyright|imprint|slug|series|blurb|tagline|editor|translator|keyword|^org$|organization",
     re.IGNORECASE,
 )
+# Values under these keys are secrets whatever their shape: replaced by "REDACTED".
+SECRET_KEY = re.compile(r"password|passwd|secret|cookie|signature|credential|private", re.IGNORECASE)
+WHITESPACE = re.compile(r"\s")
 # Numbers under these keys can fingerprint a book (runtime, file size, ...): replaced by stable fakes.
 FINGERPRINT_KEY = re.compile(
     r"duration|runtime|length|size|bytes|track_count|parts_count|page_count|rating|offset|position|progress",
@@ -111,6 +114,8 @@ class Sanitizer:
             table[original] = make(len(table) + 1)
         if isinstance(original, str):
             self.replaced.add(original)
+        elif isinstance(original, (int, float)) and not isinstance(original, bool):
+            self.replaced.add(str(original))  # a replaced number must not reappear inside some other string
         return table[original]
 
     def sanitize(self, obj: Any) -> Any:
@@ -135,6 +140,9 @@ class Sanitizer:
         if isinstance(value, (int, float)):
             if lower in PAGINATION_KEYS:
                 return value
+            if SECRET_KEY.search(key):
+                self.replaced.add(str(value))
+                return "REDACTED"
             if words & ID_WORDS:
                 return self._stable("int-id", value, lambda n: n)
             if "isbn" in lower or (isinstance(value, int) and ISBN.match(str(value))):
@@ -153,7 +161,7 @@ class Sanitizer:
             if looks_secret(value) or len(value) > 32:
                 return self._stable("page-token", value, lambda n: f"PAGE-TOKEN-{n}")
             return value
-        if "token" in lower:
+        if "token" in lower or SECRET_KEY.search(key):
             self.replaced.add(value)
             return "REDACTED"
 
@@ -182,7 +190,9 @@ class Sanitizer:
         if looks_secret(value) or EMAIL.search(value):
             self.replaced.add(value)
             return "REDACTED"
-        if len(value) > LONG_TEXT:
+        # Default-deny for free text: enums and codes have no spaces, while names, titles, addresses and messages
+        # under keys not listed above almost always do.
+        if len(value) > LONG_TEXT or WHITESPACE.search(value):
             return self._stable("text", value, lambda n: f"Sample Text {n}")
         return value
 
@@ -192,6 +202,8 @@ class Sanitizer:
         return str(self._stable("id", value, lambda n: f"SAMPLE-ID-{n}"))
 
     def _url(self, value: str, ancestors: tuple[str, ...]) -> str:
+        if value in (COVER_URL, "//example.invalid/cover.jpg"):  # already a placeholder: keep it (idempotent)
+            return value
         self.replaced.add(value)
         is_cover = _host(value) in COVER_HOSTS or any(COVER_WORDS.search(a) for a in ancestors)
         if not is_cover:

@@ -12,7 +12,9 @@ Safety rules:
   reported by type and status only.
 - Kobo tokens are never refreshed (that would rotate the desktop app's refresh token). A Kobo 401 stops the recording.
 - The Amazon access token (needed for Kindle's cookie) is refreshed in memory only.
-- If DOGEAR_FIXTURE_DENYLIST names a denylist file, a page that matches it is not written.
+- DOGEAR_FIXTURE_DENYLIST must name a non-empty denylist file; without it the script refuses to run.
+- All or nothing per retailer: every page is fetched and sanitized in memory, then every page is re-checked against
+  the final set of replaced values and the denylist. Any failure writes nothing and exits 1.
 """
 
 import argparse
@@ -285,7 +287,10 @@ def _amazon_domain() -> str:
         return "com"
 
 
-def _endpoint(retailer: str) -> tuple[Endpoint, frozenset[str], Callable[[HttpClient, Endpoint], AsyncIterator[Page]]]:
+PageSource = Callable[[HttpClient, Endpoint], AsyncIterator[Page]]
+
+
+def _endpoint(retailer: str) -> tuple[Endpoint, frozenset[str], PageSource]:
     if retailer == "audible":
         domain = _amazon_domain()
         ep = Endpoint(
@@ -349,59 +354,89 @@ def _dump(obj: Any) -> str:
     return json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
 
 
-async def record(retailer: str, max_pages: int, out_root: Path) -> int:
-    endpoint, hosts, pages = _endpoint(retailer)
-    denylist_path = os.environ.get("DOGEAR_FIXTURE_DENYLIST")
-    denylist = load_denylist(Path(denylist_path)) if denylist_path else []
-    sanitizer = Sanitizer(max_list_items=MAX_LIST_ITEMS)
-    texts: list[str] = []
+DENYLIST_REQUIRED = (
+    "DOGEAR_FIXTURE_DENYLIST must name a non-empty denylist file (one personal string per line, kept outside the "
+    "repo); refusing to record without it"
+)
+
+
+def _required_denylist() -> list[str] | None:
+    path = os.environ.get("DOGEAR_FIXTURE_DENYLIST")
+    return (load_denylist(Path(path)) or None) if path else None
+
+
+async def _collect(
+    retailer: str, max_pages: int, endpoint: Endpoint, http: HttpClient, pages: PageSource, sanitizer: Sanitizer
+) -> tuple[list[tuple[str, str]], list[dict[str, Any]], bool]:
+    """Fetch and sanitize every page in memory. Raises on any failure; nothing is written here."""
+    texts: list[tuple[str, str]] = []
     page_meta: list[dict[str, Any]] = []
     more = False
+    async for page in pages(http, endpoint):
+        number = len(texts) + 1
+        body = sanitizer.sanitize(page.body)
+        headers = {
+            k: (sanitizer.page_token(v) if k == "x-kobo-synctoken" and v else v)
+            for k, v in page.response_headers.items()
+        }
+        texts.append((_dump(body), _dump(headers)))
+        entry: dict[str, Any] = {
+            "file": f"library_page_{number}.json",
+            "items_in_response": len(page.items),
+            "items_recorded": min(len(page.items), MAX_LIST_ITEMS),
+        }
+        if headers:
+            entry["response_headers"] = headers
+        page_meta.append(entry)
+        more = page.more
+        print(f"{retailer} page {number}: {len(page.items)} items (kept {entry['items_recorded']})")
+        if not page.more or number >= max_pages:
+            break
+    return texts, page_meta, more
+
+
+async def record(retailer: str, max_pages: int, out_root: Path) -> int:
+    """Record one retailer, all or nothing: any fetch error or leak-check failure writes nothing and returns 1."""
+    denylist = _required_denylist()
+    if denylist is None:
+        print(f"{retailer}: {DENYLIST_REQUIRED}")
+        return 1
+    endpoint, hosts, pages = _endpoint(retailer)
+    sanitizer = Sanitizer(max_list_items=MAX_LIST_ITEMS)
     http = HttpClient(hosts, timeout_s=60.0)
     try:
-        async for page in pages(http, endpoint):
-            number = len(texts) + 1
-            body = sanitizer.sanitize(page.body)
-            headers = {
-                k: (sanitizer.page_token(v) if k == "x-kobo-synctoken" and v else v)
-                for k, v in page.response_headers.items()
-            }
-            text = _dump(body)
-            problems = _leak_check(sanitizer, text + _dump(headers), denylist)
-            if problems:
-                raise StopRecording(f"page {number} failed the leak check ({'; '.join(problems)}); nothing written")
-            texts.append(text)
-            entry: dict[str, Any] = {
-                "file": f"library_page_{number}.json",
-                "items_in_response": len(page.items),
-                "items_recorded": min(len(page.items), MAX_LIST_ITEMS),
-            }
-            if headers:
-                entry["response_headers"] = headers
-            page_meta.append(entry)
-            more = page.more
-            print(f"{retailer} page {number}: {len(page.items)} items (kept {entry['items_recorded']})")
-            if not page.more or number >= max_pages:
-                break
+        texts, page_meta, more = await _collect(retailer, max_pages, endpoint, http, pages, sanitizer)
     except StopRecording as exc:
+        texts = []
         print(f"{retailer}: stopped: {exc}")
     except OpError as exc:
+        texts = []
         print(f"{retailer}: stopped: {exc.code} (HTTP {exc.upstream_status})")
     except (httpx.HTTPError, KeyError, TypeError, ValueError, AttributeError) as exc:
+        texts = []
         print(f"{retailer}: stopped: {type(exc).__name__}")
     finally:
         await http.aclose()
-
     if not texts:
-        print(f"{retailer}: nothing recorded")
+        print(f"{retailer}: nothing written; existing fixtures left as they were")
         return 1
+
+    # Check every page against the final set of replaced values: a value first replaced on a later page must not
+    # survive on an earlier one.
+    for number, (body_text, headers_text) in enumerate(texts, start=1):
+        problems = _leak_check(sanitizer, body_text + headers_text, denylist)
+        if problems:
+            print(f"{retailer}: page {number} failed the leak check ({'; '.join(problems)})")
+            print(f"{retailer}: nothing written; existing fixtures left as they were")
+            return 1
+
     out = out_root / retailer
     out.mkdir(parents=True, exist_ok=True)
     for stale in out.glob("library_page_*.json"):
         stale.unlink()
-    for number, text in enumerate(texts, start=1):
+    for number, (body_text, _) in enumerate(texts, start=1):
         path = out / f"library_page_{number}.json"
-        path.write_text(text, encoding="utf-8")
+        path.write_text(body_text, encoding="utf-8")
         print(f"wrote {path}")
     meta = {
         "retailer": retailer,
@@ -429,6 +464,9 @@ def main() -> int:
     args = parser.parse_args()
     try:
         return asyncio.run(record(args.retailer, max(1, args.pages), args.out))
+    except KeyboardInterrupt:
+        print(f"{args.retailer}: interrupted; nothing written")
+        return 130
     except Exception as exc:  # noqa: BLE001 -- never print a traceback: messages could carry response values
         print(f"{args.retailer}: failed: {type(exc).__name__}")
         return 1
