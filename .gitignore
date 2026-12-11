@@ -4,3 +4,15 @@ docs/superpowers/
 # Editors and OS
 .idea/
 .DS_Store
+
+# Build and tooling output
+web/node_modules/
+web/dist/
+proxy/.venv/
+build/
+**/.terraform/
+*.tfplan
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+__pycache__/
