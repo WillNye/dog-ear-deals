@@ -23,6 +23,7 @@ variable "lwa_layer_arn" {
 variable "alert_email" {
   description = "Receives kill-switch alerts and notices (the subscription must be confirmed from the inbox). No default, so the address stays out of the repo: CI passes it as TF_VAR_alert_email from the ALERT_EMAIL repository variable."
   type        = string
+  sensitive   = true
 
   validation {
     condition     = can(regex("^[^@\\s]+@[^@\\s]+$", var.alert_email))

@@ -80,11 +80,19 @@ def _set_ip_set(c: Clients, name: str, ip_id: str, addresses: list[str]) -> list
     raise AssertionError("unreachable")
 
 
-def _apply(c: Clients, *, block: bool, reason: str, quiet_if_already_blocking: bool = False) -> dict[str, Any]:
+def _apply(
+    c: Clients,
+    *,
+    block: bool,
+    reason: str,
+    repeat_reason: str | None = None,
+    quiet_if_already_blocking: bool = False,
+) -> dict[str, Any]:
     """Applies (block=True) or clears every kill control, then notifies.
 
     With quiet_if_already_blocking, the notice is skipped when both IP sets were already blocking before this call,
     so a repeated kill of an already-killed proxy sends no e-mail. The steps still run (they are idempotent).
+    repeat_reason replaces reason in the message when the IP sets were already blocking before this call.
     """
     env = os.environ
     failed: list[str] = []
@@ -120,6 +128,8 @@ def _apply(c: Clients, *, block: bool, reason: str, quiet_if_already_blocking: b
             Name=env["DISABLED_PARAM"], Value="true" if block else "false", Type="String", Overwrite=True
         ),
     )
+    if already_blocking and repeat_reason is not None:
+        reason = repeat_reason
     message = f"Dog-Ear Deals proxy disabled: {reason}" if block else f"Dog-Ear Deals proxy enabled: {reason}"
     if failed:
         message += f" (failed steps: {', '.join(failed)})"
@@ -187,11 +197,12 @@ def _check(c: Clients) -> dict[str, Any]:
     if estimate >= budget:
         # Also re-kills after a manual enable while still over budget: the cap is a cap. The notice goes out once per
         # kill (skipped while the IP sets were already blocking), not every hour.
-        reason = (
-            f"month-to-date estimate ${estimate:.2f} is at or above the ${budget:.2f} budget. Still over budget; "
+        reason = f"month-to-date estimate ${estimate:.2f} is at or above the ${budget:.2f} budget"
+        repeat_reason = (
+            f"still over budget: month-to-date estimate ${estimate:.2f} is at or above the ${budget:.2f} budget; "
             "enable has no lasting effect until next month or a higher BUDGET_USD"
         )
-        result = _apply(c, block=True, reason=reason, quiet_if_already_blocking=True)
+        result = _apply(c, block=True, reason=reason, repeat_reason=repeat_reason, quiet_if_already_blocking=True)
         return {**result, "killed": True, "estimate_usd": round(estimate, 2)}
     _log("check", "under_budget")
     return {"ok": True, "killed": False, "estimate_usd": round(estimate, 2)}

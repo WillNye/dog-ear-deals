@@ -188,12 +188,22 @@ def test_check_over_budget_kills(env: Env) -> None:
     env.block_flow(BLOCK_V4, BLOCK_V6)
     env.concurrency(0)
     env.ssm_put("true")
-    env.publish(
-        "Dog-Ear Deals proxy disabled: month-to-date estimate $5.33 is at or above the $4.00 budget. Still over "
-        "budget; enable has no lasting effect until next month or a higher BUDGET_USD"
-    )
+    env.publish("Dog-Ear Deals proxy disabled: month-to-date estimate $5.33 is at or above the $4.00 budget")
     result = ks.handler({"action": "check"}, None)
     assert result["ok"] is True and result["killed"] is True and result["notified"] is True
+    env.verify()
+
+
+def test_repeat_reason_is_used_only_when_already_blocking(env: Env) -> None:
+    env.get_ipset("dogear-v4", "id4", "IPV4", BLOCK_V4)
+    env.update_ipset("dogear-v4", "id4", BLOCK_V4)
+    env.get_ipset("dogear-v6", "id6", "IPV6", BLOCK_V6)
+    env.update_ipset("dogear-v6", "id6", BLOCK_V6)
+    env.concurrency(0)
+    env.ssm_put("true")
+    env.publish("Dog-Ear Deals proxy disabled: still over budget: repeat")
+    result = ks._apply(env.clients, block=True, reason="first", repeat_reason="still over budget: repeat")
+    assert result == {"ok": True}
     env.verify()
 
 
