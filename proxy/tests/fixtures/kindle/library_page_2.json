@@ -1,0 +1,46 @@
+{
+  "itemsList": [
+    {
+      "asin": "B0TEST00004",
+      "webReaderUrl": "https://example.invalid/redacted",
+      "productUrl": "https://example.invalid/cover.jpg",
+      "title": "Sample Title 4",
+      "percentageRead": 0,
+      "authors": [
+        "Sample Authors 3"
+      ],
+      "resourceType": "EBOOK",
+      "originType": "PURCHASE",
+      "mangaOrComicAsin": false
+    },
+    {
+      "asin": "B0TEST00005",
+      "webReaderUrl": "https://example.invalid/redacted",
+      "productUrl": "https://example.invalid/cover.jpg",
+      "title": "Sample Title 5",
+      "percentageRead": 0,
+      "authors": [
+        "Sample Authors 4"
+      ],
+      "resourceType": "EBOOK",
+      "originType": "PURCHASE",
+      "mangaOrComicAsin": false
+    },
+    {
+      "asin": "B0TEST00006",
+      "webReaderUrl": "https://example.invalid/redacted",
+      "productUrl": "https://example.invalid/cover.jpg",
+      "title": "Sample Title 6",
+      "percentageRead": 0,
+      "authors": [
+        "Sample Authors 5"
+      ],
+      "resourceType": "EBOOK",
+      "originType": "PURCHASE",
+      "mangaOrComicAsin": false
+    }
+  ],
+  "libraryType": "BOOKS",
+  "resourceType": "EBOOK",
+  "sortType": "RECENCY"
+}

@@ -1,0 +1,24 @@
+{
+  "retailer": "audible",
+  "method": "GET",
+  "endpoint": "https://api.audible.com/1.0/library",
+  "params": {
+    "num_results": 1000,
+    "response_groups": "contributors, media, product_attrs, product_desc, product_extended_attrs"
+  },
+  "notes": "RSA-signed (x-adp-*); page starts at 1; total_pages = ceil(total_results / num_results)",
+  "recorded_at": "2026-12-11T18:11:15Z",
+  "max_list_items": 3,
+  "pages_recorded": 1,
+  "more_pages_after_last": false,
+  "pages": [
+    {
+      "file": "library_page_1.json",
+      "items_in_response": 201,
+      "items_recorded": 3,
+      "response_headers": {
+        "total-count": "201"
+      }
+    }
+  ]
+}

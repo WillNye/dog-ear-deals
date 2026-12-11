@@ -1,0 +1,69 @@
+{
+  "data": {
+    "currentUserAudiobooks": [
+      {
+        "audiobook": {
+          "id": "SAMPLE-ID-1",
+          "coverUrl": "https://example.invalid/cover.jpg",
+          "allAuthors": [
+            {
+              "name": "Sample Name 1"
+            }
+          ],
+          "displayTitle": "Sample DisplayTitle 1",
+          "displayAuthors": "Sample DisplayAuthors 1",
+          "displayNarrators": "Sample DisplayNarrators 1",
+          "durationMs": 100,
+          "description": "Sample Description 1",
+          "publisher": "Sample Publisher 1"
+        },
+        "archived": false,
+        "playable": true,
+        "finishedAt": "2026-05-26T18:22:07Z",
+        "currentOverallOffsetMs": 200
+      },
+      {
+        "audiobook": {
+          "id": "SAMPLE-ID-2",
+          "coverUrl": "https://example.invalid/cover.jpg",
+          "allAuthors": [
+            {
+              "name": "Sample Name 2"
+            }
+          ],
+          "displayTitle": "Sample DisplayTitle 2",
+          "displayAuthors": "Sample DisplayAuthors 2",
+          "displayNarrators": "Sample DisplayNarrators 2",
+          "durationMs": 300,
+          "description": "Sample Description 2",
+          "publisher": "Sample Publisher 2"
+        },
+        "archived": false,
+        "playable": true,
+        "finishedAt": null,
+        "currentOverallOffsetMs": 400
+      },
+      {
+        "audiobook": {
+          "id": "SAMPLE-ID-3",
+          "coverUrl": "https://example.invalid/cover.jpg",
+          "allAuthors": [
+            {
+              "name": "Sample Name 3"
+            }
+          ],
+          "displayTitle": "Sample DisplayTitle 3",
+          "displayAuthors": "Sample DisplayAuthors 3",
+          "displayNarrators": "Sample DisplayNarrators 3",
+          "durationMs": 500,
+          "description": "Sample Description 3",
+          "publisher": "Sample Publisher 3"
+        },
+        "archived": false,
+        "playable": true,
+        "finishedAt": "2025-08-26T00:22:39Z",
+        "currentOverallOffsetMs": 600
+      }
+    ]
+  }
+}
