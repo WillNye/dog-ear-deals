@@ -32,6 +32,9 @@ PR plans must run with `-lock=false`, because the plan role cannot write the S3 
 
 ### Outputs
 
-- `state_bucket`: `<filled after first apply>`
-- `deploy_role_arn`: `<filled after first apply>`
-- `plan_role_arn`: `<filled after first apply>`
+Applied 2026-12-11 to account 565393050684. A copy of the local bootstrap state is kept at
+`s3://dogear-tfstate-565393050684/bootstrap/terraform.tfstate.backup` (re-copy after any bootstrap change).
+
+- `state_bucket`: `dogear-tfstate-565393050684`
+- `deploy_role_arn`: `arn:aws:iam::565393050684:role/dogear-gha-deploy`
+- `plan_role_arn`: `arn:aws:iam::565393050684:role/dogear-gha-plan`
