@@ -42,6 +42,21 @@ export interface CheckpointLine {
 }
 /**
  * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "ChirpSignInArgs".
+ */
+export interface ChirpSignInArgs {
+  email: string;
+  password: string;
+}
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "ChirpTokens".
+ */
+export interface ChirpTokens {
+  token: string;
+}
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
  * via the `definition` "DeregisterArgs".
  */
 export interface DeregisterArgs {}
@@ -95,6 +110,53 @@ export interface ItemLine {
     [k: string]: unknown;
   };
   type: "item";
+}
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "KoboActivatePollArgs".
+ */
+export interface KoboActivatePollArgs {
+  deviceId: string;
+  pollUrl: string;
+  serialNumber: string;
+}
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "KoboActivateStartArgs".
+ */
+export interface KoboActivateStartArgs {
+  deviceId?: string | null;
+  serialNumber?: string | null;
+}
+/**
+ * Kobo device pairing, as the browser stores it (the source's persisted keys, minus `created_at`).
+ *
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "KoboTokens".
+ */
+export interface KoboTokens {
+  accessToken: string;
+  deviceId: string;
+  refreshToken: string | null;
+  serialNumber: string;
+  userEmail: string | null;
+  userId: string;
+  userKey: string;
+}
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "LibroSignInArgs".
+ */
+export interface LibroSignInArgs {
+  password: string;
+  username: string;
+}
+/**
+ * This interface was referenced by `ProxySchema`'s JSON-Schema
+ * via the `definition` "LibroTokens".
+ */
+export interface LibroTokens {
+  accessToken: string;
 }
 /**
  * The `/v1/op` envelope. It is not versioned (only each op's `v` is), and the site and proxy deploy in

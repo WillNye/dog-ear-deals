@@ -13,8 +13,15 @@ from pydantic.json_schema import models_json_schema
 
 from dogear_proxy.app import SessionRequest, SessionResponse
 from dogear_proxy.fx import FxResponse
-from dogear_proxy.ops.auth_ops import DeregisterArgs, RegisterArgs
-from dogear_proxy.schemas import AmazonTokens, OpRequest
+from dogear_proxy.ops.auth_ops import (
+    ChirpSignInArgs,
+    DeregisterArgs,
+    KoboActivatePollArgs,
+    KoboActivateStartArgs,
+    LibroSignInArgs,
+    RegisterArgs,
+)
+from dogear_proxy.schemas import AmazonTokens, ChirpTokens, KoboTokens, LibroTokens, OpRequest
 from dogear_proxy.stream import (
     CheckpointLine,
     DoneLine,
@@ -48,6 +55,13 @@ MODELS: list[tuple[type[BaseModel], Mode]] = [
     (AmazonTokens, "serialization"),
     (RegisterArgs, "validation"),
     (DeregisterArgs, "validation"),
+    (ChirpTokens, "serialization"),
+    (LibroTokens, "serialization"),
+    (KoboTokens, "serialization"),
+    (ChirpSignInArgs, "validation"),
+    (LibroSignInArgs, "validation"),
+    (KoboActivateStartArgs, "validation"),
+    (KoboActivatePollArgs, "validation"),
 ]
 
 

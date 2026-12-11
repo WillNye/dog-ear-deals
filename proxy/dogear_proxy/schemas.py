@@ -53,3 +53,23 @@ class AmazonTokens(CamelModel):
     store_authentication_cookie: dict[str, Any] | None
     device_serial: str
     device_name: str | None = None
+
+
+class ChirpTokens(CamelModel):
+    token: str
+
+
+class LibroTokens(CamelModel):
+    access_token: str
+
+
+class KoboTokens(CamelModel):
+    """Kobo device pairing, as the browser stores it (the source's persisted keys, minus `created_at`)."""
+
+    device_id: str
+    serial_number: str
+    access_token: str
+    refresh_token: str | None = None
+    user_key: str
+    user_id: str
+    user_email: str | None = None

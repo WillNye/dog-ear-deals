@@ -97,6 +97,37 @@
       ],
       "type": "object"
     },
+    "ChirpSignInArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "password": {
+          "format": "password",
+          "minLength": 1,
+          "type": "string",
+          "writeOnly": true
+        }
+      },
+      "required": [
+        "email",
+        "password"
+      ],
+      "type": "object"
+    },
+    "ChirpTokens": {
+      "properties": {
+        "token": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "type": "object"
+    },
     "DeregisterArgs": {
       "additionalProperties": false,
       "properties": {},
@@ -221,6 +252,141 @@
       "required": [
         "type",
         "data"
+      ],
+      "type": "object"
+    },
+    "KoboActivatePollArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "deviceId": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "pollUrl": {
+          "type": "string"
+        },
+        "serialNumber": {
+          "pattern": "^[0-9a-f]{32}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pollUrl",
+        "deviceId",
+        "serialNumber"
+      ],
+      "type": "object"
+    },
+    "KoboActivateStartArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "deviceId": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "serialNumber": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "type": "object"
+    },
+    "KoboTokens": {
+      "description": "Kobo device pairing, as the browser stores it (the source's persisted keys, minus `created_at`).",
+      "properties": {
+        "accessToken": {
+          "type": "string"
+        },
+        "deviceId": {
+          "type": "string"
+        },
+        "refreshToken": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "serialNumber": {
+          "type": "string"
+        },
+        "userEmail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "userId": {
+          "type": "string"
+        },
+        "userKey": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "deviceId",
+        "serialNumber",
+        "accessToken",
+        "refreshToken",
+        "userKey",
+        "userId",
+        "userEmail"
+      ],
+      "type": "object"
+    },
+    "LibroSignInArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "password": {
+          "format": "password",
+          "minLength": 1,
+          "type": "string",
+          "writeOnly": true
+        },
+        "username": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "username",
+        "password"
+      ],
+      "type": "object"
+    },
+    "LibroTokens": {
+      "properties": {
+        "accessToken": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "accessToken"
       ],
       "type": "object"
     },
