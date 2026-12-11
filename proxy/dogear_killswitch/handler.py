@@ -1,0 +1,238 @@
+"""Spend-cap kill switch: blocks CloudFront traffic at the WAF, zeroes proxy concurrency, flips an SSM flag, notifies."""
+
+import json
+import os
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+
+import boto3
+from botocore.exceptions import ClientError
+from mypy_boto3_cloudwatch import CloudWatchClient
+from mypy_boto3_lambda import LambdaClient
+from mypy_boto3_sns import SNSClient
+from mypy_boto3_ssm import SSMClient
+from mypy_boto3_wafv2 import WAFV2Client
+
+GB_SECOND_USD = 0.0000133334
+REQUEST_USD_PER_MILLION = 0.20
+FREE_GB_SECONDS = 400_000
+FREE_REQUESTS = 1_000_000
+
+BLOCK_V4 = ["0.0.0.0/1", "128.0.0.0/1"]
+BLOCK_V6 = ["::/1", "8000::/1"]
+LOCK_RETRIES = 3
+SNS_REASON = "alarm or budget notification"
+
+
+def estimate_month_to_date_usd(gb_seconds: float, invocations: int, *, assume_free_tier: bool) -> float:
+    free_gbs = FREE_GB_SECONDS if assume_free_tier else 0
+    free_req = FREE_REQUESTS if assume_free_tier else 0
+    compute = max(0.0, gb_seconds - free_gbs) * GB_SECOND_USD
+    requests = max(0, invocations - free_req) / 1_000_000 * REQUEST_USD_PER_MILLION
+    return compute + requests
+
+
+@dataclass
+class Clients:
+    wafv2: WAFV2Client
+    lambda_: LambdaClient
+    ssm: SSMClient
+    sns: SNSClient
+    cloudwatch: CloudWatchClient
+
+
+def make_clients() -> Clients:
+    return Clients(
+        wafv2=boto3.client("wafv2", region_name="us-east-1"),  # CLOUDFRONT scope lives in us-east-1
+        lambda_=boto3.client("lambda"),
+        ssm=boto3.client("ssm"),
+        sns=boto3.client("sns"),
+        cloudwatch=boto3.client("cloudwatch"),
+    )
+
+
+def _log(action: str, outcome: str, failed: list[str] | None = None) -> None:
+    print(json.dumps({"action": action, "outcome": outcome, "failed": failed or []}))
+
+
+def _set_ip_set(c: Clients, name: str, ip_id: str, addresses: list[str]) -> None:
+    for attempt in range(LOCK_RETRIES + 1):
+        current = c.wafv2.get_ip_set(Name=name, Scope="CLOUDFRONT", Id=ip_id)
+        try:
+            c.wafv2.update_ip_set(
+                Name=name,
+                Scope="CLOUDFRONT",
+                Id=ip_id,
+                Addresses=addresses,
+                LockToken=current["LockToken"],
+            )
+            return
+        except c.wafv2.exceptions.WAFOptimisticLockException:
+            if attempt == LOCK_RETRIES:
+                raise
+
+
+def _apply(c: Clients, *, block: bool, reason: str) -> dict[str, Any]:
+    env = os.environ
+    failed: list[str] = []
+
+    def step(name: str, fn: Callable[[], object]) -> None:
+        try:
+            fn()
+        except Exception:  # noqa: BLE001 - best-effort: every step must be attempted
+            failed.append(name)
+
+    step(
+        "ipset_v4",
+        lambda: _set_ip_set(c, env["IPSET_V4_NAME"], env["IPSET_V4_ID"], BLOCK_V4 if block else []),
+    )
+    step(
+        "ipset_v6",
+        lambda: _set_ip_set(c, env["IPSET_V6_NAME"], env["IPSET_V6_ID"], BLOCK_V6 if block else []),
+    )
+    concurrency = 0 if block else int(env["ENABLED_CONCURRENCY"])
+    step(
+        "concurrency",
+        lambda: c.lambda_.put_function_concurrency(
+            FunctionName=env["PROXY_FUNCTION_NAME"], ReservedConcurrentExecutions=concurrency
+        ),
+    )
+    step(
+        "ssm",
+        lambda: c.ssm.put_parameter(
+            Name=env["DISABLED_PARAM"], Value="true" if block else "false", Type="String", Overwrite=True
+        ),
+    )
+    message = f"Dog-Ear Deals proxy disabled: {reason}" if block else f"Dog-Ear Deals proxy enabled: {reason}"
+    if failed:
+        message += f" (failed steps: {', '.join(failed)})"
+    step("notify", lambda: c.sns.publish(TopicArn=env["NOTICES_TOPIC_ARN"], Message=message))
+
+    action = "kill" if block else "enable"
+    if failed:
+        _log(action, "partial_failure", failed)
+        return {"ok": False, "failed": failed}
+    _log(action, "ok")
+    return {"ok": True}
+
+
+def _month_to_date(c: Clients) -> tuple[float, int]:
+    now = datetime.now(UTC)
+    start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    dims = [{"Name": "FunctionName", "Value": os.environ["PROXY_FUNCTION_NAME"]}]
+
+    def query(qid: str, metric: str) -> dict[str, Any]:
+        return {
+            "Id": qid,
+            "MetricStat": {
+                "Metric": {"Namespace": "AWS/Lambda", "MetricName": metric, "Dimensions": dims},
+                "Period": 86400,
+                "Stat": "Sum",
+            },
+            "ReturnData": True,
+        }
+
+    totals = {"duration": 0.0, "invocations": 0.0}
+    kwargs: dict[str, Any] = {
+        "MetricDataQueries": [query("duration", "Duration"), query("invocations", "Invocations")],
+        "StartTime": start,
+        "EndTime": now,
+    }
+    while True:
+        resp = c.cloudwatch.get_metric_data(**kwargs)
+        for result in resp["MetricDataResults"]:
+            totals[result["Id"]] += sum(result.get("Values", []))
+        token = resp.get("NextToken")
+        if not token:
+            break
+        kwargs["NextToken"] = token
+    gb_seconds = totals["duration"] / 1000 * float(os.environ["MEMORY_GB"])
+    return gb_seconds, int(totals["invocations"])
+
+
+def _estimate(c: Clients) -> float:
+    gb_seconds, invocations = _month_to_date(c)
+    free = os.environ.get("ASSUME_FREE_TIER", "true").lower() == "true"
+    return estimate_month_to_date_usd(gb_seconds, invocations, assume_free_tier=free)
+
+
+def _check(c: Clients) -> dict[str, Any]:
+    try:
+        estimate = _estimate(c)
+    except Exception:  # noqa: BLE001 - reported, never fatal
+        _log("check", "metrics_unavailable")
+        return {"ok": False, "error": "metrics_unavailable"}
+    budget = float(os.environ["BUDGET_USD"])
+    if estimate >= budget:
+        result = _apply(c, block=True, reason=f"month-to-date estimate ${estimate:.2f}")
+        return {**result, "killed": True, "estimate_usd": round(estimate, 2)}
+    _log("check", "under_budget")
+    return {"ok": True, "killed": False, "estimate_usd": round(estimate, 2)}
+
+
+def _status(c: Clients) -> dict[str, Any]:
+    env = os.environ
+    blocking: bool | None
+    try:
+        sets = [
+            c.wafv2.get_ip_set(Name=env["IPSET_V4_NAME"], Scope="CLOUDFRONT", Id=env["IPSET_V4_ID"]),
+            c.wafv2.get_ip_set(Name=env["IPSET_V6_NAME"], Scope="CLOUDFRONT", Id=env["IPSET_V6_ID"]),
+        ]
+        blocking = all(len(s["IPSet"]["Addresses"]) > 0 for s in sets)
+    except Exception:  # noqa: BLE001 - reported, never fatal
+        blocking = None
+    concurrency: int | None
+    try:
+        concurrency = c.lambda_.get_function_concurrency(FunctionName=env["PROXY_FUNCTION_NAME"]).get(
+            "ReservedConcurrentExecutions"
+        )
+    except Exception:  # noqa: BLE001 - reported, never fatal
+        concurrency = None
+    try:
+        disabled: str | None = c.ssm.get_parameter(Name=env["DISABLED_PARAM"])["Parameter"].get("Value")
+    except ClientError:
+        disabled = None
+    try:
+        estimate: float | None = round(_estimate(c), 2)
+    except Exception:  # noqa: BLE001 - reported, never fatal
+        estimate = None
+    _log("status", "ok")
+    return {
+        "ipsets_blocking": blocking,
+        "concurrency": concurrency,
+        "disabled_param": disabled,
+        "estimate_usd": estimate,
+    }
+
+
+def _action_of(event: dict[str, Any]) -> str | None:
+    action = event.get("action")
+    if isinstance(action, str):
+        return action
+    records = event.get("Records")
+    if (
+        isinstance(records, list)
+        and records
+        and isinstance(records[0], dict)
+        and records[0].get("EventSource") == "aws:sns"
+    ):
+        return "kill"
+    return None
+
+
+def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
+    action = _action_of(event)
+    if action is None or action not in ("kill", "enable", "check", "status"):
+        _log("unknown", "rejected")
+        return {"ok": False, "error": "unknown_action"}
+    c = make_clients()
+    if action == "kill":
+        reason = event["reason"] if isinstance(event.get("reason"), str) else SNS_REASON
+        return _apply(c, block=True, reason=reason)
+    if action == "enable":
+        return _apply(c, block=False, reason="re-enabled by owner")
+    if action == "check":
+        return _check(c)
+    return _status(c)
