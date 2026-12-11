@@ -26,6 +26,27 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: us-east-2
+      # The hourly check re-kills (once, with one notice) while the month-to-date estimate is at or above the budget,
+      # so an enable then has no lasting effect until next month or a higher BUDGET_USD. Show the estimate first.
+      - name: Show current kill-switch status
+        continue-on-error: true # informational: never blocks the enable
+        run: |
+          aws lambda invoke --function-name dogear-killswitch \
+            --cli-binary-format raw-in-base64-out \
+            --payload '{"action":"status"}' status.json > /dev/null
+          cat status.json
+          echo
+          {
+            echo "### Status before enable"
+            echo '```json'
+            cat status.json
+            echo
+            echo '```'
+            echo "If estimate_usd is at or above budget_usd, the hourly check will kill the proxy again."
+          } >> "$GITHUB_STEP_SUMMARY"
+          if jq -e '.estimate_usd != null and .estimate_usd >= .budget_usd' status.json > /dev/null; then
+            echo "::warning::Month-to-date estimate is at or above the budget: the hourly check will re-kill the proxy"
+          fi
       - name: Invoke the kill switch with action enable
         env:
           REASON: ${{ inputs.reason }}
