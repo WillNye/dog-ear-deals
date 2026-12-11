@@ -7,7 +7,7 @@ from pydantic.alias_generators import to_camel
 
 Locale = Literal["us", "ca", "uk", "au", "fr", "de", "it", "es", "jp", "in", "br"]
 Provider = Literal["amazon", "chirp", "librofm", "kobo"]
-# `rate_limited` is never sent by the proxy: the web transport reports it when the WAF answers 429.
+# `rate_limited` is never sent by the proxy: the web transport reserves it for a 429 response (the WAF now blocks with a plain 403).
 ErrorCode = Literal[
     "auth_expired",
     "throttled",

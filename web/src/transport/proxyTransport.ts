@@ -102,7 +102,7 @@ export class ProxyTransport implements Transport {
    * retryable `upstream_error`. (A 401 is still renewed and retried, since the
    * proxy rejected the request before running the op.)
    *
-   * A 429 (the WAF rate rules) yields a retryable `rate_limited` at once,
+   * A 429 (reserved: the WAF now blocks with a plain 403 and the app sends no 429) yields a retryable `rate_limited` at once,
    * without resuming: resuming straight into a rate limit only extends it.
    *
    * Abort: when `signal` aborts, iteration ends quietly (no error line, no

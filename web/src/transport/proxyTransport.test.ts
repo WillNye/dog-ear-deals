@@ -377,7 +377,7 @@ describe("ProxyTransport", () => {
     expect(sleeps).toEqual([]);
   });
 
-  it("maps the WAF kill-switch 503 body to disabled", async () => {
+  it("maps the app disabled-gate 503 body to disabled", async () => {
     const { t } = setup(() => new Response(JSON.stringify({ code: "disabled", message: "proxy disabled" }), { status: 503 }));
     expect(await collect(t.op(REQ))).toMatchObject([{ code: "disabled", retryable: false }]);
   });

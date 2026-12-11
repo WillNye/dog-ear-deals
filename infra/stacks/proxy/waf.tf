@@ -21,13 +21,13 @@ locals {
     { path = "/v1/session", methods = ["POST", "OPTIONS"] },
     { path = "/v1/fx", methods = ["GET", "HEAD", "OPTIONS"] },
   ]
-  waf_rule_names = ["kill-switch", "rate-per-ip", "shape", "rate-fx-per-ip"]
 }
 
-# Guard: the Free plan includes 5 WAF rules.
+# Guard: the Free plan includes 5 WAF rules. Counts the rules actually declared on the ACL. A failed check is only a
+# warning in plan/apply (advisory), it does not stop the apply.
 check "waf_rule_count_within_free_plan" {
   assert {
-    condition     = length(aws_wafv2_web_acl.proxy.rule) <= 5 && length(local.waf_rule_names) <= 5
+    condition     = length(aws_wafv2_web_acl.proxy.rule) <= 5
     error_message = "The web ACL has more than the 5 rules the CloudFront Free plan includes."
   }
 }
