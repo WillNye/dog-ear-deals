@@ -69,3 +69,25 @@ jobs:
         working-directory: proxy
       - run: pnpm -C web gen:schema
       - run: git diff --exit-code schemas web/src/schema
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.52.0
+      - run: terraform fmt -check -recursive infra
+      - name: Validate and lint each stack
+        run: |
+          for dir in infra/bootstrap infra/stacks/turnstile infra/stacks/proxy; do
+            echo "::group::$dir"
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+            tflint --chdir "$dir" --config "$GITHUB_WORKSPACE/infra/.tflint.hcl"
+            echo "::endgroup::"
+          done
