@@ -43,3 +43,15 @@ variable "flat_rate_plan_enabled" {
   type        = bool
   default     = true
 }
+
+variable "proxy_reserved_concurrency" {
+  description = "Reserved concurrency for the proxy. null leaves it unreserved (shares the account pool)."
+  type        = number
+  default     = null
+  nullable    = true
+
+  validation {
+    condition     = var.proxy_reserved_concurrency == null || try(var.proxy_reserved_concurrency >= 1, false)
+    error_message = "proxy_reserved_concurrency must be null or at least 1."
+  }
+}

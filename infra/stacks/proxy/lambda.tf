@@ -72,8 +72,8 @@ resource "aws_lambda_function" "proxy" {
   source_code_hash = filebase64sha256(var.proxy_zip_path)
   layers           = [var.lwa_layer_arn]
 
-  # The kill switch sets this to 0 and back; Terraform only sets the initial value.
-  reserved_concurrent_executions = local.proxy_concurrency
+  # The kill switch sets this to 0 and back; Terraform only sets the initial value. -1 means unreserved.
+  reserved_concurrent_executions = var.proxy_reserved_concurrency == null ? -1 : var.proxy_reserved_concurrency
 
   environment {
     variables = {
@@ -95,6 +95,8 @@ resource "aws_lambda_function" "proxy" {
   ]
 
   lifecycle {
+    # Essential: after a kill the live value is 0. Without this, the next deploy would reset it and silently
+    # re-enable the proxy.
     ignore_changes = [reserved_concurrent_executions]
   }
 }

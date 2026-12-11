@@ -324,3 +324,47 @@ def test_status_survives_ssm_failure(env: Env) -> None:
         "disabled_param": None,
         "estimate_usd": None,
     }
+
+
+def test_enable_unreserved_deletes_concurrency(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ENABLED_CONCURRENCY", "unreserved")
+    env.block_flow([], [])
+    env.lam.add_response("delete_function_concurrency", {}, {"FunctionName": "dogear-proxy"})
+    env.ssm_put("false")
+    env.publish()
+    assert ks.handler({"action": "enable"}, None) == {"ok": True}
+    env.verify()
+
+
+def test_enable_with_number_still_puts(env: Env) -> None:
+    env.block_flow([], [])
+    env.concurrency(40)
+    env.ssm_put("false")
+    env.publish()
+    assert ks.handler({"action": "enable"}, None) == {"ok": True}
+    env.verify()
+
+
+def test_kill_sets_zero_even_when_unreserved(env: Env, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ENABLED_CONCURRENCY", "unreserved")
+    env.block_flow(BLOCK_V4, BLOCK_V6)
+    env.concurrency(0)
+    env.ssm_put("true")
+    env.publish()
+    assert ks.handler({"action": "kill"}, None) == {"ok": True}
+    env.verify()
+
+
+def test_status_reports_unreserved(env: Env) -> None:
+    env.get_ipset("dogear-v4", "id4", "IPV4", [])
+    env.get_ipset("dogear-v6", "id6", "IPV6", [])
+    env.lam.add_response("get_function_concurrency", {}, {"FunctionName": "dogear-proxy"})
+    env.ssm.add_response(
+        "get_parameter",
+        {"Parameter": {"Name": "p", "Value": "false"}},
+        {"Name": "/dogear/prod/proxy-disabled"},
+    )
+    env.metrics(0, 0)
+    result = ks.handler({"action": "status"}, None)
+    assert result["concurrency"] == "unreserved"
+    env.verify()

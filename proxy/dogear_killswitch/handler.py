@@ -26,6 +26,7 @@ FREE_REQUESTS = 1_000_000
 BLOCK_V4 = ["0.0.0.0/1", "128.0.0.0/1"]
 BLOCK_V6 = ["::/1", "8000::/1"]
 LOCK_RETRIES = 3
+UNRESERVED = "unreserved"
 SNS_REASON = "alarm or budget notification"
 
 
@@ -95,13 +96,18 @@ def _apply(c: Clients, *, block: bool, reason: str) -> dict[str, Any]:
         "ipset_v6",
         lambda: _set_ip_set(c, env["IPSET_V6_NAME"], env["IPSET_V6_ID"], BLOCK_V6 if block else []),
     )
-    step(
-        "concurrency",
-        lambda: c.lambda_.put_function_concurrency(
-            FunctionName=env["PROXY_FUNCTION_NAME"],
+
+    def set_concurrency() -> None:
+        name = env["PROXY_FUNCTION_NAME"]
+        if not block and env["ENABLED_CONCURRENCY"] == UNRESERVED:
+            c.lambda_.delete_function_concurrency(FunctionName=name)
+            return
+        c.lambda_.put_function_concurrency(
+            FunctionName=name,
             ReservedConcurrentExecutions=0 if block else int(env["ENABLED_CONCURRENCY"]),
-        ),
-    )
+        )
+
+    step("concurrency", set_concurrency)
     step(
         "ssm",
         lambda: c.ssm.put_parameter(
@@ -186,11 +192,12 @@ def _status(c: Clients) -> dict[str, Any]:
         blocking = all(len(s["IPSet"]["Addresses"]) > 0 for s in sets)
     except Exception:  # noqa: BLE001 - reported, never fatal
         blocking = None
-    concurrency: int | None
+    concurrency: int | str | None
     try:
-        concurrency = c.lambda_.get_function_concurrency(FunctionName=env["PROXY_FUNCTION_NAME"]).get(
+        reserved = c.lambda_.get_function_concurrency(FunctionName=env["PROXY_FUNCTION_NAME"]).get(
             "ReservedConcurrentExecutions"
         )
+        concurrency = UNRESERVED if reserved is None else reserved
     except Exception:  # noqa: BLE001 - reported, never fatal
         concurrency = None
     try:

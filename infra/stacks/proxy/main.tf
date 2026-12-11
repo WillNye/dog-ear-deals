@@ -49,7 +49,6 @@ locals {
   proxy_function_name      = "dogear-proxy"
   killswitch_function_name = "dogear-killswitch"
   proxy_memory_mb          = 256
-  proxy_concurrency        = 40
 
   param_hmac             = "/dogear/prod/session-hmac-key"
   param_turnstile_secret = "/dogear/prod/turnstile-secret"

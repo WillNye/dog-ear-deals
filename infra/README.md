@@ -70,7 +70,7 @@ The widget secret is stored in this stack's state (the private, encrypted state 
 
 ### `stacks/proxy`
 
-- Proxy Lambda `dogear-proxy` (Python 3.13, arm64, 256 MB, 360 s, reserved concurrency 40) with the Lambda Web
+- Proxy Lambda `dogear-proxy` (Python 3.13, arm64, 256 MB, 360 s, unreserved by default) with the Lambda Web
   Adapter layer, a `RESPONSE_STREAM` Function URL (`AWS_IAM`), and a 3-day log group. Production CORS and Turnstile
   hostnames are `https://willnye.github.io` / `willnye.github.io` only; local development uses a local proxy.
 - CloudFront distribution (HTTPS-only, OAC to the Function URL, `PriceClass_100`, no logging) and a CloudFront-scope
@@ -96,18 +96,16 @@ While subscribed, CloudFront refuses to replace the distribution's web ACL or de
 
 #### Before the first apply
 
-- **Lambda concurrency quota.** The proxy reserves 40 concurrent executions, and Lambda keeps at least 10
-  unreserved, so the account limit must be at least 50. New accounts start at 10, and at that limit the first
-  apply fails on `dogear-proxy` (on 2026-12-11 this account was at 10). Check the limit:
+- **Lambda concurrency.** The proxy is unreserved by default and shares the account's concurrency pool. This
+  account's limit was 10 on 2026-12-11. The Lambda docs
+  (https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html) say new accounts' reduced quotas are
+  raised automatically based on usage, and that a Service Quotas request for `L-B99A9384` was rejected for a value
+  of 50 because the requested value must exceed the default of 1000. To reserve concurrency later, set
+  `proxy_reserved_concurrency`; this needs enough account headroom, since the docs state Lambda keeps 100 units
+  unreserved on a standard account. Check the current limit:
 
       AWS_PROFILE=WillDogEarAccount aws lambda get-account-settings --region us-east-2 \
         --query 'AccountLimit.ConcurrentExecutions'
-
-  If it is below 50, request an increase in Service Quotas: AWS Lambda, "Concurrent executions" (quota code
-  `L-B99A9384`), region us-east-2. Requesting it is free.
-
-      AWS_PROFILE=WillDogEarAccount aws service-quotas request-service-quota-increase --region us-east-2 \
-        --service-code lambda --quota-code L-B99A9384 --desired-value 50
 
 - **Free-plan eligibility.** Confirm that the account can subscribe to CloudFront flat-rate plans, and that the Free
   tier accepts this web ACL (five custom rules, including a header-keyed rate rule), `PriceClass_100`, and the

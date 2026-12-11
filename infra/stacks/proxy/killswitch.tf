@@ -118,8 +118,12 @@ data "aws_iam_policy_document" "killswitch" {
   }
 
   statement {
-    sid       = "ProxyConcurrency"
-    actions   = ["lambda:PutFunctionConcurrency", "lambda:GetFunctionConcurrency"]
+    sid = "ProxyConcurrency"
+    actions = [
+      "lambda:PutFunctionConcurrency",
+      "lambda:DeleteFunctionConcurrency",
+      "lambda:GetFunctionConcurrency",
+    ]
     resources = [aws_lambda_function.proxy.arn]
   }
 
@@ -170,7 +174,7 @@ resource "aws_lambda_function" "killswitch" {
   environment {
     variables = {
       PROXY_FUNCTION_NAME = aws_lambda_function.proxy.function_name
-      ENABLED_CONCURRENCY = tostring(local.proxy_concurrency)
+      ENABLED_CONCURRENCY = var.proxy_reserved_concurrency == null ? "unreserved" : tostring(var.proxy_reserved_concurrency)
       IPSET_V4_NAME       = aws_wafv2_ip_set.kill_v4.name
       IPSET_V4_ID         = aws_wafv2_ip_set.kill_v4.id
       IPSET_V6_NAME       = aws_wafv2_ip_set.kill_v6.name
