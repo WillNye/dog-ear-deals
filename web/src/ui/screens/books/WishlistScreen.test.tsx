@@ -1,0 +1,200 @@
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { WishlistPage, WishlistRow } from "../../../engine/api";
+import { asDesktop, fakeEngine, loc, renderScreen, sampleEngine } from "./testUtils";
+import { WishlistScreen } from "./WishlistScreen";
+
+const totals = { tbr: 2, multiList: 0, muted: 0 };
+function row(title: string, extra: Partial<WishlistRow> = {}): WishlistRow {
+  return {
+    title, authors: "A. Writer", format: "audiobook", imageUrl: null, origins: [], muted: false, bestDeal: null,
+    addedAt: 0, ...extra,
+  };
+}
+function page(items: WishlistRow[], extra: Partial<WishlistPage> = {}): WishlistPage {
+  return { items, total: items.length, offset: 0, totals, origins: [], empty: null, ...extra };
+}
+
+afterEach(() => {
+  window.location.hash = "";
+});
+
+describe("WishlistScreen", () => {
+  it("shows the TBR count, the tabs with counts, and book cards with origin chips", async () => {
+    renderScreen(<WishlistScreen />, sampleEngine(), "/wishlist");
+    expect(await screen.findByText("252 books")).toBeTruthy();
+    const tabs = screen.getByRole("radiogroup", { name: "Show" });
+    await waitFor(() => expect(within(tabs).getByRole("radio", { name: /On deal 8/ })).toBeTruthy());
+    expect(within(tabs).getByRole("radio", { name: /All 252/ })).toBeTruthy();
+    expect(within(tabs).getByRole("radio", { name: /Muted 3/ })).toBeTruthy();
+
+    const list = await screen.findByRole("list", { name: "Wishlist" });
+    const first = within(list).getAllByRole("article")[0];
+    expect(within(first).getByRole("link")).toBeTruthy();
+    expect(within(first).getByRole("list", { name: "On your lists" })).toBeTruthy();
+  });
+
+  it("writes the tab to the URL and lists only books on deal", async () => {
+    renderScreen(<WishlistScreen />, sampleEngine(), "/wishlist");
+    const tabs = await screen.findByRole("radiogroup", { name: "Show" });
+    fireEvent.click(within(tabs).getByRole("radio", { name: /On deal/ }));
+    await waitFor(() => expect(loc.search).toBe("?show=deal"));
+    const list = await screen.findByRole("list", { name: "Wishlist" });
+    await waitFor(() => expect(within(list).getAllByRole("article")).toHaveLength(8));
+    for (const card of within(list).getAllByRole("article")) expect(card.textContent).toMatch(/% off/);
+  });
+
+  it("filters to one list from the URL (the Your lists link)", async () => {
+    const engine = sampleEngine();
+    const [first] = await engine.listExports();
+    renderScreen(<WishlistScreen />, engine, `/wishlist?origin=export:${first.id}`);
+    const list = await screen.findByRole("list", { name: "Wishlist" });
+    await waitFor(() => expect(within(list).getAllByRole("article").length).toBeGreaterThan(0));
+    for (const chips of within(list).getAllByRole("list", { name: "On your lists" })) {
+      expect(within(chips).getByText(first.displayName)).toBeTruthy();
+    }
+    expect(screen.getByRole("button", { name: `Source: ${first.displayName}` })).toBeTruthy();
+  });
+
+  it("lists muted books, and Watch again takes the book off the muted list", async () => {
+    const engine = sampleEngine();
+    renderScreen(<WishlistScreen />, engine, "/wishlist?show=muted");
+    const list = await screen.findByRole("list", { name: "Wishlist" });
+    await waitFor(() => expect(within(list).getAllByRole("article")).toHaveLength(3));
+    fireEvent.click(within(list).getAllByRole("button", { name: "Watch again" })[0]);
+    await waitFor(() => expect(within(screen.getByRole("list", { name: "Wishlist" })).getAllByRole("article")).toHaveLength(2));
+    expect((await engine.tbrTotals()).muted).toBe(2);
+  });
+
+  it("shows each source's sync state, Sync now, and the Chirp note", async () => {
+    const engine = sampleEngine();
+    const syncNow = vi.spyOn(engine, "syncNow");
+    renderScreen(<WishlistScreen />, engine, "/wishlist");
+    const strip = await screen.findByRole("region", { name: "Sources and sync" });
+    expect(within(strip).getByText("Audible wishlist")).toBeTruthy();
+    expect(within(strip).getByText(/Last synced 2h ago/)).toBeTruthy();
+    expect(within(strip).getByText("Chirp imports only books on sale.")).toBeTruthy();
+    // Kobo's sign-in expired: Reconnect instead of Sync now.
+    expect(within(strip).getByRole("link", { name: "Reconnect Kobo wishlist" }).getAttribute("href")).toBe("/settings/stores");
+    // Imported lists link to their card.
+    expect(within(strip).getAllByRole("link", { name: /^Update / }).length).toBe(3);
+
+    fireEvent.click(within(strip).getByRole("button", { name: "Sync now: Audible wishlist" }));
+    await waitFor(() => expect(syncNow).toHaveBeenCalledTimes(1));
+    // The running sync shows on the source and offers Cancel; Sync now waits.
+    await waitFor(() => expect(within(strip).getAllByRole("button", { name: "Cancel" }).length).toBeGreaterThan(0));
+    expect(within(strip).queryByRole("button", { name: "Sync now: Audible wishlist" })).toBeNull();
+    engine.sample.dispose();
+  });
+
+  it("refetches when criteria change (the settings topic)", async () => {
+    const engine = sampleEngine();
+    renderScreen(<WishlistScreen />, engine, "/wishlist");
+    await screen.findByRole("list", { name: "Wishlist" });
+    const spy = vi.spyOn(engine, "wishlist");
+    const s = await engine.getSettings();
+    await act(() => engine.updateSettings({ criteria: { ...s.criteria, minDiscountPct: 60 } }));
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+    // The tab count follows: fewer books qualify at 60%+ off.
+    const tabs = screen.getByRole("radiogroup", { name: "Show" });
+    await waitFor(() => expect(within(tabs).getByRole("radio", { name: /On deal/ }).textContent).not.toContain("8"));
+  });
+
+  it("shows the empty TBR state with Add books", async () => {
+    renderScreen(<WishlistScreen />, sampleEngine("fresh"), "/wishlist");
+    expect(await screen.findByText("Your TBR is empty.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Add books" }).getAttribute("href")).toBe("/settings/lists");
+  });
+
+  it("explains a search with no matches and clears it", async () => {
+    renderScreen(<WishlistScreen />, sampleEngine(), "/wishlist?q=zzzzzz");
+    expect(await screen.findByText("No books match.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(loc.search).toBe(""));
+    expect(await screen.findByRole("list", { name: "Wishlist" })).toBeTruthy();
+  });
+
+  it("writes search to the URL after typing", async () => {
+    renderScreen(<WishlistScreen />, sampleEngine(), "/wishlist");
+    const box = await screen.findByRole("searchbox", { name: "Search your wishlist" });
+    fireEvent.change(box, { target: { value: "orchard" } });
+    await waitFor(() => expect(loc.search).toBe("?q=orchard"));
+  });
+
+  it("shows an error with Try again", async () => {
+    let fail = true;
+    const engine = fakeEngine({
+      wishlist: async () => {
+        if (fail) throw new Error("db");
+        return page([row("Back Again")]);
+      },
+    });
+    renderScreen(<WishlistScreen />, engine, "/wishlist");
+    expect(await screen.findByText("We couldn't load your wishlist.")).toBeTruthy();
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Back Again" })).toBeTruthy();
+  });
+
+  it("updates rows in place on a data event, and offers Refresh when the list changed under an open book", async () => {
+    let items = [row("First"), row("Second")];
+    const engine = fakeEngine({ wishlist: async (q) => page(items.slice(q.window.offset, q.window.offset + q.window.limit), { total: items.length }) });
+    renderScreen(<WishlistScreen />, engine, "/wishlist");
+    expect(await screen.findByRole("heading", { name: "Second" })).toBeTruthy();
+
+    // Same rows, new state: swapped in place.
+    items = [row("First"), row("Second", { muted: true })];
+    act(() => engine.emit({ type: "data", topics: ["wishlist"] }));
+    await waitFor(() => expect(screen.getByText("Muted")).toBeTruthy());
+
+    // A book was added while a book sheet is open: no rebuild under the reader, a Refresh pill instead.
+    window.location.hash = "#/book/abc";
+    items = [row("Brand New"), ...items];
+    act(() => engine.emit({ type: "data", topics: ["wishlist"] }));
+    const pill = await screen.findByRole("button", { name: /Your wishlist changed\. Refresh/ });
+    expect(screen.queryByRole("heading", { name: "Brand New" })).toBeNull();
+    window.location.hash = "";
+    fireEvent.click(pill);
+    expect(await screen.findByRole("heading", { name: "Brand New" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Refresh/ })).toBeNull();
+  });
+
+  it("refetches after a sync finishes", async () => {
+    const wishlist = vi.fn(async () => page([row("Only")]));
+    const engine = fakeEngine({ wishlist });
+    renderScreen(<WishlistScreen />, engine, "/wishlist");
+    await screen.findByRole("heading", { name: "Only" });
+    wishlist.mockClear();
+    const job = { id: "j1", kind: "sync" as const, runId: null, startedAt: 0, retailers: [], warnings: [], dealsFound: 0, summary: null };
+    act(() => engine.emit({ type: "job", job: { ...job, status: "running" } }));
+    act(() => engine.emit({ type: "job", job: { ...job, status: "succeeded" } }));
+    await waitFor(() => expect(wishlist).toHaveBeenCalled());
+  });
+
+  describe("desktop", () => {
+    let restore: () => void = () => {};
+    afterEach(() => restore());
+
+    it("pages with page and size in the URL", async () => {
+      restore = asDesktop();
+      renderScreen(<WishlistScreen />, sampleEngine(), "/wishlist?page=2&size=24");
+      expect((await screen.findAllByText("Showing 25–48 of 252")).length).toBeGreaterThan(0);
+      const list = screen.getByRole("list", { name: "Wishlist" });
+      expect(within(list).getAllByRole("article")).toHaveLength(24);
+      fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+      await waitFor(() => expect(loc.search).toBe("?page=3&size=24"));
+    });
+
+    it("keeps the page when data changes (no reset to page 1)", async () => {
+      restore = asDesktop();
+      const engine = sampleEngine();
+      renderScreen(<WishlistScreen />, engine, "/wishlist?page=2");
+      await screen.findAllByText("Showing 49–96 of 252");
+      const s = await engine.getSettings();
+      await act(() => engine.updateSettings({ criteria: { ...s.criteria, minDiscountPct: 50 } }));
+      await new Promise((r) => setTimeout(r, 50));
+      expect(loc.search).toBe("?page=2");
+      expect(screen.getAllByText("Showing 49–96 of 252").length).toBeGreaterThan(0);
+    });
+  });
+});

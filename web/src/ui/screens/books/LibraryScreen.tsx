@@ -445,7 +445,7 @@ function libraryEmpty({
         title="No books match."
         actions={
           <Button size="sm" onClick={clearSearch}>
-            Clear search
+            Show all books
           </Button>
         }
       >

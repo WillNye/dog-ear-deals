@@ -1,5 +1,5 @@
 import { RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import {
   BookCollection,
@@ -84,7 +84,7 @@ export function LiveCollection<T>({
   const queryRef = useRef(query);
   const getKeyRef = useRef(getKey);
   const onTotalRef = useRef(onTotal);
-  useEffect(() => {
+  useLayoutEffect(() => {
     queryRef.current = query;
     getKeyRef.current = getKey;
     onTotalRef.current = onTotal;
@@ -92,7 +92,8 @@ export function LiveCollection<T>({
 
   const fetchPage = useCallback(
     async (req: PageRequest): Promise<PageResult<T>> => {
-      const res = await queryRef.current(req);
+      // `query` itself, not the ref: a remounted list fetches in its first effect, before ours would update a ref.
+      const res = await query(req);
       const l = loaded.current;
       if (l.identity !== identity) {
         loaded.current = { identity, windows: [], total: null };
@@ -110,7 +111,7 @@ export function LiveCollection<T>({
       });
       return res;
     },
-    [identity, paged],
+    [identity, paged, query],
   );
 
   const rebuild = useCallback(() => {
