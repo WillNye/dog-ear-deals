@@ -2,6 +2,8 @@
 
 import importlib.util
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from types import ModuleType
 
@@ -19,10 +21,37 @@ def _load() -> ModuleType:
     return module
 
 
+DEV_VARS = ("ALLOWED_ORIGINS", "TURNSTILE_HOSTNAMES")
+
+
+@contextmanager
+def _dev_environ() -> Iterator[None]:
+    """Unset the dev server's variables, and put the whole environment back afterwards: `app()` sets them in
+    `os.environ`, and the dev values must not reach any other test."""
+    saved = os.environ.copy()
+    for name in DEV_VARS:
+        os.environ.pop(name, None)
+    try:
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+
+
 @pytest.fixture
-def dev_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("ALLOWED_ORIGINS", raising=False)
-    monkeypatch.delenv("TURNSTILE_HOSTNAMES", raising=False)
+def dev_env() -> Iterator[None]:
+    with _dev_environ():
+        yield
+
+
+def test_the_environment_is_unchanged_after_the_dev_app_is_built() -> None:
+    before = os.environ.copy()
+    with _dev_environ():
+        _load().app()
+        assert os.environ["TURNSTILE_HOSTNAMES"] == "example.com"
+    assert os.environ == before
+    for name in DEV_VARS:
+        assert os.environ.get(name) == before.get(name)
 
 
 @pytest.mark.parametrize("origin", ["http://localhost:5173", "http://localhost:4173"])
@@ -47,3 +76,8 @@ def test_accepts_only_the_turnstile_test_hostname_and_a_fresh_session_key(dev_en
     assert first.DevSSM().get_parameter(Name="/dogear/prod/turnstile-secret")["Parameter"]["Value"].startswith("1x0")
     key = "/dogear/prod/session-hmac-key"
     assert first.DevSSM().get_parameter(Name=key) != second.DevSSM().get_parameter(Name=key)
+
+
+def test_an_unknown_parameter_name_says_what_to_do(dev_env: None) -> None:
+    with pytest.raises(KeyError, match="SSM_.*_PARAM"):
+        _load().DevSSM().get_parameter(Name="/dogear/staging/session-hmac-key")

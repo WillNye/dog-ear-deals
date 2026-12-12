@@ -36,6 +36,11 @@ _VALUES = {
 
 class DevSSM:
     def get_parameter(self, Name: str, WithDecryption: bool = False) -> dict[str, Any]:
+        if Name not in _VALUES:
+            raise KeyError(
+                f"dev_server has no value for SSM parameter {Name!r}: unset SSM_HMAC_PARAM, SSM_TURNSTILE_SECRET_PARAM "
+                f"and SSM_DISABLED_PARAM (it serves only {', '.join(sorted(_VALUES))})"
+            )
         return {"Parameter": {"Value": _VALUES[Name]}}
 
 
