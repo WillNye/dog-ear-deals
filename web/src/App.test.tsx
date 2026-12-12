@@ -8,8 +8,14 @@ function renderAt(hash: string) {
 }
 
 describe("App routes", () => {
-  it("redirects the home route to Deals inside the shell", async () => {
+  it("sends a first visit from the home route to setup", async () => {
     renderAt("#/");
+    expect(await screen.findByRole("heading", { name: /Deals on your TBR/, level: 1 })).toBeTruthy();
+    expect(window.location.hash).toBe("#/setup");
+  });
+
+  it("renders Deals inside the shell", async () => {
+    renderAt("#/deals");
     expect(await screen.findByRole("heading", { name: "Deals", level: 1 })).toBeTruthy();
     const navs = screen.getAllByRole("navigation", { name: "Main" });
     expect(navs).toHaveLength(2); // desktop top nav + phone tab bar (CSS shows one)
@@ -34,7 +40,7 @@ describe("App routes", () => {
 
   it("renders onboarding without the app navigation", async () => {
     renderAt("#/setup");
-    expect(await screen.findByRole("heading", { name: "Welcome", level: 1 })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: /Deals on your TBR/, level: 1 })).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
   });
 
