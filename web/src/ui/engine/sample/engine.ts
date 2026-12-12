@@ -113,12 +113,20 @@ interface Job {
   ticks: number;
 }
 
+/** `localStorage`, or null when there is none or the browser blocks it (a throwing getter, e.g. storage disabled). */
+function defaultStorage(): Storage | null {
+  try {
+    return typeof localStorage !== "undefined" ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
 export function createSampleEngine(opts: SampleEngineOptions = {}): SampleEngine {
   const seed = opts.seed ?? 1211;
   const speed = opts.speed && opts.speed > 0 ? opts.speed : 1;
   const now = opts.now ?? (() => Date.now());
-  const storage: Storage | null =
-    opts.storage !== undefined ? opts.storage : typeof localStorage !== "undefined" ? localStorage : null;
+  const storage: Storage | null = opts.storage !== undefined ? opts.storage : defaultStorage();
   const driver = opts.driver ?? "opfs";
 
   const build = (preset: Preset) => (preset === "onboarded" ? onboardedState(seed, now()) : freshState(seed, now()));
@@ -166,8 +174,18 @@ export function createSampleEngine(opts: SampleEngineOptions = {}): SampleEngine
   const persist = () => {
     saveState(storage, state);
   };
+  /**
+   * While a job tick runs, events are queued so each tick goes out as: the job snapshot, then the deals it counts,
+   * then one merged data event.
+   */
+  let queue: { deals: EngineEvent[]; topics: Set<DataTopic>; dirty: boolean } | null = null;
   const changed = (topics: DataTopic[]) => {
     rev++;
+    if (queue) {
+      queue.dirty = true;
+      for (const t of topics) queue.topics.add(t);
+      return;
+    }
     persist();
     emit({ type: "data", topics });
   };
@@ -446,7 +464,11 @@ export function createSampleEngine(opts: SampleEngineOptions = {}): SampleEngine
     if (written === "new") {
       rev++;
       const card = V.cardFor(d(), row.ek, s.f);
-      if (card) emit({ type: "deal", jobId: job.snap.id, deal: card });
+      if (card) {
+        const event: EngineEvent = { type: "deal", jobId: job.snap.id, deal: card };
+        if (queue) queue.deals.push(event);
+        else emit(event);
+      }
     }
   };
 
@@ -539,37 +561,60 @@ export function createSampleEngine(opts: SampleEngineOptions = {}): SampleEngine
     if (run) Object.assign(run, { status: final, error, finishedAt: t, updatedAt: t, summary: job.snap.summary });
     active = null;
     lastJob = clone(job.snap);
-    emit({ type: "job", job: clone(job.snap) });
     changed(job.snap.kind === "check" ? ["runs", "prices", "wishlist", "tbr"] : ["library", "wishlist", "tbr"]);
   };
 
-  const tick = () => {
-    jobTimer = null;
-    const job = active;
-    if (!job) return;
+  /** Advances the job by one step. Returns true when the job has finished. */
+  const advance = (job: Job): boolean => {
     if (job.snap.status === "resuming") job.snap.status = "running";
     if (visible) job.elapsed += TICK_S;
     job.ticks++;
-    if (job.cancelAt !== null && job.elapsed >= job.cancelAt) return finish(job, "cancelled", null);
+    if (job.cancelAt !== null && job.elapsed >= job.cancelAt) {
+      finish(job, "cancelled", null);
+      return true;
+    }
     if (state.proxyDisabled) {
       warn(job, "paused", "Checks are paused for now. Your list is saved.", null);
-      return finish(job, "failed", "Checks are paused for now. Your list is saved.");
+      finish(job, "failed", "Checks are paused for now. Your list is saved.");
+      return true;
     }
     if (job.outcome === "failed" && job.elapsed >= 2) {
       warn(job, "network", "Couldn't reach the relay", null);
-      return finish(job, "failed", "Couldn't reach the relay");
+      finish(job, "failed", "Couldn't reach the relay");
+      return true;
     }
     if (job.cancelAt === null && visible) for (const lane of job.lanes) stepLane(job, lane);
     job.snap.dealsFound = job.seen.size;
-    if (job.lanes.every((l) => l.ended) && job.cancelAt === null) return finish(job, "succeeded", null);
+    if (job.lanes.every((l) => l.ended) && job.cancelAt === null) {
+      finish(job, "succeeded", null);
+      return true;
+    }
     const run = state.runs.find((r) => r.id === job.snap.runId);
     if (run) run.updatedAt = now();
     if (job.wrote && job.ticks % 4 === 0) {
       job.wrote = false;
       changed(["prices"]);
     } else if (job.ticks % 8 === 0) persist();
+    return false;
+  };
+
+  const tick = () => {
+    jobTimer = null;
+    const job = active;
+    if (!job) return;
+    const q: NonNullable<typeof queue> = { deals: [], topics: new Set(), dirty: false };
+    queue = q;
+    let done: boolean;
+    try {
+      done = advance(job);
+    } finally {
+      queue = null;
+    }
+    if (q.dirty) persist();
     emit({ type: "job", job: clone(job.snap) });
-    schedule();
+    for (const event of q.deals) emit(event);
+    if (q.topics.size) emit({ type: "data", topics: [...q.topics] });
+    if (!done && active === job) schedule();
   };
   const schedule = () => {
     jobTimer = setTimeout(tick, (TICK_S * 1000) / speed);

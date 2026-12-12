@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EngineEvent, JobSnapshot } from "../../../engine/api";
 import { createSampleEngine, type SampleEngine, type SampleEngineOptions } from "./engine";
 import { STORAGE_KEY } from "./state";
@@ -84,10 +84,10 @@ describe("runs", () => {
     expect(final.retailers.find((r) => r.retailer === "kobo_ebook")?.phase).toBe("skipped");
     expect(final.warnings.map((w) => w.code)).toEqual(expect.arrayContaining(["expired", "chirp_anonymous"]));
 
-    // Deals arrive during the run, before the final snapshot, and are counted in it.
+    // Deals arrive during the run, never after the final data event, and are counted in the final snapshot.
     const dealIdx = events.flatMap((ev, i) => (ev.type === "deal" ? [i] : []));
     expect(dealIdx.length).toBeGreaterThan(0);
-    expect(Math.max(...dealIdx)).toBeLessThan(lastJobIndex);
+    expect(Math.max(...dealIdx)).toBeLessThan(events.length - 1);
     expect(final.summary?.dealsFound).toBe(final.dealsFound);
     expect(final.dealsFound).toBeGreaterThanOrEqual(dealIdx.length);
 
@@ -97,6 +97,58 @@ describe("runs", () => {
     expect(runs.items[0]).not.toHaveProperty("resume");
     const latest = await e.deals({ ...ALL_DEALS, mode: "latest" });
     expect(latest.latestRunId).toBe(3);
+  });
+
+  it("emits each tick as the job snapshot, then its deals, then one data event", async () => {
+    vi.useFakeTimers();
+    try {
+      const { e, events } = await make({ preset: "onboarded", cooldown: false, speed: 1 });
+      await e.startCheck({ skip: [] });
+      let dealsSoFar = 0;
+      let sawDealTick = false;
+      for (let i = 0; i < 200 && !finished(events); i++) {
+        const before = events.length;
+        await vi.advanceTimersByTimeAsync(250);
+        const batch = events.slice(before);
+        const types = batch.map((ev) => ev.type);
+        // One tick: exactly one job snapshot first, then deals, then at most one data event last.
+        expect(types[0]).toBe("job");
+        expect(types.filter((t) => t === "job")).toHaveLength(1);
+        const rest = types.slice(1);
+        const firstData = rest.indexOf("data");
+        expect(rest.filter((t) => t === "data").length).toBeLessThanOrEqual(1);
+        if (firstData >= 0) expect(firstData).toBe(rest.length - 1);
+        expect(rest.every((t) => t === "deal" || t === "data")).toBe(true);
+        // The snapshot already counts the deals that follow it.
+        const deals = batch.filter((ev) => ev.type === "deal").length;
+        dealsSoFar += deals;
+        if (deals) sawDealTick = true;
+        expect((batch[0] as { job: JobSnapshot }).job.dealsFound).toBeGreaterThanOrEqual(dealsSoFar);
+      }
+      expect(finished(events)?.status).toBe("succeeded");
+      expect(sawDealTick).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves no timers behind and goes quiet after a cancel", async () => {
+    vi.useFakeTimers();
+    try {
+      const { e, events } = await make({ preset: "onboarded", cooldown: false, speed: 1 });
+      await e.startCheck({ skip: [] });
+      await vi.advanceTimersByTimeAsync(3000);
+      await e.cancelJob();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(finished(events)?.status).toBe("cancelled");
+      expect(vi.getTimerCount()).toBe(0);
+      const count = events.length;
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(events).toHaveLength(count);
+      expect(await e.getJob()).toMatchObject({ status: "cancelled" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("cancels a running check", async () => {
@@ -343,6 +395,43 @@ describe("onboarding and sign-in", () => {
 });
 
 describe("persistence", () => {
+  it("keeps working when storage refuses writes (quota exceeded)", async () => {
+    const full = new MemoryStorage();
+    full.setItem = () => {
+      throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+    };
+    const { e, events } = await make({ storage: full, preset: "onboarded", cooldown: false });
+    const p = await e.previewExport(sampleExportFile("hardcover"));
+    expect(await e.commitExport(p.ok ? p.previewId : "", { mode: "new" })).toMatchObject({ ok: true });
+    await e.setMuted({ title: "Paper Moons", authors: "Ines Calder" }, false);
+    expect((await e.tbrTotals()).muted).toBe(2);
+    await e.startCheck({ skip: [] });
+    expect((await waitFor(() => finished(events))).status).toBe("succeeded");
+    expect((await e.deals(ALL_DEALS)).total).toBeGreaterThan(0);
+    expect(full.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it("falls back to memory when localStorage is blocked", async () => {
+    const own = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      get() {
+        throw new DOMException("The operation is insecure.", "SecurityError");
+      },
+    });
+    try {
+      const e = createSampleEngine({ preset: "onboarded", speed: 200 });
+      engines.push(e);
+      await e.init(TOKEN);
+      expect((await e.tbrTotals()).tbr).toBe(252);
+      await e.renameExport(1, "Still works");
+      expect((await e.listExports()).find((x) => x.id === 1)?.displayName).toBe("Still works");
+    } finally {
+      if (own) Object.defineProperty(globalThis, "localStorage", own);
+      else delete (globalThis as { localStorage?: Storage }).localStorage;
+    }
+  });
+
   it("round-trips state through storage", async () => {
     const storage = new MemoryStorage();
     const { e: a } = await make({ storage });
