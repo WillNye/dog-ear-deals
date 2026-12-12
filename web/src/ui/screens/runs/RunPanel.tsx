@@ -10,13 +10,13 @@ import {
 import { isJobActive } from "../../engine/events";
 import { useEngine } from "../../engine/provider";
 import { useEngineQuery } from "./engineHooks";
-import { duration } from "./format";
+import { checkedNoBooks, duration, NO_BOOKS_TO_CHECK } from "./format";
 import { useRegion } from "../../engine/region";
 import { RetailerRow, stepsFor, WarningList } from "./RunParts";
 import styles from "./Runs.module.css";
 import { FINISHED_PHASES, type JobState } from "./runState";
 import {
-  canRetry, connectPath, countdown, refusalMessage, retailersDone, runWarning, START_FAILED, useStartCheck, withUnconnected,
+  ADD_LIST_PATH, canRetry, connectPath, countdown, refusalMessage, retailersDone, runWarning, START_FAILED, useStartCheck, withUnconnected,
 } from "../../engine/checks";
 
 export interface RunPanelProps {
@@ -103,6 +103,7 @@ function jobTitle(job: JobSnapshot): string {
     case "cancelling":
       return "Cancelling…";
     case "succeeded":
+      if (job.kind === "check" && checkedNoBooks(job)) return NO_BOOKS_TO_CHECK;
       return job.warnings.length ? "Check finished, with warnings" : "Check finished";
     case "cancelled":
       return "Check cancelled";
@@ -167,16 +168,29 @@ function useJobView({
       <Button size="lg" onClick={onClose}>
         Done
       </Button>
-      <Button
-        size="lg"
-        variant="primary"
-        onClick={() => {
-          onClose();
-          navigate("/deals");
-        }}
-      >
-        See my deals
-      </Button>
+      {job.kind === "check" && checkedNoBooks(job) ? (
+        <Button
+          size="lg"
+          variant="primary"
+          onClick={() => {
+            onClose();
+            navigate(ADD_LIST_PATH);
+          }}
+        >
+          Add a list
+        </Button>
+      ) : (
+        <Button
+          size="lg"
+          variant="primary"
+          onClick={() => {
+            onClose();
+            navigate("/deals");
+          }}
+        >
+          See my deals
+        </Button>
+      )}
     </div>
   );
 
@@ -333,16 +347,26 @@ function useIdleView({ open, gate, onClose }: { open: boolean; gate: RunGate | n
   if (!gate || gate.state === "busy") {
     body = <Skeleton variant="block" height={120} label="Loading" />;
   } else if (gate.state === "nothing_to_check") {
+    // The same reasons as the toast (gateMessage): no books → add a list; no store (or no reason) → choose stores.
+    const noBooks = gate.nothingToCheck === "no_books";
     title = "Nothing to check yet";
-    description = "Add a to-read list and turn on a store, then we can look for deals.";
+    description = noBooks
+      ? "Add your list first. Then we can look up its books at the stores you track."
+      : "Pick a store to check first, then we can look for deals.";
     footer = (
       <div className={styles.actions}>
-        <Button size="lg" onClick={() => go("/settings/stores")}>
-          Choose stores
+        <Button size="lg" onClick={onClose}>
+          Done
         </Button>
-        <Button size="lg" variant="primary" onClick={() => go("/settings/lists")}>
-          Add a list
-        </Button>
+        {noBooks ? (
+          <Button size="lg" variant="primary" onClick={() => go(ADD_LIST_PATH)}>
+            Add a list
+          </Button>
+        ) : (
+          <Button size="lg" variant="primary" onClick={() => go("/settings/stores")}>
+            Choose stores
+          </Button>
+        )}
       </div>
     );
   } else if (gate.state === "cooldown" && gate.nextCheckAt) {

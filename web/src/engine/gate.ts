@@ -6,11 +6,22 @@ import { pricingRetailers } from "./pipeline/preflight";
 
 const PAGE = 100;
 
-/** What the gate reads: `runs` oldest first, and the id of the run made last of every run read. */
+/** What the gate reads: `runs` (those that checked books: checkedBooks) oldest first, and the id of the run made last
+ *  of every run read. */
 export interface RecentRuns {
   runs: Run[];
   /** The highest id read, the cut run included: the run created last, whatever start time it recorded. */
   latestId: number | null;
+}
+
+/**
+ * Whether a run counts for the cooldown: a run whose summary says it checked no books (`tbrCount` 0) never anchors the
+ * cooldown and is left out of the anchor read-back, whatever status it recorded (ruling, e2e smoke: a check over an
+ * empty TBR must not lock out the list imported next). A run with no summary yet counts as before. Every run read still
+ * counts for `latestId`, so the once-per-run retry is used up as before.
+ */
+export function checkedBooks(r: Run): boolean {
+  return r.summary === null || r.summary.tbrCount > 0;
 }
 
 /** The order runs are read and walked in: start time, then id (the database's own `runs.list` order, reversed). */
@@ -30,6 +41,9 @@ export function recentRuns(db: Database): RecentRuns {
     const page = db.runs.list({ offset, limit: PAGE });
     for (const r of page.items) {
       latestId = Math.max(latestId ?? r.id, r.id);
+      // Leaving a zero-book run out keeps the cut sound: it can never be an anchor, so the run before a cooldown-wide
+      // gap is still the latest possible anchor.
+      if (!checkedBooks(r)) continue;
       const newer = out.at(-1);
       if (newer && newer.startedAt - r.startedAt >= RUN_COOLDOWN_MS) return { runs: out.sort(byStart), latestId };
       out.push(r);

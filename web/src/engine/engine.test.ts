@@ -8,7 +8,7 @@ import { E2E_FX, scenarios } from "../transport/fakeScenarios";
 import { FAKE_TOKENS, FakeTransport, line, type FakeRoute } from "../transport/fakeTransport";
 import type { EngineEvent, JobSnapshot } from "./api";
 import { createEngine } from "./engine";
-import { recentRuns } from "./gate";
+import { cooldownAnchor, recentRuns } from "./gate";
 import { JobRunner } from "./jobs";
 import { newRunState } from "./pipeline/context";
 import { emptySummary } from "./pipeline/ledger";
@@ -89,6 +89,27 @@ it("an empty TBR is nothing to check (no run, no cooldown) until a list brings b
   expect(db.runs.list({ offset: 0, limit: 10 }).total).toBe(0);
   seedTbr(db, [{ title: "Salt Road", authors: "Ines Varga" }]);
   expect((await api.getRunGate()).state).toBe("ready");
+});
+it("a check that found no books (an empty wishlist, no list) never starts the cooldown", async () => {
+  const clock = fixedClock();
+  const db = await openTestDatabase({ now: clock.now, settings: { trackedRetailers: ["chirp"] } });
+  await db.connections.saveTokens("chirp", FAKE_TOKENS.chirp);
+  const { api, events } = await createTestEngine({
+    db, now: clock.now, routes: { ...scenarios.happy, "chirp.wishlist": () => [line.done({ onlyOnSale: true })] },
+  });
+  // The gate lets it run: a connected Chirp's wishlist could have brought books.
+  expect((await api.getRunGate()).state).toBe("ready");
+  const r = await api.startCheck({ skip: [] });
+  if (!r.ok) throw new Error(`refused: ${r.reason}`);
+  await waitFor(events, r.jobId);
+  const [run] = db.runs.list({ offset: 0, limit: 1 }).items;
+  // It keeps the status it recorded (a run over zero books prices nothing, so every store reads ok).
+  expect(run).toMatchObject({ status: "succeeded", summary: { tbrCount: 0 } });
+  clock.advance(60_000);
+  expect((await api.getRunGate()).state).not.toBe("cooldown");
+  seedTbr(db, [{ title: "Salt Road", authors: "Ines Varga" }]);
+  expect(await api.getRunGate()).toMatchObject({ state: "ready", nextCheckAt: null });
+  expect(await api.startCheck({ skip: [] })).toMatchObject({ ok: true });
 });
 it("a disabled line pauses the gate and emits the proxy event", async () => {
   const db = await openTestDatabase({ settings: { trackedRetailers: ["chirp"] } }); seedTbr(db, [{ title: "A", authors: "B" }]);
@@ -405,8 +426,8 @@ describe("retry during the cooldown", () => {
       status, skipReason: status === "skipped" ? "user_skipped" : null, library: null, wishlist: null, priced: 0, unknown: 0,
       skipped: 0, deals: 0, proxyCalls: 0, error: null,
     });
-    const full: RunSummary = { ...emptySummary(), retailers: { chirp: store("ok"), kobo_ebook: store("failed") } };
-    const retry: RunSummary = { ...emptySummary(), retailers: { chirp: store("skipped"), kobo_ebook: store("ok") } };
+    const full: RunSummary = { ...emptySummary(), tbrCount: 1, retailers: { chirp: store("ok"), kobo_ebook: store("failed") } };
+    const retry: RunSummary = { ...emptySummary(), tbrCount: 1, retailers: { chirp: store("skipped"), kobo_ebook: store("ok") } };
     // Full checks at 0, 8, 16 and 24 h (Kobo failed each time); a successful retry of Kobo 1 h after the first three.
     for (const [at, summary] of [[0, full], [1, retry], [8, full], [9, retry], [16, full], [17, retry], [24, full]] as const) {
       const run = db.runs.start(T0 + at * H);
@@ -434,7 +455,7 @@ describe("retry during the cooldown", () => {
     });
     const full = db.runs.start(T0 + 24 * H);
     db.runs.finish(full.id, { status: "succeeded", error: null,
-      summary: { ...emptySummary(), retailers: { chirp: store("ok"), kobo_ebook: store("failed") } } }, T0 + 24 * H + 60_000);
+      summary: { ...emptySummary(), tbrCount: 1, retailers: { chirp: store("ok"), kobo_ebook: store("failed") } } }, T0 + 24 * H + 60_000);
     // The clock now reads 9 h before that check started.
     clock.advance(15 * H);
     const { api, events } = await createTestEngine({ db, now: clock.now });
@@ -457,12 +478,60 @@ describe("gate read-back", () => {
     // Created in this order (ids 1..4), but the clock ran backwards between them.
     for (const at of [20, 10, 30, 25]) {
       const run = db.runs.start(T0 + at * H);
-      db.runs.finish(run.id, { status: "failed", error: null, summary: emptySummary() }, T0 + at * H + 1);
+      db.runs.finish(run.id, { status: "failed", error: null, summary: { ...emptySummary(), tbrCount: 1 } }, T0 + at * H + 1);
     }
     const runs = recentRuns(db);
     expect(runs.runs.map((r) => (r.startedAt - T0) / H)).toEqual([20, 25, 30]); // 10 h is a cooldown before 20 h: cut
     expect(runs.latestId).toBe(4);
     expect(runs.runs.map((r) => r.id)).toEqual([1, 4, 3]);
+  });
+});
+
+describe("gate fuzz: runs that checked no books", () => {
+  /** A small seeded PRNG (mulberry32), so a failure replays. */
+  const prng = (seed: number) => () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const H = 3_600_000;
+  const STATUSES = ["succeeded", "failed", "cancelled"] as const;
+
+  it("adding zero-book runs anywhere never moves the cooldown anchor, and never anchors it themselves", async () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const rand = prng(seed);
+      const books: { at: number; status: (typeof STATUSES)[number] }[] = [];
+      let at = 0;
+      for (let i = 0; i < 2 + Math.floor(rand() * 7); i++) {
+        at += rand() < 0.15 ? -rand() * 10 * H : rand() * 12 * H; // the clock sometimes runs backwards
+        books.push({ at, status: STATUSES[Math.floor(rand() * 3)]! });
+      }
+      const empty = books.map(() => (rand() < 0.5 ? { at: at - rand() * 30 * H + rand() * 30 * H, status: STATUSES[Math.floor(rand() * 3)]! } : null));
+
+      const plain = await openTestDatabase();
+      const mixed = await openTestDatabase();
+      const ids = new Map<number, number>(); // mixed id → plain id, for the runs that checked books
+      books.forEach((b, i) => {
+        const p = plain.runs.start(T0 + b.at);
+        plain.runs.finish(p.id, { status: b.status, error: null, summary: { ...emptySummary(), tbrCount: 3 } }, T0 + b.at + 1);
+        const z = empty[i];
+        if (z) {
+          const e = mixed.runs.start(T0 + z.at);
+          mixed.runs.finish(e.id, { status: z.status, error: null, summary: { ...emptySummary(), tbrCount: 0 } }, T0 + z.at + 1);
+        }
+        const m = mixed.runs.start(T0 + b.at);
+        mixed.runs.finish(m.id, { status: b.status, error: null, summary: { ...emptySummary(), tbrCount: 3 } }, T0 + b.at + 1);
+        ids.set(m.id, p.id);
+      });
+      const plainAnchor = cooldownAnchor(recentRuns(plain).runs);
+      const mixedRuns = recentRuns(mixed);
+      const mixedAnchor = cooldownAnchor(mixedRuns.runs);
+      expect(mixedRuns.runs.every((r) => r.summary?.tbrCount !== 0), `seed ${seed}`).toBe(true);
+      expect(mixedAnchor === null ? null : ids.get(mixedAnchor.id), `seed ${seed}`).toBe(plainAnchor?.id ?? null);
+      // Every run still counts for latestId (the once-per-run retry).
+      expect(mixedRuns.latestId, `seed ${seed}`).toBe(Math.max(...mixed.runs.list({ offset: 0, limit: 100 }).items.map((r) => r.id)));
+    }
   });
 });
 

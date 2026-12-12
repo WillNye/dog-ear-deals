@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { DealCard, EngineApi, Run, RunGate } from "../../../engine/api";
 import { ToastProvider } from "../../components";
@@ -7,6 +7,11 @@ import { EngineProvider } from "../../engine/provider";
 import { HeaderRunPill } from "../../shell/HeaderRunPill";
 import { RunStatusProvider, RunsScreen } from ".";
 import { fakeRunEngine, snap } from "./testEngine";
+
+function Where() {
+  const l = useLocation();
+  return <output data-testid="where">{l.pathname + l.search}</output>;
+}
 
 /**
  * Renders under the run status provider and waits until it is listening to the engine (after the engine start). The
@@ -209,6 +214,34 @@ describe("RunStatusProvider and the run panel", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("says a finished check over no books plainly, and offers Add a list", async () => {
+    const { engine, emit, listeners } = fakeRunEngine();
+    await renderLive(engine, listeners, <><HeaderRunPill /><Where /></>);
+    act(() => emit({ type: "job", job: snap() }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Checking/ }));
+    const chirp = { status: "ok" as const, skipReason: null, library: null, wishlist: { count: 0, reused: false }, priced: 0, unknown: 0,
+      skipped: 0, deals: 0, proxyCalls: 2, error: null };
+    act(() => emit({ type: "job", job: snap({ status: "succeeded", dealsFound: 0,
+      summary: { retailers: { chirp }, warnings: [], durationMs: 2_000, proxyCalls: 2, dealsFound: 0, tbrCount: 0 } }) }));
+    const dialog = await screen.findByRole("dialog", { name: "No books to check yet" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add a list" }));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/settings/lists?add=1"));
+  });
+
+  it.each([
+    ["no_books", "Add a list", "/settings/lists?add=1"],
+    ["no_store", "Choose stores", "/settings/stores"],
+  ] as const)("says why there's nothing to check in the idle panel (%s)", async (why, primary, to) => {
+    const { engine } = fakeRunEngine({ getRunGate: vi.fn(async () => gate({ state: "nothing_to_check", nothingToCheck: why })) });
+    renderWith(engine, <><HeaderRunPill /><Where /></>);
+    fireEvent.click(await screen.findByRole("button", { name: "Ready to check" }));
+    const dialog = await screen.findByRole("dialog", { name: "Nothing to check yet" });
+    expect(within(dialog).getAllByRole("button").filter((b) => b.textContent === "Add a list" || b.textContent === "Choose stores")
+      .map((b) => b.textContent)).toEqual([primary]);
+    fireEvent.click(within(dialog).getByRole("button", { name: primary }));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(to));
+  });
+
   it("offers Retry for a store that didn't answer, in the Deals banner's words", async () => {
     const { engine, emit, listeners } = fakeRunEngine();
     await renderLive(engine, listeners);
@@ -282,6 +315,21 @@ describe("Runs page", () => {
     expect(cards[3].textContent).not.toMatch(/proxy|token|TypeError|403/);
     expect(within(cards[3]).getByText(/It stopped before the end\./)).toBeTruthy();
     expect(within(cards[2]).getByText("Failed")).toBeTruthy();
+  });
+
+  it("says a check that had no books to check plainly, but not a failed one", async () => {
+    const none = { ...run({}).summary!, tbrCount: 0, dealsFound: 0, proxyCalls: 2 };
+    const items = [
+      run({ id: 2, summary: none }),
+      run({ id: 1, status: "failed", error: "session_invalid", summary: none }),
+    ];
+    const { engine } = fakeRunEngine({ runs: vi.fn(async () => ({ items, total: 2, offset: 0 })) });
+    renderWith(engine, <RunsScreen />);
+    const cards = await screen.findAllByRole("article");
+    expect(within(cards[0]).getByText("No books to check yet")).toBeTruthy();
+    expect(within(cards[0]).queryByText("No warnings")).toBeNull();
+    expect(within(cards[1]).queryByText("No books to check yet")).toBeNull();
+    expect(within(cards[1]).getByText("Failed")).toBeTruthy();
   });
 
   it("says a paused run's sentence once: the failed line, not again as a warning", async () => {

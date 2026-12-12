@@ -7,7 +7,7 @@ import { useEngine } from "../../engine/provider";
 import { PageHeader } from "../../shell/PageHeader";
 import { useRunStatus } from "../../shell/RunStatusContext";
 import { useEngineRefresh } from "../../engine/events";
-import { duration } from "./format";
+import { checkedNoBooks, duration, NO_BOOKS_TO_CHECK } from "./format";
 import { useRegion } from "../../engine/region";
 import { runErrorText, StatusPill, WarningList } from "./RunParts";
 import styles from "./Runs.module.css";
@@ -31,6 +31,7 @@ function statusOf(run: RunRow): { tone: "ok" | "warn" | "off" | "fail" | "live";
     case "cancelled":
       return { tone: "off", pill: "Cancelled", line: run.error === "interrupted" ? "Stopped when the page closed" : "You cancelled it" };
     default:
+      if (checkedNoBooks(run)) return { tone: "off", pill: "No books", line: NO_BOOKS_TO_CHECK };
       return warnings
         ? { tone: "warn", pill: plural(warnings, "warning"), line: "Completed with warnings" }
         : { tone: "ok", pill: "Completed", line: "Completed" };
@@ -87,7 +88,7 @@ function RunCard({ run, latest, now, onOpenPanel }: { run: RunRow; latest: boole
             </div>
           </>
         ) : (
-          run.status === "succeeded" && (
+          run.status === "succeeded" && !checkedNoBooks(run) && (
             <div className={styles.none}>
               <Check aria-hidden="true" />
               No warnings
