@@ -2,6 +2,7 @@ const H = 3_600_000, D = 24 * H;
 export const RUN_COOLDOWN_MS = 8 * H;          // since the last succeeded run
 export const HEARTBEAT_MS = 7 * D;
 export const RETENTION_MS = 7 * D;             // retailer-origin wishlist items and owned books, after last_seen
+export const RETENTION_ON_SALE_ONLY_MS = 90 * D; // retailer-origin wishlist items whose source lists only on-sale books (Chirp)
 export const UNKNOWN_TTL_MS = 7 * D;
 export const LIBRARY_REUSE_MS = 8 * H;         // outside runs; during a run, libraries are always refreshed
 export const WISHLIST_REUSE_MS = 8 * H;

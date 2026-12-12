@@ -32,6 +32,10 @@ export interface ConnectionRepo {
   getPending(p: "amazon" | "kobo", now: number): Promise<PendingSignIn | null>;  // expired → deleted, null
   setPending(p: "amazon" | "kobo", pending: PendingSignIn | null): Promise<void>; // encrypted like tokens
   remove(p: C.ProviderCode): void;                     // tokens, markers, pending
+  /** remove() for every provider: deletes every connection row and cancels every provider's queued or in-flight
+   *  token and pending writes, so none lands afterwards. "Delete all data" and backup restore call it in their tx
+   *  and again once the token key is destroyed. */
+  removeAll(): void;
 }
 
 export interface ExportRepo {
@@ -40,15 +44,25 @@ export interface ExportRepo {
   sameKind(kind: C.LibraryExportKind): C.LibraryExport[];
   toRead(id: number): C.BookKey[];                      // this origin's current rows (for diffExports)
   add(parsed: C.ParsedExport, meta: { filename: string; displayName: string }, now: number): C.LibraryExport;
-  /** Swaps only `export:<id>` rows for parsed.toRead. Keeps id, displayName and firstSeen of unchanged rows. */
+  /** Swaps only `export:<id>` rows for parsed.toRead. Keeps id, displayName, importedAt (so the export keeps its place
+   *  in list() and in wishlist precedence) and firstSeen of unchanged rows. */
   replace(id: number, parsed: C.ParsedExport, meta: { filename: string }, now: number): C.LibraryExport;
+  /** Explicit update of one export with a newer file. In one tx: diff = core.diffExports(toRead(id), parsed),
+   *  then replace(id, parsed, meta, now). Throws Error("export not found") for an unknown id. */
+  update(id: number, parsed: C.ParsedExport, meta: { filename: string }, now: number): { export: C.LibraryExport; diff: C.ExportDiff };
   rename(id: number, displayName: string): C.LibraryExport;  // trimmed, 1–60 chars
   remove(id: number): void;                             // its wishlist_item rows and the export row
 }
 
 export interface WishlistRepo {
-  /** Upserts retailer:<r> rows, setting lastSeen = now. Rows not seen keep lastSeen (7-day retention in housekeeping). */
-  upsertRetailer(retailer: C.RetailerCode, items: C.WishlistItemInput[], now: number): { added: number; updated: number };
+  /** Upserts retailer:<r> rows, setting lastSeen = now. Rows not seen keep lastSeen. Housekeeping deletes a row once
+   *  it is more than RETENTION_MS (7 days) older than <r>'s newest successful recordSync: retention counts successful
+   *  syncs, not the clock, so with no successful sync nothing expires. Record each sync with recordSync.
+   *  `partial: true` says the source lists only some of the wishlist (Chirp: on-sale books only); it is stored for
+   *  every retailer:<r> row, which then gets RETENTION_ON_SALE_ONLY_MS (90 days) on the same basis.
+   *  Omitted or false clears it, back to RETENTION_MS. */
+  upsertRetailer(retailer: C.RetailerCode, items: C.WishlistItemInput[], now: number,
+                 o?: { partial?: boolean }): { added: number; updated: number };
   recordSync(a: C.SyncAttempt): void;
   syncStatus(): C.SyncStatus[];
   /** Precedence: exports by importedAt then id, in insertion order; then retailer origins in `tracked` order.
@@ -70,8 +84,11 @@ export interface TbrRepo {
 export interface PrefRepo { setMuted(b: C.BookKey, muted: boolean, now: number): void; isMuted(b: C.BookKey): boolean }
 
 export interface OwnedRepo {
-  /** full: upsert, then delete this retailer's rows with lastSeen < now − RETENTION_MS.
-   *  incremental: upsert, set lastSeen = now on all of this retailer's rows, delete `removed`; no retention pass. */
+  /** Both kinds upsert the returned books with lastSeen = now (only those rows are bumped, never the whole library)
+   *  and delete the `removed` keys; a key both returned and removed is kept.
+   *  full: then delete this retailer's rows with lastSeen < now − RETENTION_MS. A book the retailer stopped returning
+   *  (a returned or refunded book) leaves this way, after a full sync.
+   *  incremental: no retention pass. */
   upsert(retailer: C.RetailerCode, items: readonly C.OwnedBookInput[],
          o: { kind: "full" | "incremental"; now: number; removed?: readonly C.RetailerBookKey[] }): { added: number; updated: number; deleted: number };
   recordSync(a: C.SyncAttempt): void;
@@ -192,11 +209,17 @@ export interface HousekeepingReport { observationsDeleted: number; unknownsExpir
 export interface Maintenance {
   /** In one tx: core.buildTbr(listForTbr(tracked), owned.listFor(tracked), tracked) → tbr.replaceAll. No network. */
   rebuildTbr(now: number): { added: number; removed: number; tbrCount: number };
-  housekeeping(now: number): HousekeepingReport;          // spec §6.6; muted books keep their history
+  /** Spec §6.6. Muted books keep their history. Retailer wishlist rows expire against successful syncs (see
+   *  WishlistRepo.upsertRetailer); `now` drives the unknown and untracked-owned windows. */
+  housekeeping(now: number): HousekeepingReport;
   /** Spec §8.7 save. The caller has already saved `next` with retailers untracked for the region.
-   *  Runs housekeeping, rebuildTbr, unknowns.clear and clearIncompleteEnrichment. */
+   *  In one tx, in this order: rebuildTbr (so the prune sees the new TBR), housekeeping, unknowns.clear and
+   *  clearIncompleteEnrichment(next.trackedRetailers). An empty rebuild empties the TBR. */
   afterSettingsSaved(prev: C.Settings, next: C.Settings, now: number): void;
-  deleteAll(): Promise<void>;                             // every table, including connection, plus vault.destroy()
+  /** Every table, including connection, plus vault.destroy(), then VACUUM. The database runs with secure_delete on,
+   *  so deleted content is zeroed, and the VACUUM drops the freed pages. If only destroying the key fails, every row
+   *  is still deleted and the call rejects with Error("key_destroy_failed"). */
+  deleteAll(): Promise<void>;
 }
 
 export type BackupTable = "settings" | "library_export" | "wishlist_item" | "wishlist_sync" | "tbr_book" | "book_pref"
@@ -213,12 +236,33 @@ export type BackupError = { ok: false; error: "not_backup" | "newer_version" | "
 export interface BackupService {
   create(now: number): BackupFileV1;
   inspect(json: unknown): BackupPreview | BackupError;
-  /** Replaces all data, connections included. Older schemaVersion is migrated forward; runs left "running" become "cancelled". */
+  /** Replaces all data, connections included. Older schemaVersion is migrated forward; runs left "running" become
+   *  "cancelled". Once the data is replaced it resolves, even if destroying the old token key fails: no connection,
+   *  so no blob, is left under that key. */
   restore(file: BackupFileV1): Promise<void>;
+}
+
+/** The writes a sync or run makes, bound to the epoch it started in (see Database.forEpoch). Each method is the
+ *  repository's own, except that it first throws DatabaseReplacedError, writing nothing, if deleteAll or restore
+ *  has replaced the data since. */
+export interface JobWrites {
+  wishlist: Pick<WishlistRepo, "upsertRetailer" | "recordSync">;
+  owned: Pick<OwnedRepo, "upsert" | "recordSync">;
+  prices: Pick<PriceRepo, "insert">;
+  unknowns: Pick<UnknownRepo, "add">;
+  runs: Pick<RunRepo, "start" | "saveProgress" | "finish">;
+  tbr: Pick<TbrRepo, "setEnrichment" | "fillCovers">;
+  connections: Pick<ConnectionRepo, "setState" | "setMarkers">;
 }
 
 export interface Database {
   tx<T>(fn: () => T): T; readonly schemaVersion: number; readonly driver: "opfs" | "memory";
+  /** Moves on each time deleteAll or restore replaces the data (once its tx has committed). A sync or run reads it
+   *  when it starts. */
+  readonly epoch: number;
+  /** The job writes for a sync or run that started at `epoch`: a job whose network calls finish after Delete-all or
+   *  restore cannot write rows back. Plan 5 writes every sync and run result through it. */
+  forEpoch(epoch: number): JobWrites;
   settings: SettingsRepo; connections: ConnectionRepo; exports: ExportRepo; wishlist: WishlistRepo; tbr: TbrRepo;
   prefs: PrefRepo; owned: OwnedRepo; prices: PriceRepo; unknowns: UnknownRepo; runs: RunRepo; fx: FxRepo;
   views: Views; maintenance: Maintenance; backup: BackupService; close(): void;
