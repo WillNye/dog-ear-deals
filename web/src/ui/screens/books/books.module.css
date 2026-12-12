@@ -22,10 +22,16 @@
   gap: 10px;
   margin: 0 calc(-1 * var(--gutter-phone));
   padding: 2px var(--gutter-phone) 4px;
+  /* Contains absolutely positioned descendants (a button's hidden description) so they scroll, not widen the page. */
+  position: relative;
   overflow-x: auto;
   scroll-snap-type: x proximity;
   scroll-padding-inline: var(--gutter-phone);
   scrollbar-width: none;
+}
+
+/* The fade hints at more to the right; it lifts at the end of the row (useScrollFade sets data-more). */
+.scrollRow[data-more] {
   -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
   mask-image: linear-gradient(90deg, #000 88%, transparent);
 }
@@ -51,7 +57,7 @@
 @media (min-width: 900px) {
   .sources {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     gap: 12px;
     margin: 0;
     padding: 0;
@@ -511,7 +517,7 @@
 /* All stores: one line per retailer under the total. */
 .perStore {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 10px;
   margin-top: 12px;
 }
@@ -577,3 +583,29 @@ svg.emptyIcon {
   }
 }
 
+
+/* "Sync now refreshes every wishlist and library…" under the sources. */
+.syncNote {
+  margin-top: 8px;
+  font: 500 12.5px/1.4 var(--ui);
+  color: var(--muted);
+}
+
+@media (min-width: 900px) {
+  .syncNote {
+    margin-top: 10px;
+  }
+}
+
+/* A list with no rows when the count card above already says why. */
+.quietEmpty {
+  margin: 18px 0 0;
+  font: 500 13.5px/1.5 var(--ui);
+  color: var(--muted);
+  text-align: center;
+}
+
+/* The sources strip and its note. min-width lets the strip scroll inside a grid/flex page column. */
+.sourcesWrap {
+  min-width: 0;
+}

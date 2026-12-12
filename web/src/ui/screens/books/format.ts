@@ -6,8 +6,6 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-export { formatCount };
-
 /** "1 book", "1,240 books". */
 export function books(n: number): string {
   return `${formatCount(n)} ${n === 1 ? "book" : "books"}`;

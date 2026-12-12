@@ -1,5 +1,5 @@
 import { RefreshCw } from "lucide-react";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Button, buttonClass, cx } from "../../components";
 import styles from "./books.module.css";
@@ -63,25 +63,39 @@ export function SourceCard({ icon, title, titleNote, status, note, action, class
   );
 }
 
-/** The "Sync now" button used on every source. */
-export function SyncNowButton({
-  onClick,
-  disabled,
-  label,
-}: {
-  onClick: () => void;
-  disabled?: boolean;
-  /** Accessible name, e.g. "Sync now: Audible wishlist". */
-  label?: string;
-}) {
+/** Sync now syncs every source at once, so its name says so wherever the button sits. */
+export const SYNC_ALL_LABEL = "Sync now: every wishlist and library";
+/** The visible line under the Wishlist's sources, and the button's description while it can run. */
+export const SYNC_NOTE = "Sync now refreshes every wishlist and library, with no price check.";
+
+/**
+ * The "Sync now" button used on every source. It stays visible while a job runs, disabled, with the reason as its
+ * description and tooltip.
+ */
+export function SyncNowButton({ sync }: { sync: { start: () => void; busy: boolean; reason: string | null } }) {
+  const id = useId();
+  const why = sync.reason ?? SYNC_NOTE;
   return (
-    <Button size="sm" icon={<RefreshCw aria-hidden="true" />} onClick={onClick} disabled={disabled} aria-label={label}>
-      Sync now
-    </Button>
+    <>
+      <Button
+        size="sm"
+        icon={<RefreshCw aria-hidden="true" />}
+        onClick={sync.start}
+        disabled={sync.busy}
+        aria-label={SYNC_ALL_LABEL}
+        aria-describedby={id}
+        title={why}
+      >
+        Sync now
+      </Button>
+      <span id={id} className="visually-hidden">
+        {why}
+      </span>
+    </>
   );
 }
 
-/** Reconnect / Sign in / Connect: goes to Stores & connections. */
+/** Reconnect / Sign in / Connect / Manage: goes to Stores & connections. */
 export function ConnectLink({ children, label, primary }: { children: ReactNode; label?: string; primary?: boolean }) {
   return (
     <Link to="/settings/stores" className={buttonClass({ variant: primary ? "primary" : "secondary", size: "sm" })} aria-label={label}>

@@ -1,4 +1,4 @@
-import { ArrowUpDown, BookOpen, CircleHelp, Headphones, LibraryBig } from "lucide-react";
+import { ArrowUpDown, BookOpen, Headphones, LibraryBig } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { RETAILERS, RETAILER_FORMAT, RETAILER_LABEL } from "../../../core";
 import type {
@@ -6,16 +6,18 @@ import type {
 } from "../../../engine/api";
 import {
   BookCard, BookCollection, Button, Card, EmptyState, ErrorCard, FilterMenu, SearchField, Segmented, Skeleton, cx,
-  encodeBookKey, useCollectionParams, useIsDesktop, type RenderMode,
+  encodeBookKey, formatCount, useCollectionParams, useIsDesktop, type RenderMode,
 } from "../../components";
 import { useEngineRefresh } from "../../engine/events";
 import { useEngine } from "../../engine/provider";
 import { PageHeader } from "../../shell/PageHeader";
 import styles from "./books.module.css";
-import { books, callNumber, formatCount, shortDate } from "./format";
+import { books, callNumber, shortDate } from "./format";
 import { ConnectLink, SourceCard, SyncNowButton, type SourceStatus } from "./SourceCard";
-import { blockerOf, sourceLabel, sourceStatus } from "./status";
+import { blockerOf, sourceStatus, type Blocker } from "./status";
 import { ask, useNow, useRunningJob } from "./useEngineFeed";
+import { useRestoredRefresh } from "./useRestoredRefresh";
+import { useScrollFade } from "./useScrollFade";
 import { useSearchText } from "./useSearchText";
 import { laneOf, useSync } from "./useSync";
 
@@ -67,9 +69,9 @@ export function LibraryScreen() {
   const sync = useSync(job);
   const now = useNow();
 
-  const [total, setTotal] = useState<number | null>(null);
   const [meta, setMeta] = useState<Meta | null>(null);
   const [metaFailed, setMetaFailed] = useState(false);
+  const [metaRetry, setMetaRetry] = useState(0);
   useEffect(() => {
     let live = true;
     Promise.all([
@@ -91,10 +93,25 @@ export function LibraryScreen() {
     return () => {
       live = false;
     };
-  }, [engine, metaRevision]);
+  }, [engine, metaRevision, metaRetry]);
+
+  // The phone heading's count belongs to the list it was read for: a new store or search shows none until its own.
+  const listKey = JSON.stringify([store, q, sort]);
+  const [counted, setCounted] = useState<{ key: string; n: number } | null>(null);
+  const onTotal = useCallback((n: number) => setCounted({ key: listKey, n }), [listKey]);
+  const total = counted?.key === listKey ? counted.n : null;
+  const restored = useRestoredRefresh(!isDesktop, `library:${listKey}`);
 
   // Phone: the store tabs scroll sideways; keep the selected one in view (a link straight to ?store=chirp).
-  const tabsRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLDivElement | null>(null);
+  const fadeRef = useScrollFade<HTMLDivElement>();
+  const setTabsRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      tabsRef.current = el;
+      fadeRef(el);
+    },
+    [fadeRef],
+  );
   const hasMeta = meta !== null;
   useEffect(() => {
     const row = tabsRef.current;
@@ -111,6 +128,9 @@ export function LibraryScreen() {
   const stores = useMemo(() => (meta?.summary ?? []).filter((s) => s.tracked || s.count > 0), [meta]);
   const selected = store ? (meta?.summary.find((s) => s.retailer === store) ?? null) : null;
   const allCount = stores.reduce((n, s) => n + s.count, 0);
+  const blockerFor = (s: LibraryRetailerSummary) => blockerOf(readiness.get(s.retailer), s.tracked);
+  // Sync now only helps when a store can sync: an untracked or signed-out store isn't read.
+  const canSync = stores.some((s) => blockerFor(s) === null);
 
   const query = useCallback(
     async ({ offset, limit }: { offset: number; limit: number }) => {
@@ -168,10 +188,7 @@ export function LibraryScreen() {
       value: s.retailer,
       label: RETAILER_LABEL[s.retailer],
       // Ownership unknown (anonymous) or never synced: no count to show.
-      count:
-        blockerOf(readiness.get(s.retailer)) === "anonymous" || (s.count === 0 && s.sync.lastOkAt === null)
-          ? undefined
-          : s.count,
+      count: hasNoCount(s, blockerFor(s)) ? undefined : s.count,
     })),
   ];
   if (store && !storeOptions.some((o) => o.value === store)) {
@@ -180,12 +197,11 @@ export function LibraryScreen() {
 
   const empty = libraryEmpty({
     store,
-    selected,
-    readiness: store ? readiness.get(store) : undefined,
+    blocker: selected ? blockerFor(selected) : store ? blockerOf(readiness.get(store)) : null,
+    neverSynced: !!selected && !selected.sync.lastOkAt,
     hasStores: stores.length > 0,
     q,
     clearSearch: () => setFilters({ q: null }),
-    sync,
   });
 
   return (
@@ -193,7 +209,7 @@ export function LibraryScreen() {
       <PageHeader title="Library" />
 
       {meta && stores.length > 0 && (
-        <div className={cx(styles.scrollRow, styles.storeTabs)} ref={tabsRef}>
+        <div className={cx(styles.scrollRow, styles.storeTabs)} ref={setTabsRef}>
           <Segmented
             label="Store"
             value={store ?? "all"}
@@ -210,13 +226,23 @@ export function LibraryScreen() {
           stores={stores}
           readiness={readiness}
           allCount={allCount}
+          canSync={canSync}
           job={job}
           sync={sync}
           now={now}
         />
       )}
       {metaFailed && !meta && (
-        <ErrorCard title="We couldn't read your stores.">Your books are safe. Try again in a moment.</ErrorCard>
+        <ErrorCard
+          title="We couldn't read your stores."
+          actions={
+            <Button variant="primary" size="sm" onClick={() => setMetaRetry((n) => n + 1)}>
+              Try again
+            </Button>
+          }
+        >
+          Your books are safe. Try again in a moment.
+        </ErrorCard>
       )}
 
       <div className={cx(styles.toolbar, styles.toolbarInline)}>
@@ -258,8 +284,8 @@ export function LibraryScreen() {
           fetchPage={query}
           getKey={ownedKey}
           renderItem={renderItem}
-          revision={listRevision}
-          onTotal={setTotal}
+          revision={listRevision + restored}
+          onTotal={onTotal}
           estimateSize={isDesktop ? 132 : 128}
           gridMinWidth={160}
           empty={empty}
@@ -286,13 +312,23 @@ function storeIcon(r: RetailerCode): ReactNode {
   return RETAILER_FORMAT[r] === "audiobook" ? <Headphones /> : <BookOpen />;
 }
 
-/** The count card: "1,240 books · Owned on Audible · Last synced 2h ago · Sync now", or what stands in the way. */
+/** Ownership unknown (anonymous) or never synced: there is no count to show, only a state. */
+function hasNoCount(s: LibraryRetailerSummary, blocker: Blocker): boolean {
+  return blocker === "anonymous" || (s.count === 0 && s.sync.lastOkAt === null);
+}
+
+/**
+ * The count card: "1,240 books · Owned on Audible · Last synced 2h ago · Sync now", or the state that stands in the
+ * way and its one action. The card is the only place a store's state and action show; the list's empty state below
+ * stays a quiet line.
+ */
 function Summary({
   store,
   selected,
   stores,
   readiness,
   allCount,
+  canSync,
   job,
   sync,
   now,
@@ -302,23 +338,22 @@ function Summary({
   stores: LibraryRetailerSummary[];
   readiness: ReadonlyMap<RetailerCode, RetailerReadiness>;
   allCount: number;
+  canSync: boolean;
   job: JobSnapshot | null;
   sync: ReturnType<typeof useSync>;
   now: number;
 }) {
-  const syncAction = (label: string) =>
-    job ? (
-      sync.canCancel ? (
-        <Button size="sm" variant="ghost" onClick={sync.cancel}>
-          Cancel
-        </Button>
-      ) : null
+  const syncAction = () =>
+    job?.kind === "sync" && sync.canCancel ? (
+      <Button size="sm" variant="ghost" onClick={sync.cancel}>
+        Cancel
+      </Button>
     ) : (
-      <SyncNowButton onClick={sync.start} disabled={sync.busy} label={`Sync now: ${label}`} />
+      <SyncNowButton sync={sync} />
     );
 
   if (!store) {
-    const syncing = stores.some((s) => laneOf(job, s.retailer));
+    const syncing = stores.some((s) => laneOf(job, s.retailer)?.phase === "library");
     return (
       <div className={styles.lcountWrap}>
         <Card className={styles.lcount}>
@@ -328,38 +363,41 @@ function Summary({
               Owned across {stores.length} {stores.length === 1 ? "store" : "stores"}
             </span>
           </div>
-          <div className={styles.lcountAction}>{syncAction("every library")}</div>
+          {canSync && <div className={styles.lcountAction}>{syncAction()}</div>}
         </Card>
         <section aria-label="Last synced" className={styles.perStore}>
           {stores.map((s) => {
             const rd = readiness.get(s.retailer);
-            const blocker = blockerOf(rd);
-            const label = sourceLabel(s.retailer, "library");
-            const status = sourceStatus("library", s.sync, rd, laneOf(job, s.retailer), now);
+            const blocker = blockerOf(rd, s.tracked);
+            // The section is all libraries: the store's name is enough ("Kobo audiobooks · 12").
+            const label = RETAILER_LABEL[s.retailer];
+            const status = sourceStatus("library", s.sync, rd, laneOf(job, s.retailer), now, s.tracked);
             return (
               <SourceCard
                 key={s.retailer}
                 icon={storeIcon(s.retailer)}
                 title={label}
-                titleNote={blocker === "anonymous" || (s.count === 0 && !s.sync.lastOkAt) ? undefined : `· ${formatCount(s.count)}`}
+                titleNote={hasNoCount(s, blocker) ? undefined : `· ${formatCount(s.count)}`}
                 status={status}
                 note={blocker === "anonymous" ? UNKNOWN_NOTE : undefined}
-                action={blockerAction(blocker, label)}
+                action={blockerAction(blocker, `${label} library`)}
               />
             );
           })}
         </section>
-        {syncing && <span className="visually-hidden" aria-live="polite">Syncing your libraries</span>}
+        <span className="visually-hidden" aria-live="polite">
+          {syncing ? "Syncing your libraries" : ""}
+        </span>
       </div>
     );
   }
 
   const r = store;
   const rd = readiness.get(r);
-  const blocker = blockerOf(rd);
+  const blocker = blockerOf(rd, selected?.tracked);
   const label = RETAILER_LABEL[r];
   const lane = laneOf(job, r);
-  const status: SourceStatus = sourceStatus("library", selected?.sync, rd, lane, now);
+  const status: SourceStatus = sourceStatus("library", selected?.sync, rd, lane, now, selected?.tracked);
   const count = selected?.count ?? 0;
 
   let big: string;
@@ -370,10 +408,15 @@ function Summary({
     sub = `Reading your ${label} library`;
   } else if (blocker === "anonymous") {
     big = "Ownership unknown";
-    sub = UNKNOWN_NOTE;
+    sub = `${UNKNOWN_NOTE}. Sign in and we'll skip deals on books you already have.`;
   } else if (count === 0 && !selected?.sync.lastOkAt) {
     big = "Not synced yet";
-    sub = `Owned on ${label}`;
+    sub =
+      blocker === "expired" || blocker === "not_connected"
+        ? `Sign in to ${label} and we'll read your library on the next sync.`
+        : blocker === "untracked"
+          ? `${label} isn't one of your stores right now.`
+          : `Sync now to read your ${label} library. No price check, and no wait.`;
   } else {
     big = books(count);
     sub = `Owned on ${label}`;
@@ -399,15 +442,13 @@ function Summary({
             </span>
           )}
         </div>
-        <div className={styles.lcountAction}>
-          {blocker ? blockerAction(blocker, `${label} library`) : syncAction(`${label} library`)}
-        </div>
+        <div className={styles.lcountAction}>{blocker ? blockerAction(blocker, `${label} library`) : syncAction()}</div>
       </Card>
     </div>
   );
 }
 
-function blockerAction(blocker: ReturnType<typeof blockerOf>, label: string): ReactNode {
+function blockerAction(blocker: Blocker, label: string): ReactNode {
   if (blocker === "expired") {
     return (
       <ConnectLink primary label={`Reconnect ${label}`}>
@@ -418,25 +459,30 @@ function blockerAction(blocker: ReturnType<typeof blockerOf>, label: string): Re
   if (blocker === "anonymous" || blocker === "not_connected") {
     return <ConnectLink label={`Sign in for ${label}`}>Sign in</ConnectLink>;
   }
+  if (blocker === "untracked") {
+    return <ConnectLink label={`Manage ${label} in your stores`}>Manage</ConnectLink>;
+  }
   return null;
 }
 
+/**
+ * What the list says when it has no rows. A store's state and its action live in the count card above, so these are
+ * quiet lines with no second button; only the no-stores and no-match cases (which have no card saying it) act.
+ */
 function libraryEmpty({
   store,
-  selected,
-  readiness,
+  blocker,
+  neverSynced,
   hasStores,
   q,
   clearSearch,
-  sync,
 }: {
   store: RetailerCode | null;
-  selected: LibraryRetailerSummary | null;
-  readiness: RetailerReadiness | undefined;
+  blocker: Blocker;
+  neverSynced: boolean;
   hasStores: boolean;
   q: string;
   clearSearch: () => void;
-  sync: ReturnType<typeof useSync>;
 }): ReactNode {
   if (q) {
     return (
@@ -452,38 +498,6 @@ function libraryEmpty({
       </EmptyState>
     );
   }
-  const blocker = blockerOf(readiness);
-  if (store && blocker === "anonymous") {
-    return (
-      <EmptyState
-        art={<CircleHelp aria-hidden="true" className={styles.emptyIcon} />}
-        title="Ownership unknown"
-        actions={<ConnectLink primary>Sign in to Chirp</ConnectLink>}
-      >
-        {UNKNOWN_NOTE}. Sign in and we'll skip deals on books you already have.
-      </EmptyState>
-    );
-  }
-  if (store && blocker === "expired") {
-    return (
-      <EmptyState title="Sign-in expired." actions={<ConnectLink primary>Reconnect</ConnectLink>}>
-        Reconnect {RETAILER_LABEL[store]} and we'll read your library on the next sync.
-      </EmptyState>
-    );
-  }
-  if (store && selected && !selected.sync.lastOkAt) {
-    return (
-      <EmptyState
-        title="Not synced yet."
-        actions={<SyncNowButton onClick={sync.start} disabled={sync.busy} />}
-      >
-        We haven't read your {RETAILER_LABEL[store]} library yet. Sync now to bring it in. No price check, and no wait.
-      </EmptyState>
-    );
-  }
-  if (store) {
-    return <EmptyState title={`Nothing owned on ${RETAILER_LABEL[store]} yet.`}>Books you buy there show up after the next sync.</EmptyState>;
-  }
   if (!hasStores) {
     return (
       <EmptyState
@@ -495,9 +509,13 @@ function libraryEmpty({
       </EmptyState>
     );
   }
-  return (
-    <EmptyState title="No owned books yet." actions={<SyncNowButton onClick={sync.start} disabled={sync.busy} />}>
-      Sync now to read your libraries. No price check, and no wait.
-    </EmptyState>
-  );
+  let line: string;
+  if (store && (blocker || neverSynced)) {
+    line = `Books you own on ${RETAILER_LABEL[store]} show up here once we can read your library.`;
+  } else if (store) {
+    line = `Nothing owned on ${RETAILER_LABEL[store]} yet. Books you buy there show up after the next sync.`;
+  } else {
+    line = "No owned books yet. Books you own show up here after a sync.";
+  }
+  return <p className={styles.quietEmpty}>{line}</p>;
 }

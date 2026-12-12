@@ -39,7 +39,7 @@ describe("LibraryScreen", () => {
     renderScreen(<LibraryScreen />, sampleEngine(), "/library");
     expect((await screen.findAllByText("1,675 books")).length).toBeGreaterThan(0);
     const perStore = screen.getByRole("region", { name: "Last synced" });
-    expect(within(perStore).getByText("Audible library")).toBeTruthy();
+    expect(within(perStore).getByText("Audible")).toBeTruthy();
     expect(within(perStore).getByText(/Last synced 2h ago/)).toBeTruthy();
     // Kobo's sign-in expired: Reconnect; anonymous Chirp: ownership unknown.
     expect(within(perStore).getAllByText("Sign-in expired").length).toBeGreaterThan(0);
@@ -58,14 +58,18 @@ describe("LibraryScreen", () => {
     for (const card of within(list).getAllByRole("article")) expect(card.textContent).toContain("AUD");
   });
 
-  it("says ownership is unknown for Chirp without a sign-in", async () => {
+  it("says ownership is unknown for Chirp once, with one sign-in", async () => {
     renderScreen(<LibraryScreen />, sampleEngine(), "/library?store=chirp");
-    expect((await screen.findAllByText("Ownership unknown")).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/We can't see what you already own on Chirp/).length).toBeGreaterThan(0);
-    expect(screen.getByRole("link", { name: "Sign in to Chirp" }).getAttribute("href")).toBe("/settings/stores");
+    expect(await screen.findByText("Ownership unknown")).toBeTruthy();
+    await screen.findByText(/once we can read your library/);
+    expect(screen.getAllByText("Ownership unknown").length).toBe(1);
+    expect(screen.getAllByText(/We can't see what you already own on Chirp/).length).toBe(1);
+    const signIns = screen.getAllByRole("link", { name: /^Sign in/ });
+    expect(signIns.length).toBe(1);
+    expect(signIns[0]!.getAttribute("href")).toBe("/settings/stores");
   });
 
-  it("offers Sync now for a store that was never synced", async () => {
+  it("offers one Sync now for a store that was never synced", async () => {
     const syncNow = vi.fn(async () => ({ ok: true as const, jobId: "j" }));
     const { engine } = libraryFake({
       summary: [{ retailer: "kindle", tracked: true, count: 0, sync: sync("kindle", null) }],
@@ -75,9 +79,79 @@ describe("LibraryScreen", () => {
     renderScreen(<LibraryScreen />, engine, "/library?store=kindle");
     expect(await screen.findByText("Not synced yet")).toBeTruthy();
     expect(screen.getAllByText("Never synced").length).toBeGreaterThan(0);
-    expect(await screen.findByText("Not synced yet.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Sync now: Kindle library" }));
+    await screen.findByText(/once we can read your library/);
+    const buttons = screen.getAllByRole("button", { name: "Sync now: every wishlist and library" });
+    expect(buttons.length).toBe(1);
+    fireEvent.click(buttons[0]!);
     await waitFor(() => expect(syncNow).toHaveBeenCalled());
+  });
+
+  it("shows an expired sign-in once, with one Reconnect", async () => {
+    const { engine } = libraryFake({
+      summary: [{ retailer: "kobo_ebook", tracked: true, count: 0, sync: sync("kobo_ebook", null) }],
+      readiness: [{ retailer: "kobo_ebook", provider: "kobo", tracked: true, status: "expired" }],
+    });
+    renderScreen(<LibraryScreen />, engine, "/library?store=kobo_ebook");
+    expect(await screen.findByText("Sign-in expired")).toBeTruthy();
+    await screen.findByText(/once we can read your library/);
+    expect(screen.getAllByRole("link", { name: /Reconnect/ }).length).toBe(1);
+    expect(screen.queryByRole("button", { name: /Sync now/ })).toBeNull();
+  });
+
+  it("offers no Sync now for a store that isn't tracked", async () => {
+    const { engine } = libraryFake({
+      summary: [{ retailer: "kindle", tracked: false, count: 1, sync: sync("kindle", Date.now() - HOUR) }],
+      readiness: [{ retailer: "kindle", provider: "amazon", tracked: false, status: "ready" }],
+      books: [owned("Field Guide to Small Hours", "kindle")],
+    });
+    renderScreen(<LibraryScreen />, engine, "/library");
+    const section = await screen.findByRole("region", { name: "Last synced" });
+    expect(within(section).getByText("Not tracked")).toBeTruthy();
+    expect(within(section).getByRole("link", { name: /^Manage Kindle/ }).getAttribute("href")).toBe("/settings/stores");
+    expect(screen.queryByRole("button", { name: /Sync now/ })).toBeNull();
+  });
+
+  it("keeps Sync now in place, disabled, while a check runs", async () => {
+    const { engine } = libraryFake({
+      summary: [{ retailer: "audible", tracked: true, count: 1, sync: sync("audible", Date.now() - HOUR) }],
+      readiness: [{ retailer: "audible", provider: "amazon", tracked: true, status: "ready" }],
+      books: [owned("Field Guide to Small Hours")],
+    });
+    renderScreen(<LibraryScreen />, engine, "/library?store=audible");
+    expect(await screen.findByRole("heading", { name: "Field Guide to Small Hours" })).toBeTruthy();
+    act(() =>
+      engine.emit({
+        type: "job",
+        job: {
+          id: "c1", kind: "check", runId: 1, startedAt: Date.now(), status: "running", warnings: [], dealsFound: 0, summary: null,
+          retailers: [{ retailer: "audible", phase: "prices", done: 1, total: 4, deals: 0, note: null }],
+        },
+      }),
+    );
+    expect(await screen.findByText("Checking prices…")).toBeTruthy();
+    const button = screen.getByRole("button", { name: "Sync now: every wishlist and library" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(button.title).toMatch(/price check is running/);
+  });
+
+  it("drops the previous store's count from the phone heading while the next store loads", async () => {
+    const { engine } = libraryFake({
+      summary: [
+        { retailer: "audible", tracked: true, count: 2, sync: sync("audible", Date.now() - HOUR) },
+        { retailer: "kindle", tracked: true, count: 1, sync: sync("kindle", Date.now() - HOUR) },
+      ],
+      readiness: [
+        { retailer: "audible", provider: "amazon", tracked: true, status: "ready" },
+        { retailer: "kindle", provider: "amazon", tracked: true, status: "ready" },
+      ],
+      books: [owned("Field Guide to Small Hours"), owned("Wolves of the Low Tide"), owned("Paper Moons", "kindle")],
+    });
+    renderScreen(<LibraryScreen />, engine, "/library?store=audible");
+    const heading = await screen.findByRole("heading", { level: 2, name: /Recently added/ });
+    await waitFor(() => expect(heading.textContent).toContain("2 books"));
+    fireEvent.click(screen.getByRole("radio", { name: /Kindle/ }));
+    expect(screen.queryByText("2 books", { selector: "em" })).toBeNull();
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: /Recently added/ }).textContent).toContain("1 book"));
   });
 
   it("shows live sync progress with Cancel, then refetches when the sync ends", async () => {
@@ -137,6 +211,23 @@ describe("LibraryScreen", () => {
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("heading", { name: "Hollow Crown of Winter" })).toBeTruthy();
+  });
+
+  it("offers Try again when the stores can't be read", async () => {
+    let fail = true;
+    const engine = fakeEngine({
+      librarySummary: async () => {
+        if (fail) throw new Error("db");
+        return [{ retailer: "audible", tracked: true, count: 1, sync: sync("audible", Date.now()) }];
+      },
+      library: async () => ({ items: [owned("Hollow Crown of Winter")], total: 1, offset: 0 }),
+    });
+    renderScreen(<LibraryScreen />, engine, "/library");
+    expect(await screen.findByText("We couldn't read your stores.")).toBeTruthy();
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Owned across 1 store")).toBeTruthy();
+    expect(screen.queryByText("We couldn't read your stores.")).toBeNull();
   });
 
   it("searches from the URL and clears the search", async () => {

@@ -8,18 +8,20 @@ import type {
 } from "../../../engine/api";
 import {
   BookCard, BookCollection, Button, EmptyState, ErrorCard, FilterMenu, FormatChip, SearchField, Segmented, Skeleton,
-  buttonClass, encodeBookKey, useCollectionParams, useIsDesktop, type RenderMode,
+  buttonClass, encodeBookKey, formatCount, useCollectionParams, useIsDesktop, type RenderMode,
 } from "../../components";
 import { useEngineRefresh } from "../../engine/events";
 import { useEngine } from "../../engine/provider";
 import { PageHeader } from "../../shell/PageHeader";
 import styles from "./books.module.css";
-import { bookPrice, books, formatCount, shortDate } from "./format";
+import { bookPrice, books, shortDate } from "./format";
 import { CHIRP_NOTE, OriginChips } from "./OriginChips";
-import { SourceCard, SyncNowButton, ConnectLink } from "./SourceCard";
+import { ConnectLink, SourceCard, SYNC_NOTE, SyncNowButton } from "./SourceCard";
 import { blockerOf, sourceLabel, sourceStatus } from "./status";
 import { ask, useNow, useRunningJob } from "./useEngineFeed";
 import { laneOf, useSync } from "./useSync";
+import { useRestoredRefresh } from "./useRestoredRefresh";
+import { useScrollFade } from "./useScrollFade";
 import { useSearchText } from "./useSearchText";
 
 type Show = "all" | "deal" | "muted";
@@ -101,6 +103,7 @@ export function WishlistScreen() {
   // Refetch on data events and once more when a sync or check ends.
   const listRevision = useEngineRefresh(LIST_TOPICS, { jobEnd: true });
   const metaRevision = useEngineRefresh(META_TOPICS, { jobEnd: true });
+  const restored = useRestoredRefresh(!isDesktop, `wishlist:${JSON.stringify([q, format, origin, show, sort])}`);
   const job = useRunningJob();
   const sync = useSync(job);
   const now = useNow();
@@ -218,7 +221,8 @@ export function WishlistScreen() {
   );
 
   const filtered = !!(q || format || origin);
-  const clearAll = () => setFilters({ q: null, format: null, origin: null, show: null });
+  // The tab is not a filter: clearing keeps it.
+  const clearAll = () => setFilters({ q: null, format: null, origin: null });
   const tbr = meta?.totals.tbr;
 
   let empty;
@@ -356,7 +360,7 @@ export function WishlistScreen() {
           fetchPage={query}
           getKey={rowKey}
           renderItem={renderItem}
-          revision={listRevision}
+          revision={listRevision + restored}
           estimateSize={isDesktop ? 132 : 168}
           gridMinWidth={168}
           empty={empty}
@@ -391,57 +395,73 @@ function Sources({
   sync: ReturnType<typeof useSync>;
   now: number;
 }) {
+  const fadeRef = useScrollFade<HTMLElement>();
   if (!meta || (meta.statuses.length === 0 && meta.exports.length === 0)) return null;
   const readiness = new Map(meta.readiness.map((r) => [r.retailer, r]));
+  const syncing = meta.statuses.some((s) => {
+    const lane = laneOf(job, s.retailer);
+    return lane?.phase === "wishlist" || lane?.phase === "library";
+  });
+  const canSync = meta.statuses.some((s) => blockerOf(readiness.get(s.retailer)) === null);
   return (
-    <section aria-label="Sources and sync" className={`${styles.scrollRow} ${styles.sources}`}>
-      {meta.statuses.map((s) => {
-        const rd = readiness.get(s.retailer);
-        const lane = laneOf(job, s.retailer);
-        const status = sourceStatus("wishlist", s, rd, lane, now);
-        const title = sourceLabel(s.retailer, "wishlist");
-        const blocker = blockerOf(rd);
-        let action;
-        if (lane) {
-          action = sync.canCancel ? (
-            <Button size="sm" variant="ghost" onClick={sync.cancel}>
-              Cancel
-            </Button>
-          ) : null;
-        } else if (blocker === "expired") {
-          action = (
-            <ConnectLink primary label={`Reconnect ${title}`}>
-              Reconnect
-            </ConnectLink>
-          );
-        } else if (blocker === "not_connected" || blocker === "anonymous") {
-          action = <ConnectLink label={`Sign in for ${title}`}>Sign in</ConnectLink>;
-        } else if (blocker === null) {
-          action = <SyncNowButton onClick={sync.start} disabled={sync.busy} label={`Sync now: ${title}`} />;
-        }
-        return (
-          <SourceCard
-            key={s.retailer}
-            title={title}
-            status={status}
-            note={s.retailer === "chirp" ? CHIRP_NOTE : undefined}
-            action={action}
-          />
-        );
-      })}
-      {meta.exports.map((e) => (
-        <SourceCard
-          key={e.id}
-          title={e.displayName}
-          titleNote={`· ${formatCount(e.toReadRows)}`}
-          status={{ tone: "idle", text: `Imported ${shortDate(e.importedAt, now)}` }}
-          action={
-            <Link to={`/settings/lists/${e.id}`} className={styles.textLink} aria-label={`Update ${e.displayName}`}>
-              Update
-            </Link>
+    <div className={styles.sourcesWrap}>
+      <section aria-label="Sources and sync" className={`${styles.scrollRow} ${styles.sources}`} ref={fadeRef}>
+        {meta.statuses.map((s) => {
+          const rd = readiness.get(s.retailer);
+          const lane = laneOf(job, s.retailer);
+          const status = sourceStatus("wishlist", s, rd, lane, now);
+          const title = sourceLabel(s.retailer, "wishlist");
+          const blocker = blockerOf(rd);
+          let action;
+          if (lane && sync.canCancel) {
+            action = (
+              <Button size="sm" variant="ghost" onClick={sync.cancel}>
+                Cancel
+              </Button>
+            );
+          } else if (blocker === "expired") {
+            action = (
+              <ConnectLink primary label={`Reconnect ${title}`}>
+                Reconnect
+              </ConnectLink>
+            );
+          } else if (blocker === "not_connected" || blocker === "anonymous") {
+            action = <ConnectLink label={`Sign in for ${title}`}>Sign in</ConnectLink>;
+          } else if (blocker === null) {
+            action = <SyncNowButton sync={sync} />;
           }
-        />
-      ))}
-    </section>
+          return (
+            <SourceCard
+              key={s.retailer}
+              title={title}
+              status={status}
+              note={s.retailer === "chirp" ? CHIRP_NOTE : undefined}
+              action={action}
+            />
+          );
+        })}
+        {meta.exports.map((e) => (
+          <SourceCard
+            key={e.id}
+            title={e.displayName}
+            titleNote={`· ${formatCount(e.toReadRows)}`}
+            status={{ tone: "idle", text: `Imported ${shortDate(e.importedAt, now)}` }}
+            action={
+              <Link to={`/settings/lists/${e.id}`} className={styles.textLink} aria-label={`Update ${e.displayName}`}>
+                Update
+              </Link>
+            }
+          />
+        ))}
+      </section>
+      {canSync && (
+        <p className={styles.syncNote} aria-hidden="true">
+          {SYNC_NOTE}
+        </p>
+      )}
+      <span className="visually-hidden" aria-live="polite">
+        {syncing ? "Syncing your wishlists" : ""}
+      </span>
+    </div>
   );
 }

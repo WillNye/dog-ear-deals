@@ -79,11 +79,17 @@ describe("WishlistScreen", () => {
     // Imported lists link to their card.
     expect(within(strip).getAllByRole("link", { name: /^Update / }).length).toBe(3);
 
-    fireEvent.click(within(strip).getByRole("button", { name: "Sync now: Audible wishlist" }));
+    // Every source's Sync now syncs them all, and says so.
+    const syncButtons = within(strip).getAllByRole("button", { name: "Sync now: every wishlist and library" });
+    expect(screen.getByText(/Sync now refreshes every wishlist and library/, { selector: "p" })).toBeTruthy();
+    fireEvent.click(syncButtons[0]!);
     await waitFor(() => expect(syncNow).toHaveBeenCalledTimes(1));
-    // The running sync shows on the source and offers Cancel; Sync now waits.
+    // The running sync shows on the source and offers Cancel; Sync now waits, disabled.
     await waitFor(() => expect(within(strip).getAllByRole("button", { name: "Cancel" }).length).toBeGreaterThan(0));
-    expect(within(strip).queryByRole("button", { name: "Sync now: Audible wishlist" })).toBeNull();
+    for (const b of within(strip).queryAllByRole("button", { name: "Sync now: every wishlist and library" })) {
+      expect((b as HTMLButtonElement).disabled).toBe(true);
+    }
+    expect(screen.getByText("Syncing your wishlists")).toBeTruthy();
     engine.sample.dispose();
   });
 
@@ -112,6 +118,45 @@ describe("WishlistScreen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     await waitFor(() => expect(loc.search).toBe(""));
     expect(await screen.findByRole("list", { name: "Wishlist" })).toBeTruthy();
+  });
+
+  it("keeps the tab when clearing filters", async () => {
+    renderScreen(<WishlistScreen />, sampleEngine(), "/wishlist?show=deal&q=zzzzzz");
+    expect(await screen.findByText("No books match.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(loc.search).toBe("?show=deal"));
+  });
+
+  it("keeps Sync now in place, disabled with the reason, while a check runs", async () => {
+    const status = { retailer: "audible" as const, lastOkAt: Date.now() - 3_600_000, lastFullOkAt: null, lastAttemptAt: null, lastAttemptOk: true, details: null };
+    const engine = fakeEngine({
+      wishlist: async () => page([row("Quiet Rooms")]),
+      wishlistSyncStatus: async () => [status],
+      listExports: async () => [],
+      getRunGate: async () => ({
+        state: "ready", nextCheckAt: null, lastSucceededAt: null,
+        retailers: [{ retailer: "audible", provider: "amazon", tracked: true, status: "ready" }],
+      }),
+    });
+    renderScreen(<WishlistScreen />, engine, "/wishlist");
+    const strip = await screen.findByRole("region", { name: "Sources and sync" });
+    expect(within(strip).getByText(/Last synced/)).toBeTruthy();
+    act(() =>
+      engine.emit({
+        type: "job",
+        job: {
+          id: "c1", kind: "check", runId: 1, startedAt: Date.now(), status: "running", warnings: [], dealsFound: 0, summary: null,
+          retailers: [{ retailer: "audible", phase: "prices", done: 3, total: 9, deals: 0, note: null }],
+        },
+      }),
+    );
+    expect(await within(strip).findByText("Checking prices…")).toBeTruthy();
+    const button = within(strip).getByRole("button", { name: "Sync now: every wishlist and library" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute("aria-describedby")).toBeTruthy();
+    expect(document.getElementById(button.getAttribute("aria-describedby")!)!.textContent).toMatch(/price check is running/);
+    // A check can't be cancelled from here.
+    expect(within(strip).queryByRole("button", { name: "Cancel" })).toBeNull();
   });
 
   it("writes search to the URL after typing", async () => {

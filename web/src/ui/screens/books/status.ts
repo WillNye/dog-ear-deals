@@ -1,6 +1,7 @@
 import { RETAILER_LABEL, RETAILER_PROVIDER } from "../../../core";
 import type { RetailerCode, RetailerProgress, RetailerReadiness, SyncStatus } from "../../../engine/api";
-import { ago, formatCount } from "./format";
+import { formatCount } from "../../components";
+import { ago } from "./format";
 import type { SourceStatus } from "./SourceCard";
 
 export type SourceKind = "wishlist" | "library";
@@ -12,9 +13,15 @@ export function sourceLabel(retailer: RetailerCode, kind: SourceKind): string {
 }
 
 /** What needs the user before this source can sync (shown instead of Sync now). */
-export type Blocker = "expired" | "not_connected" | "anonymous" | "region" | null;
+export type Blocker = "untracked" | "expired" | "not_connected" | "anonymous" | "region" | null;
 
-export function blockerOf(readiness: RetailerReadiness | undefined): Blocker {
+/**
+ * Why Sync now can't help this source. An untracked store (a stored copy left from when it was tracked) is never
+ * synced, whatever its sign-in state. `tracked` overrides the readiness' own flag when the caller knows better
+ * (the library summary).
+ */
+export function blockerOf(readiness: RetailerReadiness | undefined, tracked?: boolean): Blocker {
+  if ((tracked ?? readiness?.tracked) === false) return "untracked";
   switch (readiness?.status) {
     case "expired":
       return "expired";
@@ -39,6 +46,7 @@ export function sourceStatus(
   readiness: RetailerReadiness | undefined,
   lane: RetailerProgress | null,
   now: number,
+  tracked?: boolean,
 ): SourceStatus {
   if (lane) {
     if (lane.phase === "waiting") return { tone: "busy", text: "Waiting to sync…" };
@@ -50,8 +58,12 @@ export function sourceStatus(
     if (kind === "wishlist" && lane.phase === "wishlist") {
       return { tone: "busy", text: lane.done > 0 ? `Syncing… ${formatCount(lane.done)} so far` : "Syncing…" };
     }
+    // A check, past this store's sync: its prices are being read.
+    if (lane.phase === "match" || lane.phase === "prices") return { tone: "busy", text: "Checking prices…" };
   }
-  switch (blockerOf(readiness)) {
+  switch (blockerOf(readiness, tracked)) {
+    case "untracked":
+      return { tone: "idle", text: "Not tracked" };
     case "expired":
       return { tone: "error", text: "Sign-in expired" };
     case "not_connected":
@@ -63,7 +75,6 @@ export function sourceStatus(
     default:
       break;
   }
-  if (readiness && !readiness.tracked) return { tone: "idle", text: "Not tracked" };
   if (!sync || sync.lastOkAt === null) {
     return sync?.lastAttemptOk === false ? { tone: "warn", text: "Last sync failed" } : { tone: "idle", text: "Never synced" };
   }

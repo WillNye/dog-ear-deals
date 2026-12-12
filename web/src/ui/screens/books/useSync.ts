@@ -38,11 +38,18 @@ export function useSync(job: JobSnapshot | null) {
     void ask(() => engine.cancelJob()).catch(() => {});
   }, [engine]);
 
+  let reason: string | null = null;
+  if (job?.kind === "check") reason = "A price check is running. You can sync when it ends.";
+  else if (job) reason = "A sync is running now.";
+  else if (starting) reason = "Starting a sync…";
+
   return {
     start,
     cancel,
     /** A job is running (or about to): Sync now is unavailable. */
     busy: starting || job !== null,
+    /** Why Sync now is disabled, for its description; null while it can run. */
+    reason,
     /** Only a sync can be cancelled from here; a check is cancelled from the run panel. */
     canCancel: job?.kind === "sync" && job.status !== "cancelling",
   };
