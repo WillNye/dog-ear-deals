@@ -1,0 +1,83 @@
+/* The price summary: a ruled due-date card, tilted half a degree, typewriter notes (board 00 and 05). */
+.sum {
+  display: block;
+  padding: 0 14px 2px;
+  border-radius: 4px;
+  background: var(--due-bg);
+  box-shadow:
+    0 1px 2px rgba(27, 36, 64, 0.12),
+    0 4px 10px -4px rgba(27, 36, 64, 0.18);
+  transform: rotate(-0.5deg);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 30px;
+  border-bottom: 1px solid rgba(194, 65, 12, 0.45);
+}
+
+.title {
+  font: 700 9.5px/1 var(--ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.head em {
+  font: 700 11.5px/1 var(--type);
+  font-style: normal;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 20px;
+  margin: 0;
+}
+
+.stat {
+  min-width: 0;
+  padding: 9px 0 10px;
+}
+
+.stat:nth-child(n + 3) {
+  border-top: 1px solid var(--rule-strong);
+}
+
+.stat dt {
+  font: 700 9px/1 var(--ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.stat dd {
+  margin: 0;
+}
+
+.stat b {
+  display: block;
+  margin-top: 7px;
+  font: 800 22px/1 var(--ui);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.stat em {
+  display: block;
+  margin-top: 5px;
+  font: 700 12px/1.2 var(--type);
+  font-style: normal;
+  color: var(--faint);
+  overflow-wrap: anywhere;
+}
+
+.hot b,
+.hot em {
+  color: var(--accent-text);
+}

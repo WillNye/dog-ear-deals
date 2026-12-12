@@ -1,0 +1,400 @@
+/*
+ * Current prices. Narrow (phone, sheet on phone): one row per retailer, price on the right (board 04). From 560px of
+ * section width: the price cards of board 00. A qualifying card folds (tangerine for the best price, bone
+ * otherwise); one that doesn't qualify lies flat with a dashed hairline.
+ */
+.section {
+  container: prices / inline-size;
+  min-width: 0;
+}
+
+.secHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.secTitle {
+  font: 700 11.5px/1 var(--ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.secMeta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.secMeta em {
+  font-style: normal;
+}
+
+.ruleWide {
+  display: none;
+  font: 500 13px/1.2 var(--ui);
+  color: var(--muted);
+}
+
+.ruleWide b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.ruleNarrow {
+  font: 600 12px/1.2 var(--ui);
+  color: var(--faint);
+  text-align: right;
+}
+
+.due {
+  display: none;
+}
+
+.none {
+  font: 500 14px/1.45 var(--ui);
+  color: var(--muted);
+}
+
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cell {
+  display: flex;
+  min-width: 0;
+}
+
+.shadow {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  filter: var(--card-shadow);
+}
+
+.card {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "name pb foot"
+    "why pb foot";
+  align-items: start;
+  column-gap: 10px;
+  padding: 12px 6px 12px 14px;
+  border-radius: var(--r-card);
+}
+
+.ok {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: 22px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+.best {
+  --fc: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+.no {
+  background: transparent;
+  border: 1.5px dashed var(--hair);
+}
+
+.name {
+  grid-area: name;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  min-height: 20px;
+}
+
+.retailer {
+  font: 700 15px/1.2 var(--ui);
+  overflow-wrap: anywhere;
+}
+
+.priceBlock {
+  grid-area: pb;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  padding-top: 2px;
+}
+
+.price b {
+  font: 800 22px/1 var(--ui);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.no .price b {
+  color: var(--muted);
+}
+
+.charged {
+  display: block;
+  margin-top: 4px;
+  font: 600 12.5px/1.1 var(--ui);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.off {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 7px;
+  min-height: 22px;
+}
+
+.list {
+  font: 500 12px/1 var(--ui);
+  color: var(--faint);
+}
+
+.card .mutedStamp {
+  color: var(--faint);
+  background: transparent;
+}
+
+.why {
+  grid-area: why;
+  min-width: 0;
+  margin-top: 7px;
+}
+
+.reason {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font: 700 12.5px/1.25 var(--ui);
+  color: var(--muted);
+}
+
+.reason svg,
+.flag svg,
+.note svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  stroke-width: 2.4;
+  margin-top: -1px;
+}
+
+.reasonOk {
+  color: var(--ok);
+}
+
+.best .reasonOk {
+  color: var(--text);
+}
+
+.best .reasonOk svg {
+  color: var(--ok);
+}
+
+.extra {
+  margin-top: 4px;
+  padding-left: 22px;
+  font: 500 11.5px/1.25 var(--ui);
+  color: var(--muted);
+}
+
+.extraHot {
+  font: 700 12px/1.25 var(--type);
+  color: var(--accent-text);
+}
+
+.best .extraHot {
+  color: var(--accent-text-strong);
+}
+
+.flag,
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+  font: 600 11.5px/1.3 var(--ui);
+}
+
+.flag {
+  color: var(--accent-text);
+}
+
+.note {
+  color: var(--muted);
+}
+
+.foot {
+  grid-area: foot;
+  align-self: center;
+}
+
+.go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 36px;
+  height: 44px;
+  border-radius: var(--r-btn-sm);
+  color: var(--muted);
+  font: 700 13px/1 var(--ui);
+  text-decoration: none;
+}
+
+.ok .go {
+  color: var(--text);
+}
+
+.go:hover {
+  color: var(--accent-text);
+}
+
+/* Inside a folded card the clip-path would cut an outset ring. */
+.go:focus-visible {
+  outline-offset: -2px;
+}
+
+.go svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.4;
+  flex: none;
+}
+
+.goText {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@container prices (min-width: 560px) {
+  .secHead {
+    min-height: 24px;
+    margin-bottom: 18px;
+  }
+
+  .secTitle {
+    font: 800 21px/1 var(--disp);
+    letter-spacing: -0.03em;
+    text-transform: none;
+    color: var(--text);
+  }
+
+  .ruleWide {
+    display: inline;
+  }
+
+  .ruleNarrow {
+    display: none;
+  }
+
+  .due {
+    display: block;
+    margin: -14px 6px -10px 0;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 14px;
+  }
+
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto;
+    grid-template-areas:
+      "name"
+      "pb"
+      "why"
+      "foot";
+    padding: 14px 14px 8px;
+  }
+
+  .ok {
+    --fold-size: 26px;
+  }
+
+  .name {
+    padding-right: 22px;
+  }
+
+  .priceBlock {
+    align-items: flex-start;
+    text-align: left;
+    margin-top: 12px;
+    padding-top: 0;
+  }
+
+  .price b {
+    font-size: 28px;
+    letter-spacing: -0.035em;
+  }
+
+  .off {
+    margin-top: 9px;
+    min-height: 24px;
+  }
+
+  .why {
+    margin-top: 12px;
+  }
+
+  .foot {
+    align-self: end;
+    margin-top: 12px;
+    padding-top: 6px;
+    background: linear-gradient(90deg, var(--hair) 0 5px, transparent 5px 9px) 0 0 / 9px 1px repeat-x;
+  }
+
+  .best .foot {
+    background-image: linear-gradient(90deg, rgba(194, 65, 12, 0.3) 0 5px, transparent 5px 9px);
+  }
+
+  .go {
+    width: auto;
+    height: 44px;
+    margin: -4px 0 -6px -4px;
+    padding: 0 4px;
+    color: var(--text);
+  }
+
+  .no .go {
+    color: var(--text);
+  }
+
+  .go svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .goText {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+}

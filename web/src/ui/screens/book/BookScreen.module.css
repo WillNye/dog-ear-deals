@@ -1,0 +1,527 @@
+/*
+ * Book details (folded-screens-books.html, boards 00, 04 and 05). One layout for the page and the sheet: container
+ * queries on the screen's own width decide, so a 760px desktop sheet gets the single column and a full desktop
+ * page the two columns of board 00.
+ */
+.root {
+  container: book / inline-size;
+  min-width: 0;
+}
+
+.page {
+  padding-top: 4px;
+}
+
+.crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  margin: 0 0 4px -10px;
+  padding: 0 10px 0 4px;
+  border-radius: var(--r-btn-sm);
+  font: 600 15px/1 var(--ui);
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.crumb:hover {
+  color: var(--text);
+}
+
+.crumb svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* ---- Layout: phone order is head, prices, summary, history; at 880px+ the columns of board 00. ---- */
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.colL,
+.colR {
+  display: contents;
+}
+
+.slotHead {
+  order: 1;
+  min-width: 0;
+}
+
+.slotPrices {
+  order: 2;
+  min-width: 0;
+}
+
+.slotSummary {
+  order: 3;
+  min-width: 0;
+}
+
+.slotHistory {
+  order: 4;
+  min-width: 0;
+}
+
+.perf {
+  height: 3px;
+  margin-bottom: 16px;
+  background: var(--perf);
+  opacity: 0.55;
+}
+
+@container book (min-width: 880px) {
+  .layout {
+    display: grid;
+    grid-template-columns: 352px minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
+  }
+
+  .colL,
+  .colR {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    min-width: 0;
+  }
+
+  .colR {
+    padding-top: 6px;
+  }
+
+  .perf {
+    display: none;
+  }
+}
+
+.busy {
+  opacity: 0.55;
+  transition: opacity 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy {
+    transition: none;
+  }
+}
+
+/* ---- Header ---- */
+.head {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hd {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.cv {
+  --cover-w: 104px;
+  position: relative;
+  flex: none;
+  width: var(--cover-w);
+  filter: drop-shadow(0 1px 1px rgba(16, 22, 40, 0.22)) drop-shadow(0 6px 7px rgba(16, 22, 40, 0.16));
+}
+
+.cv > .cover {
+  width: 100%;
+  box-shadow: none;
+}
+
+.cvOn {
+  --f: 14px;
+  --fc: var(--accent);
+}
+
+.cvOn > .cover {
+  clip-path: polygon(0 0, calc(100% - var(--f)) 0, 100% var(--f), 100% 100%, 0 100%);
+}
+
+.cvFlap {
+  z-index: 2;
+}
+
+.hdText {
+  flex: 1;
+  min-width: 0;
+  padding-top: 4px;
+}
+
+.title {
+  font: 800 25px/1.02 var(--disp);
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.by {
+  margin-top: 7px;
+  font: 600 14px/1.3 var(--ui);
+  overflow-wrap: anywhere;
+}
+
+@container book (min-width: 560px) {
+  .cv {
+    --cover-w: 120px;
+  }
+
+  .cvOn {
+    --f: 16px;
+  }
+
+  .hd {
+    gap: 20px;
+  }
+
+  .title {
+    font-size: 29px;
+    line-height: 1.02;
+  }
+
+  .by {
+    font-size: 15px;
+    margin-top: 8px;
+  }
+}
+
+/* Format switch: the segmented look, with an icon and an "Owned" tag. */
+.fseg {
+  display: flex;
+  gap: 4px;
+  margin-top: 18px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--sunk);
+}
+
+.fitem {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: 600 14px/1 var(--ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* 44px hit area: the switch's own 4px padding counts. */
+.fitem::before {
+  content: "";
+  position: absolute;
+  inset: -4px -2px;
+}
+
+.fitem:hover {
+  color: var(--text);
+}
+
+.fitem[data-state="on"] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow:
+    0 1px 2px var(--lift),
+    0 2px 8px var(--lift);
+}
+
+.fitem svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
+  flex: none;
+}
+
+.ownedTag {
+  padding: 4px 6px;
+  border-radius: 5px;
+  background: var(--mint);
+  color: var(--mint-text);
+  font: 700 10px/1 var(--ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.own {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font: 500 13.5px/1.3 var(--ui);
+  color: var(--muted);
+}
+
+.own svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--ok);
+}
+
+.own b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* Origins: a catalog strip with a punch hole and a red margin rule. */
+.catstrip {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  margin-top: 14px;
+  border-radius: 4px;
+  background: var(--due-bg);
+  box-shadow:
+    0 1px 2px rgba(27, 36, 64, 0.12),
+    0 4px 10px -4px rgba(27, 36, 64, 0.16);
+}
+
+.catstrip::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: inset 0 1px 2px rgba(27, 36, 64, 0.28);
+}
+
+.csHead {
+  flex: none;
+  width: 92px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px 0 28px;
+  border-right: 1px solid rgba(194, 65, 12, 0.45);
+  font: 700 9px/1.3 var(--ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.csBody {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 5px 12px 6px;
+  list-style: none;
+  background: repeating-linear-gradient(transparent 0 21px, var(--rule-strong) 21px 22px) 0 5px / 100% 100% no-repeat;
+}
+
+.csItem {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 22px;
+  font: 700 13.5px/1.2 var(--type);
+  color: var(--text);
+  min-width: 0;
+}
+
+.csItem span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csItem svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  stroke-width: 2.2;
+  color: var(--accent-text);
+}
+
+/* Watching / Stop watching. */
+.watch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 10px 10px 10px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+.watchIcon {
+  display: flex;
+  flex: none;
+  color: var(--ok);
+}
+
+.watchIcon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.watchOff .watchIcon {
+  color: var(--faint);
+}
+
+.watchText {
+  flex: 1;
+  min-width: 0;
+}
+
+.watchText b {
+  display: block;
+  font: 700 14.5px/1.2 var(--ui);
+}
+
+.watchText span {
+  display: block;
+  margin-top: 2px;
+  font: 500 12px/1.35 var(--ui);
+  color: var(--muted);
+}
+
+.watchBtn {
+  flex: none;
+}
+
+/* ---- Loading skeleton ---- */
+.skeleton {
+  min-width: 0;
+}
+
+.skCover {
+  width: 104px;
+  aspect-ratio: 2 / 3;
+  flex: none;
+  border-radius: var(--r-cover);
+  background: var(--sunk);
+}
+
+.skLine,
+.skBlock {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--sunk) 0 30%, var(--shimmer) 45%, var(--sunk) 60%) 0 0 / 300% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.skLine {
+  height: 12px;
+}
+
+.skPrices {
+  display: grid;
+  gap: 12px;
+}
+
+.skChart {
+  height: 150px;
+  margin-top: 18px;
+  border-radius: 14px;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 26px, var(--rule-strong) 26px 27px),
+    var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  overflow: hidden;
+}
+
+.skChart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.skeleton .slotPrices,
+.skeleton .colR {
+  min-width: 0;
+}
+
+@container book (min-width: 560px) {
+  .skPrices {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .skCover {
+    width: 120px;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skLine,
+  .skBlock {
+    animation: none;
+  }
+}
+
+/* A format the user owns, with nothing stored for it. */
+.ownedNote {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+.ownedNote > svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: var(--ok);
+}
+
+.ownedNoteTitle {
+  font: 700 14.5px/1.25 var(--ui);
+}
+
+.ownedNoteBody {
+  margin-top: 3px;
+  font: 500 13px/1.45 var(--ui);
+  color: var(--muted);
+}
+
+.inlineLink {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--hair);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.inlineLink:hover {
+  text-decoration-color: var(--accent);
+}
