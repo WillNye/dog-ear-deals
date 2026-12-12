@@ -9,9 +9,9 @@ import { useEngine } from "../../engine/provider";
 import { PageHeader } from "../../shell/PageHeader";
 import { useEngineQuery } from "../runs/engineHooks";
 import { AddListSheet } from "./AddListSheet";
-import { READING_APPS } from "./apps";
+import { READING_APPS, parseErrorText } from "../../components/readingApps";
 import { EditListSheet } from "./EditListSheet";
-import { addListFromFile } from "./importFlow";
+import { addListFromFile } from "../../engine/imports";
 import { AppMark, ListCard } from "./ListParts";
 import styles from "./Lists.module.css";
 import { removedMessage, RemoveListSheet } from "./RemoveListSheet";
@@ -126,7 +126,7 @@ export function ListsPage() {
     setDropBusy(true);
     try {
       for (const file of files) {
-        const r = await addListFromFile(engine, file).catch(() => ({ ok: false as const, title: "We couldn’t read that file", body: "" }));
+        const r = await addListFromFile(engine, file).catch(() => ({ ok: false as const, ...parseErrorText("unknown") }));
         if (r.ok) added(r.list);
         else toast.show({ message: `Couldn’t add ${file.name}. ${r.title}.`, tone: "warn", duration: 7000 });
       }

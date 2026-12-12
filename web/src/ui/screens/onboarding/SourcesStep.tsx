@@ -4,13 +4,13 @@ import { useNavigate } from "react-router-dom";
 import { RETAILER_REGIONS } from "../../../core";
 import type { RegionCode, RetailerCode } from "../../../engine/api";
 import { CheckCard, Skeleton, cx, useIsDesktop, useToast } from "../../components";
-import { READING_APPS, WISHLIST_SOURCES, importQueue, storeOf, unavailableReason, type SourcePick } from "./flow";
+import { READING_APP_KINDS, WISHLIST_SOURCES, importQueue, storeOf, unavailableReason, type SourcePick } from "./flow";
 import { Frame, Hl, SectionLabel } from "./Frame";
 import { useEngineQuery, useSetup } from "./hooks";
 import { Cta } from "./parts";
 import styles from "./Sources.module.css";
 
-const APP_TEXT: Record<(typeof READING_APPS)[number], { title: string; desc: string }> = {
+const APP_TEXT: Record<(typeof READING_APP_KINDS)[number], { title: string; desc: string }> = {
   storygraph: { title: "StoryGraph", desc: "Export from Manage Account" },
   goodreads: { title: "Goodreads", desc: "Export from My Books" },
   hardcover: { title: "Hardcover", desc: "Export from Settings → Account" },
@@ -40,7 +40,7 @@ export function SourcesStep() {
   const s = settings.data;
   const region = s?.region ?? "us";
   const current = (picked ?? s?.onboarding.sourcesPicked ?? []).filter(
-    (p) => READING_APPS.includes(p as never) || !wishlistBlocked(p as RetailerCode, region),
+    (p) => READING_APP_KINDS.includes(p as never) || !wishlistBlocked(p as RetailerCode, region),
   );
   const toggle = (p: SourcePick, on: boolean) =>
     setPicked(on ? [...current.filter((x) => x !== p), p] : current.filter((x) => x !== p));
@@ -85,7 +85,7 @@ export function SourcesStep() {
               Reading apps
             </SectionLabel>
             <div className={styles.list}>
-              {READING_APPS.map((k) => (
+              {READING_APP_KINDS.map((k) => (
                 <CheckCard
                   key={k}
                   checked={current.includes(k)}

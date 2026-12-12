@@ -1,0 +1,8 @@
+.nw {
+  white-space: nowrap;
+}
+
+.ar {
+  color: var(--faint);
+  margin: 0 1px;
+}

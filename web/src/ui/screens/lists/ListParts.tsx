@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import type { ExportView, LibraryExportKind } from "../../../engine/api";
 import { Button, cx, formatCount, Stamp } from "../../components";
 import { ago, dayMonthYear } from "../runs/format";
-import { appOf, exportOrigin, wishlistHref } from "./apps";
+import { appOf } from "../../components/readingApps";
+import { exportOrigin, wishlistHref } from "./apps";
 import styles from "./Lists.module.css";
 
 /** The app's two-letter mark (SG, GR, HC) or a grid icon for a spreadsheet. */

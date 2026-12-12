@@ -3,11 +3,6 @@
   white-space: nowrap;
 }
 
-.ar {
-  color: var(--faint);
-  margin: 0 3px;
-}
-
 /* Import 1 of 2 · [1 StoryGraph] ·· [2 Goodreads] */
 .queue {
   display: flex;

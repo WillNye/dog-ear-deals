@@ -167,6 +167,43 @@ describe("import", () => {
     );
   });
 
+  it("adds a second StoryGraph file as its own list when the engine asks to choose (the contract's needs_choice)", async () => {
+    const base = await prime(async () => {});
+    // Like the real engine: mode "new" with a list from the same app already there answers needs_choice.
+    const commit = vi.fn(async (...[id, choice]: Parameters<EngineApi["commitExport"]>) => {
+      if (choice.mode === "new" && (await base.listExports()).some((e) => e.kind === "storygraph")) {
+        return { ok: false as const, error: "needs_choice" as const };
+      }
+      return base.commitExport(id, choice);
+    });
+    const strict = new Proxy(base, {
+      get: (t, p) => (p === "commitExport" ? commit : (Reflect.get(t, p) as unknown)),
+    }) as EngineApi;
+    renderAt("/setup/import/storygraph", { engine: strict });
+    await screen.findByRole("heading", { level: 1, name: /StoryGraph/ });
+    await upload(csv("storygraph.csv", STORYGRAPH));
+    await screen.findByRole("heading", { level: 1, name: /3 books on your to-read list/ }, SLOW);
+    fireEvent.click(screen.getByRole("button", { name: /Add another file/ }));
+    await upload(csv("storygraph-partner.csv", `Title,Authors,Read Status\n"Middlemarch","George Eliot",to-read\n`));
+    expect(await screen.findByRole("heading", { level: 1, name: /1 book on your to-read list/ }, SLOW)).toBeTruthy();
+    expect(screen.queryByText("That file didn’t open")).toBeNull();
+    expect(commit).toHaveBeenLastCalledWith(expect.any(String), { mode: "keepBoth" });
+    const lists = await base.listExports();
+    expect(lists.filter((e) => e.kind === "storygraph")).toHaveLength(2);
+    await waitFor(
+      () => expect(within(screen.getByRole("list", { name: /Your lists/ })).getAllByRole("listitem")).toHaveLength(2),
+      SLOW,
+    );
+  });
+
+  it("refuses a file that isn't a .csv before reading it, like Your lists", async () => {
+    renderAt("/setup/import/goodreads");
+    await screen.findByRole("heading", { level: 1, name: /Goodreads/ });
+    await upload(new File(["%PDF"], "library.pdf", { type: "application/pdf" }));
+    expect(await screen.findByText("That isn’t a .csv file", {}, SLOW)).toBeTruthy();
+    expect(await sample!.listExports()).toHaveLength(0);
+  });
+
   it("explains an unrecognised file and an empty one", async () => {
     renderAt("/setup/import/custom");
     await screen.findByRole("heading", { level: 1 });

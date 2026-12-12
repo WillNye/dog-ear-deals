@@ -5,8 +5,9 @@ import type { ExportDiff, ExportView } from "../../../engine/api";
 import { Button, ErrorCard, formatCount, Perforation, Sheet, Stamp } from "../../components";
 import { useEngine } from "../../engine/provider";
 import { dayMonthYear } from "../runs/format";
-import { appOf, exportOrigin, parseErrorText, wishlistHref } from "./apps";
-import { addListFromFile, checkFile, filesFrom } from "./importFlow";
+import { appOf, parseErrorText } from "../../components/readingApps";
+import { EXPORT_ACCEPT, addListFromFile, checkFile, filesFrom } from "../../engine/imports";
+import { exportOrigin, wishlistHref } from "./apps";
 import styles from "./Lists.module.css";
 
 export interface UpdateOutcome {
@@ -173,7 +174,7 @@ export function EditListSheet({ open, onOpenChange, list, others, now, onAdded, 
     <input
       ref={input}
       type="file"
-      accept=".csv,text/csv"
+      accept={EXPORT_ACCEPT}
       className="visually-hidden"
       tabIndex={-1}
       aria-hidden="true"

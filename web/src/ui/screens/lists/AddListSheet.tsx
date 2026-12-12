@@ -1,26 +1,12 @@
 import { ArrowUpRight, FileText, FileUp, Lock } from "lucide-react";
-import { Fragment, useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import type { ExportView, LibraryExportKind } from "../../../engine/api";
 import { Button, cx, ErrorCard, Sheet, useIsDesktop, plural } from "../../components";
 import { useEngine } from "../../engine/provider";
-import { appOf, READING_APPS } from "./apps";
-import { addListFromFile, filesFrom } from "./importFlow";
+import { READING_APPS, StepText, appOf } from "../../components/readingApps";
+import { EXPORT_ACCEPT, addListFromFile, filesFrom } from "../../engine/imports";
 import { AppMark } from "./ListParts";
 import styles from "./Lists.module.css";
-
-/** "Open Goodreads → **My Books**" → nodes with bold runs and arrows. */
-export function stepText(step: string): ReactNode {
-  return step.split(" → ").map((part, i) => (
-    <Fragment key={i}>
-      {i > 0 && (
-        <span className={styles.ar} aria-label="then">
-          {" "}→{" "}
-        </span>
-      )}
-      {part.split(/\*\*(.+?)\*\*/).map((bit, j) => (j % 2 ? <b key={j}>{bit}</b> : bit))}
-    </Fragment>
-  ));
-}
 
 export interface AddListSheetProps {
   open: boolean;
@@ -78,7 +64,7 @@ export function AddListSheet({ open, onOpenChange, lists, initialKind, onAdded }
       <input
         ref={input}
         type="file"
-        accept=".csv,text/csv"
+        accept={EXPORT_ACCEPT}
         className="visually-hidden"
         tabIndex={-1}
         aria-hidden="true"
@@ -149,7 +135,9 @@ export function AddListSheet({ open, onOpenChange, lists, initialKind, onAdded }
               <span className={styles.n} aria-hidden="true">
                 {i + 1}
               </span>
-              <span>{stepText(s)}</span>
+              <span>
+                <StepText step={s} />
+              </span>
             </li>
           ))}
         </ol>

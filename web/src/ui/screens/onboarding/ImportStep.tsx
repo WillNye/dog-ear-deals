@@ -1,8 +1,10 @@
 import { ArrowUpRight, Check, ChevronDown, FileText, Plus, Upload } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { EXPORT_KIND_LABEL } from "../../../core";
 import type { BookKey, ExportView, LibraryExportKind } from "../../../engine/api";
+import { StepText, appOf, emptyListText, type ReadingApp } from "../../components/readingApps";
+import { EXPORT_ACCEPT, addListFromFile } from "../../engine/imports";
 import { Cover, ErrorCard, LinkButton, ProgressBar, Skeleton, Stamp, cx, useToast, plural } from "../../components";
 import { useEngine } from "../../engine/provider";
 import { importQueue, isReadingApp } from "./flow";
@@ -11,99 +13,12 @@ import { useDevice, useEngineQuery, useSetup } from "./hooks";
 import styles from "./Import.module.css";
 import { Cta, LinkAction } from "./parts";
 
-interface AppGuide {
-  name: string;
-  steps: ReactNode[];
-  link?: { label: string; href: string };
-  columns: string[];
-  emptyTitle: string;
-  emptyBody: string;
-}
-
-const APPS: Record<LibraryExportKind, AppGuide> = {
-  storygraph: {
-    name: "StoryGraph",
-    steps: [
-      <>
-        Open StoryGraph <Arrow />{" "}
-        <span className={styles.nw}>
-          <b>Manage Account</b> <Arrow /> <b>Export</b>.
-        </span>
-      </>,
-      "Download the file. It arrives as a .csv.",
-      "Come back and choose it.",
-    ],
-    link: { label: "Open StoryGraph", href: "https://app.thestorygraph.com/user-export" },
-    columns: ["Title", "Authors", "Read Status = to-read"],
-    emptyTitle: "Your to-read shelf is empty",
-    emptyBody: "Your StoryGraph file opened, but your to-read shelf is empty. Try another file, or carry on without it.",
-  },
-  goodreads: {
-    name: "Goodreads",
-    steps: [
-      <>
-        Open Goodreads <Arrow /> <b>My Books</b>{" "}
-        <span className={styles.nw}>
-          <Arrow /> <b>Import and export</b>.
-        </span>
-      </>,
-      <>
-        Tap <b>Export library</b>, then download it.
-      </>,
-      "Come back and choose it.",
-    ],
-    link: { label: "Open Goodreads", href: "https://www.goodreads.com/review/import" },
-    columns: ["Title", "Author", "Exclusive Shelf = to-read"],
-    emptyTitle: "Want to Read is empty",
-    emptyBody: "Your Goodreads file opened, but Want to Read is empty. Try another file, or carry on without it.",
-  },
-  hardcover: {
-    name: "Hardcover",
-    steps: [
-      <>
-        Open Hardcover <Arrow /> <b>Settings</b>{" "}
-        <span className={styles.nw}>
-          <Arrow /> <b>Account</b> <Arrow /> <b>Export</b>.
-        </span>
-      </>,
-      "Download the file. It arrives as a .csv.",
-      "Come back and choose it.",
-    ],
-    link: { label: "Open Hardcover", href: "https://hardcover.app/account" },
-    columns: ["Title", "Author", "Status = Want to Read"],
-    emptyTitle: "Want to Read is empty",
-    emptyBody: "Your Hardcover file opened, but Want to Read is empty. Try another file, or carry on without it.",
-  },
-  custom: {
-    name: "spreadsheet",
-    steps: [
-      "Open the sheet in your spreadsheet app.",
-      <>
-        Save or export it as a <b>.csv</b> file.
-      </>,
-      "Come back and choose it.",
-    ],
-    columns: ["Title", "Author"],
-    emptyTitle: "No books in that file",
-    emptyBody: "Your spreadsheet opened, but there were no books in it. Try another file, or carry on without it.",
-  },
-};
-
-function Arrow() {
-  return (
-    <span className={styles.ar}>
-      <span aria-hidden="true">→</span>
-      <span className="visually-hidden">then</span>
-    </span>
-  );
-}
-
 type View =
   | { kind: "idle" }
   | { kind: "reading"; filename: string }
   | { kind: "added"; exportId: number; exportKind: LibraryExportKind; sample: BookKey[]; toRead: number; left: number }
-  | { kind: "empty"; filename: string; totalRows: number }
-  | { kind: "unrecognised"; filename: string }
+  | { kind: "empty"; filename: string; totalRows: number; exportKind: LibraryExportKind }
+  | { kind: "unrecognised"; filename: string; title: string; body: string }
   | { kind: "failed" };
 
 /** Route element for /setup/import/:kind: one screen per reading app picked on step 2. */
@@ -132,7 +47,9 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
   const [howOpen, setHowOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const app = APPS[kind];
+  const app = appOf(kind);
+  // "Add your StoryGraph list", "Add your spreadsheet".
+  const name = kind === "custom" ? "spreadsheet" : app.name;
 
   const picked = settings.data?.onboarding.sourcesPicked ?? [];
   const queue = importQueue(picked).includes(kind) ? importQueue(picked) : [kind];
@@ -148,30 +65,25 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
     if (!file) return;
     setView({ kind: "reading", filename: file.name });
     try {
-      const preview = await engine.previewExport(file);
-      if (!preview.ok) {
-        setView(preview.error === "empty" ? { kind: "empty", filename: file.name, totalRows: 0 } : { kind: "unrecognised", filename: file.name });
-        return;
-      }
-      if (preview.toReadRows === 0) {
-        setView({ kind: "empty", filename: file.name, totalRows: preview.totalRows });
-        return;
-      }
-      // Each file is its own list: always a new card, never a replace-or-keep-both question.
-      const result = await engine.commitExport(preview.previewId, { mode: "new" });
-      if (!result.ok) {
+      // The same path as Your lists: each file is its own list, a new card even beside one from the same app.
+      const outcome = await addListFromFile(engine, file);
+      if (outcome.ok) {
+        setAddedIds((ids) => [...ids, outcome.list.id]);
+        setView({
+          kind: "added",
+          exportId: outcome.list.id,
+          exportKind: outcome.list.kind,
+          sample: outcome.sample,
+          toRead: outcome.list.toReadRows,
+          left: Math.max(0, outcome.totalRows - outcome.toReadRows),
+        });
+      } else if (outcome.reason === "empty") {
+        setView({ kind: "empty", filename: file.name, totalRows: outcome.totalRows ?? 0, exportKind: outcome.kind ?? kind });
+      } else if (outcome.reason === "failed") {
         setView({ kind: "failed" });
-        return;
+      } else {
+        setView({ kind: "unrecognised", filename: file.name, title: outcome.title, body: outcome.body });
       }
-      setAddedIds((ids) => [...ids, result.export.id]);
-      setView({
-        kind: "added",
-        exportId: result.export.id,
-        exportKind: result.export.kind,
-        sample: preview.sample,
-        toRead: result.export.toReadRows,
-        left: Math.max(0, preview.totalRows - preview.toReadRows),
-      });
     } catch {
       setView({ kind: "failed" });
     } finally {
@@ -190,13 +102,13 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
       setBusy(false);
     }
   };
-  const nextLabel = nextKind ? `Next: ${APPS[nextKind].name === "spreadsheet" ? "Spreadsheet" : APPS[nextKind].name}` : "Continue";
+  const nextLabel = nextKind ? `Next: ${appOf(nextKind).name}` : "Continue";
 
   const fileInput = (
     <input
       ref={input}
       type="file"
-      accept=".csv,.tsv,.txt,text/csv,text/plain"
+      accept={EXPORT_ACCEPT}
       className="visually-hidden"
       tabIndex={-1}
       aria-hidden="true"
@@ -218,7 +130,7 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
               <span className={styles.n} aria-hidden="true">
                 {done ? <Check /> : i + 1}
               </span>
-              {k === "custom" ? "Spreadsheet" : APPS[k].name}
+              {appOf(k).name}
             </span>
           </span>
         );
@@ -239,7 +151,7 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
       </>
     ) : (
       <>
-        Add your <Hl>{app.name}</Hl>
+        Add your <Hl>{name}</Hl>
         {kind === "custom" ? "" : " list"}
       </>
     );
@@ -257,7 +169,7 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
     ) : view.kind === "idle" || view.kind === "reading" ? (
       kind === "custom"
         ? "Any CSV with Title and Author columns works, one row per book."
-        : `Export it once from ${app.name}, then pick the file here.`
+        : `Export it once from ${name}, then pick the file here.`
     ) : undefined;
 
   const problem = view.kind === "empty" || view.kind === "unrecognised" || view.kind === "failed";
@@ -303,14 +215,14 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
       )}
 
       {view.kind === "empty" && (
-        <ErrorCard title={app.emptyTitle}>
-          <p>{app.emptyBody}</p>
+        <ErrorCard title={emptyListText(view.exportKind, { skippable: true }).title}>
+          <p>{emptyListText(view.exportKind, { skippable: true }).body}</p>
           <FileChip name={view.filename} detail={view.totalRows ? `0 to read · ${plural(view.totalRows, "row")}` : "No rows"} />
         </ErrorCard>
       )}
       {view.kind === "unrecognised" && (
-        <ErrorCard title="File not recognised">
-          <p>This doesn’t look like a reading-app export. We need Title and Author columns.</p>
+        <ErrorCard title={view.title}>
+          <p>{view.body}</p>
           <FileChip name={view.filename} />
         </ErrorCard>
       )}
@@ -327,7 +239,7 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
           collapsible
           open={howOpen}
           onToggle={() => setHowOpen((o) => !o)}
-          heading={kind === "custom" ? "How to save a spreadsheet as CSV" : `How to export from ${app.name}`}
+          heading={kind === "custom" ? "How to save a spreadsheet as CSV" : `How to export from ${name}`}
         />
       )}
       {(view.kind === "idle" || view.kind === "reading") && !hasList && (
@@ -336,11 +248,10 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
           <div>
             We only read these columns:
             <div className={styles.cols}>
-              {app.columns.map((c, i) => (
-                <span key={c} className={cx(i === 2 && styles.mark)}>
-                  {c}
-                </span>
+              {app.columns.map((c) => (
+                <span key={c}>{c}</span>
               ))}
+              {app.filterColumn && <span className={styles.mark}>{app.filterColumn}</span>}
             </div>
           </div>
         </div>
@@ -369,7 +280,7 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
 
 function HowTo({
   app, collapsible, open, onToggle, heading,
-}: { app: AppGuide; collapsible?: boolean; open?: boolean; onToggle?: () => void; heading?: string }) {
+}: { app: ReadingApp; collapsible?: boolean; open?: boolean; onToggle?: () => void; heading?: string }) {
   const body = (
     <>
       <ol className={styles.steps}>
@@ -378,7 +289,9 @@ function HowTo({
             <span className={styles.stepN} aria-hidden="true">
               {i + 1}
             </span>
-            <span>{s}</span>
+            <span>
+              <StepText step={s} />
+            </span>
           </li>
         ))}
       </ol>

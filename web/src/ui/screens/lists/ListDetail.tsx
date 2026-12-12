@@ -7,7 +7,8 @@ import {
 } from "../../components";
 import { useEngineQuery } from "../runs/engineHooks";
 import { ago, dayMonthYear } from "../runs/format";
-import { appOf, exportOrigin, wishlistHref } from "./apps";
+import { appOf } from "../../components/readingApps";
+import { exportOrigin, wishlistHref } from "./apps";
 import { EditListSheet } from "./EditListSheet";
 import { AppMark } from "./ListParts";
 import { Crumb } from "./ListsPage";

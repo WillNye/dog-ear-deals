@@ -3,6 +3,7 @@ import { PROVIDER_LABEL, RETAILERS, RETAILER_REGIONS } from "../../../core";
 import type {
   LibraryExportKind, Memberships, OnboardingStep, ProviderCode, RegionCode, RetailerCode, Settings,
 } from "../../../engine/api";
+import { READING_APPS } from "../../components/readingApps";
 
 export const TOTAL_STEPS = 6;
 export const STEP_NUMBER: Readonly<Record<OnboardingStep, number>> = {
@@ -25,17 +26,18 @@ export function stepPath(step: OnboardingStep): string {
 }
 
 // ---- sources ----------------------------------------------------------------------------------------------------
-export const READING_APPS: readonly LibraryExportKind[] = ["storygraph", "goodreads", "hardcover", "custom"];
+/** Reading apps, in the shared guide's order (ui/components/readingApps). */
+export const READING_APP_KINDS: readonly LibraryExportKind[] = READING_APPS.map((a) => a.kind);
 /** Store wishlists offered on the sources step. Kobo's wishlist is read through its eBook store. */
 export const WISHLIST_SOURCES: readonly RetailerCode[] = ["audible", "librofm", "chirp", "kobo_ebook"];
 export type SourcePick = LibraryExportKind | RetailerCode;
 
 export function isReadingApp(x: string): x is LibraryExportKind {
-  return (READING_APPS as readonly string[]).includes(x);
+  return (READING_APP_KINDS as readonly string[]).includes(x);
 }
 /** Reading apps picked on step 2, in display order: one import screen each. */
 export function importQueue(picked: readonly SourcePick[]): LibraryExportKind[] {
-  return READING_APPS.filter((k) => picked.includes(k));
+  return READING_APP_KINDS.filter((k) => picked.includes(k));
 }
 
 // ---- stores -------------------------------------------------------------------------------------------------------
