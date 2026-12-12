@@ -1,8 +1,7 @@
 import { Plus, RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { EmptyReason, RunGate } from "../../../engine/api";
-import { Button, buttonClass, EmptyState, formatCount } from "../../components";
-import { timeAgo } from "./format";
+import { ago, Button, buttonClass, EmptyState, formatCount } from "../../components";
 import type { DealMode } from "./params";
 import styles from "./DealsScreen.module.css";
 import { countdown } from "../../engine/checks";
@@ -32,7 +31,7 @@ const addBooks = (
 /** "Last checked 2 h ago", in typewriter metadata (when the next check is, the sentence above says). */
 function Checked({ gate, now }: { gate: RunGate | null; now: number }) {
   if (!gate?.lastSucceededAt) return null;
-  return <p className={`typ ${styles.checked}`}>Last checked {timeAgo(gate.lastSucceededAt, now)}</p>;
+  return <p className={`typ ${styles.checked}`}>Last checked {ago(gate.lastSucceededAt, now)}</p>;
 }
 
 /** The empty states say why (spec §8.2): no TBR, no check yet, everything filtered out, or nothing on sale. */

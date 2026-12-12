@@ -30,38 +30,6 @@ export function parsePriceInput(text: string, currency: CurrencyCode): Money | n
   return fromMajor(major, currency);
 }
 
-const DAY = 86_400_000;
-
-function startOfDay(t: number): number {
-  const d = new Date(t);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-}
-
-/** "9:02 AM" */
-export function formatTime(t: number): string {
-  return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(t);
-}
-
-/** "28 Nov", or "28 Nov 2025" when it isn't this year. */
-export function formatDay(t: number, now = Date.now()): string {
-  const sameYear = new Date(t).getFullYear() === new Date(now).getFullYear();
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }) }).format(t);
-}
-
-/** "2 Dec 2026" */
-export function formatDate(t: number): string {
-  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(t);
-}
-
-/** "Today 9:02 AM", "Yesterday 9:15 PM", "8 Dec, 7:48 AM". */
-export function formatWhen(t: number, now = Date.now()): string {
-  const days = Math.round((startOfDay(now) - startOfDay(t)) / DAY);
-  if (days === 0) return `Today ${formatTime(t)}`;
-  if (days === 1) return `Yesterday ${formatTime(t)}`;
-  return `${formatDay(t, now)}, ${formatTime(t)}`;
-}
-
 /** "6.8 MB" */
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

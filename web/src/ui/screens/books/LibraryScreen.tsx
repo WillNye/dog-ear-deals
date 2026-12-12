@@ -6,13 +6,14 @@ import type {
 } from "../../../engine/api";
 import {
   BookCard, BookCollection, Button, Card, EmptyState, ErrorCard, FilterMenu, SearchField, Segmented, Skeleton, cx,
-  encodeBookKey, formatCount, plural, useCollectionParams, useIsDesktop, type RenderMode, useNow,
+  encodeBookKey, formatCount, plural, shortDate, useCollectionParams, useIsDesktop, type RenderMode, useNow,
 } from "../../components";
 import { ask, useEngineRefresh } from "../../engine/events";
 import { useEngine } from "../../engine/provider";
+import { useRegion } from "../../engine/region";
 import { PageHeader } from "../../shell/PageHeader";
 import styles from "./books.module.css";
-import { callNumber, shortDate } from "./format";
+import { callNumber } from "./format";
 import { ConnectLink, SourceCard, SyncNowButton, type SourceStatus } from "./SourceCard";
 import { blockerOf, sourceStatus, type Blocker } from "./status";
 import { useRunningJob } from "./useEngineFeed";
@@ -68,6 +69,7 @@ export function LibraryScreen() {
   const job = useRunningJob();
   const sync = useSync(job);
   const now = useNow(60_000);
+  const region = useRegion();
 
   const [meta, setMeta] = useState<Meta | null>(null);
   const [metaFailed, setMetaFailed] = useState(false);
@@ -168,7 +170,7 @@ export function LibraryScreen() {
           }
           meta={
             <span className={styles.ownedMeta}>
-              Added {shortDate(b.firstSeen, now)}
+              Added {shortDate(b.firstSeen, region, now)}
               {!store && (
                 <>
                   {" · "}
@@ -180,7 +182,7 @@ export function LibraryScreen() {
         />
       );
     },
-    [store, now],
+    [store, now, region],
   );
 
   const storeOptions = [

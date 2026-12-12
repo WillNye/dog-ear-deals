@@ -1,5 +1,6 @@
-import { CURRENCY_DIGITS, REGION_INTL_LOCALE, RETAILERS } from "../../../core/codes";
+import { CURRENCY_DIGITS, RETAILERS } from "../../../core/codes";
 import type { BookDetail, CurrencyCode, HistoryPoint, RegionCode, RetailerCode } from "../../../engine/api";
+import { dateLocale, shortDate as sharedShortDate, timeOrDate } from "../../components/time";
 
 /** One x position on the step chart: every retailer's price as of `at` (forward-filled). */
 export interface ChartRow {
@@ -148,12 +149,14 @@ export function xTicks(start: number, end: number, max: number): number[] {
   return [...ticks, end];
 }
 
+/** "Dec 9" (US) or "9 Dec": the shared date style. */
 export function shortDate(at: number, region: RegionCode): string {
-  return new Intl.DateTimeFormat(REGION_INTL_LOCALE[region], { month: "short", day: "numeric" }).format(at);
+  return sharedShortDate(at, region);
 }
 
+/** "Mon, Dec 9" (US) or "Mon, 9 Dec", for the chart's readout. */
 export function longDate(at: number, region: RegionCode): string {
-  return new Intl.DateTimeFormat(REGION_INTL_LOCALE[region], { weekday: "short", month: "short", day: "numeric" }).format(at);
+  return new Intl.DateTimeFormat(dateLocale(region), { weekday: "short", month: "short", day: "numeric" }).format(at);
 }
 
 export function isSameDay(a: number, b: number): boolean {
@@ -164,6 +167,5 @@ export function isSameDay(a: number, b: number): boolean {
 
 /** "9:02 AM" for today, else "Dec 9". */
 export function checkedLabel(at: number, now: number, region: RegionCode): string {
-  if (isSameDay(at, now)) return new Intl.DateTimeFormat(REGION_INTL_LOCALE[region], { hour: "numeric", minute: "2-digit" }).format(at);
-  return shortDate(at, region);
+  return timeOrDate(at, now, region);
 }

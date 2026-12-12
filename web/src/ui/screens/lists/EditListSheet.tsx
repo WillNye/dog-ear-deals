@@ -2,9 +2,9 @@ import { Check, ChevronRight, FilePlus2, RefreshCw } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { ExportDiff, ExportView } from "../../../engine/api";
-import { Button, ErrorCard, formatCount, Perforation, Sheet, Stamp } from "../../components";
+import { Button, ErrorCard, formatCount, fullDate, Perforation, Sheet, Stamp } from "../../components";
+import { useRegion } from "../../engine/region";
 import { useEngine } from "../../engine/provider";
-import { dayMonthYear } from "../runs/format";
 import { appOf, parseErrorText } from "../../components/readingApps";
 import { EXPORT_ACCEPT, addListFromFile, checkFile, filesFrom } from "../../engine/imports";
 import { exportOrigin, wishlistHref } from "./apps";
@@ -18,12 +18,13 @@ export interface UpdateOutcome {
 
 /** The return slip after "Update with a newer file": +added · −marked read, removed · unchanged. */
 export function DiffSlip({ outcome, now }: { outcome: UpdateOutcome; now: number }) {
+  const region = useRegion();
   const { before, after, diff } = outcome;
   return (
     <div className={styles.slip}>
       <div className={styles.slipHead}>
         <span>Return slip · {after.displayName}</span>
-        <b>{dayMonthYear(now)}</b>
+        <b>{fullDate(now, region)}</b>
       </div>
       <dl className={styles.slipLines}>
         <div className={styles.ln}>
@@ -87,6 +88,7 @@ export interface EditListSheetProps {
 /** The pencil: rename the list, or update it with a newer file and see the diff slip. */
 export function EditListSheet({ open, onOpenChange, list, others, now, onAdded, onUpdated }: EditListSheetProps) {
   const engine = useEngine();
+  const region = useRegion();
   const navigate = useNavigate();
   const nameId = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -222,7 +224,7 @@ export function EditListSheet({ open, onOpenChange, list, others, now, onAdded, 
       open={open}
       onOpenChange={onOpenChange}
       title={`Edit ${list.displayName}`}
-      description={`${app.name} export · ${formatCount(list.toReadRows)} to-read · imported ${dayMonthYear(list.importedAt)}`}
+      description={`${app.name} export · ${formatCount(list.toReadRows)} to-read · imported ${fullDate(list.importedAt, region)}`}
     >
       <div className={styles.osec}>
         <label htmlFor={nameId}>Name</label>

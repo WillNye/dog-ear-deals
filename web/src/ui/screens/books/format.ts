@@ -1,10 +1,6 @@
 import type { DisplayPrice, RegionCode } from "../../../engine/api";
 import { formatMoney, type BookPrice } from "../../components";
 
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-
 /** A deal price for BookCard: "≈ £6.30 ($7.99)" when converted, else "$4.99"; plus the "72% off" stamp. */
 export function bookPrice(p: DisplayPrice, discountPct: number, region: RegionCode | null): BookPrice {
   return {
@@ -12,26 +8,6 @@ export function bookPrice(p: DisplayPrice, discountPct: number, region: RegionCo
     original: p.converted ? formatMoney(p.charged, region) : undefined,
     discount: discountPct > 0 ? `${discountPct}% off` : undefined,
   };
-}
-
-/** "just now", "5m ago", "2h ago", "1d ago", then a date. */
-export function ago(at: number, now: number): string {
-  const d = Math.max(0, now - at);
-  if (d < MINUTE) return "just now";
-  if (d < HOUR) return `${Math.floor(d / MINUTE)}m ago`;
-  if (d < DAY) return `${Math.floor(d / HOUR)}h ago`;
-  if (d < 7 * DAY) return `${Math.floor(d / DAY)}d ago`;
-  return `on ${shortDate(at, now)}`;
-}
-
-/** "Dec 2", or "Dec 2, 2025" outside the current year. */
-export function shortDate(at: number, now: number = Date.now()): string {
-  const sameYear = new Date(at).getFullYear() === new Date(now).getFullYear();
-  return new Date(at).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: sameYear ? undefined : "numeric",
-  });
 }
 
 /** Library shelf tag: "AUD" over the first three letters of the author's surname, like a call number. */

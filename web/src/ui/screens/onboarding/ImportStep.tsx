@@ -5,7 +5,8 @@ import { EXPORT_KIND_LABEL } from "../../../core";
 import type { BookKey, ExportView, LibraryExportKind } from "../../../engine/api";
 import { StepText, appOf, emptyListText, type ReadingApp } from "../../components/readingApps";
 import { EXPORT_ACCEPT, addListFromFile } from "../../engine/imports";
-import { Cover, ErrorCard, LinkButton, ProgressBar, Skeleton, Stamp, cx, useToast, plural } from "../../components";
+import { Cover, ErrorCard, LinkButton, ProgressBar, Skeleton, Stamp, cx, shortDate, useToast, plural } from "../../components";
+import { useRegion } from "../../engine/region";
 import { useEngine } from "../../engine/provider";
 import { importQueue, isReadingApp } from "./flow";
 import { Frame, Hl } from "./Frame";
@@ -332,7 +333,8 @@ function FileChip({ name, detail }: { name: string; detail?: string }) {
 }
 
 function ListRow({ e, added }: { e: ExportView; added: boolean }) {
-  const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(e.importedAt);
+  const region = useRegion();
+  const date = shortDate(e.importedAt, region);
   return (
     <li className={styles.lrow}>
       <span className={styles.mini} aria-hidden="true">

@@ -2,12 +2,13 @@ import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight } from "lu
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Run } from "../../../engine/api";
-import { Button, cx, EmptyState, ErrorCard, formatCount, Skeleton, plural, useNow } from "../../components";
+import { Button, cx, dateTime, EmptyState, ErrorCard, formatCount, Skeleton, plural, useNow } from "../../components";
 import { useEngine } from "../../engine/provider";
 import { PageHeader } from "../../shell/PageHeader";
 import { useRunStatus } from "../../shell/RunStatusContext";
 import { useEngineRefresh } from "../../engine/events";
-import { duration, runWhen } from "./format";
+import { duration } from "./format";
+import { useRegion } from "../../engine/region";
 import { runErrorText, StatusPill, WarningList } from "./RunParts";
 import styles from "./Runs.module.css";
 
@@ -31,6 +32,7 @@ function statusOf(run: RunRow): { tone: "ok" | "warn" | "off" | "fail" | "live";
 }
 
 function RunCard({ run, latest, now, onOpenPanel }: { run: RunRow; latest: boolean; now: number; onOpenPanel?: () => void }) {
+  const region = useRegion();
   const s = statusOf(run);
   const warnings = run.summary?.warnings ?? [];
   const [open, setOpen] = useState(latest && warnings.length > 0);
@@ -42,7 +44,7 @@ function RunCard({ run, latest, now, onOpenPanel }: { run: RunRow; latest: boole
       <article className={cx(styles.runc, latest && styles.latest)} aria-labelledby={`run-${run.id}-h`}>
         <header className={styles.rh}>
           <h2 id={`run-${run.id}-h`}>
-            {runWhen(run.startedAt, now)}
+            {dateTime(run.startedAt, now, region)}
             <small>{s.line}</small>
           </h2>
           <StatusPill tone={s.tone}>{s.pill}</StatusPill>

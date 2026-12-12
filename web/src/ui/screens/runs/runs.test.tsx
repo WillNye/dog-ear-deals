@@ -193,8 +193,9 @@ describe("RunStatusProvider and the run panel", () => {
     // Only the start itself listens before init (for a fatal error), which the contract allows.
     expect(engine.subscribe).toHaveBeenCalledTimes(1);
     await act(async () => started());
-    await waitFor(() => expect(listeners.size).toBe(2));
-    expect(engine.status).toHaveBeenCalled();
+    // Then the run feed listens too (and the shared region store, for dates).
+    await waitFor(() => expect(listeners.size).toBeGreaterThanOrEqual(2));
+    await waitFor(() => expect(engine.status).toHaveBeenCalled());
     expect(await screen.findByRole("button", { name: "Ready to check" })).toBeTruthy();
   });
 

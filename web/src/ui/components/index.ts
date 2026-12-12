@@ -15,6 +15,7 @@ export { Cover, type CoverProps } from "./Cover/Cover";
 export { COVER_PALETTES, coverPaletteIndex } from "./Cover/coverPalette";
 export { cx } from "./cx";
 export { formatCount, listJoin, plural, storeName } from "./format";
+export { ago, clock, dateLocale, dateTime, daysBetween, firstOfNextMonth, fullDate, shortDate, timeOrDate } from "./time";
 export {
   PRICE_CAP_BOUNDS, PRICE_CAPS, criteriaFieldErrors, formatMoney, fromMajor, listKnown, majorUnits, shownDiscount,
   type PriceCapBounds,

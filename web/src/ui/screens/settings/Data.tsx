@@ -3,12 +3,13 @@ import { useId, useRef, useState, type ChangeEvent, type ReactNode } from "react
 import { PROVIDER_LABEL } from "../../../core";
 import { useNavigate } from "react-router-dom";
 import type { BackupError, BackupPreview, EngineApi, ProviderCode } from "../../../engine/api";
-import { Button, cx, ErrorCard, formatCount, Sheet, useIsDesktop, useToast, plural } from "../../components";
+import { Button, clock, cx, ErrorCard, formatCount, fullDate, Sheet, shortDate, useIsDesktop, useToast, plural, useNow } from "../../components";
 import { useEngine } from "../../engine/provider";
 import d from "./Data.module.css";
 import { clearDraft } from "./draft";
 import { JobNotice, useActiveJob, type ActiveJob } from "./JobGuard";
-import { formatBytes, formatDate, formatDay, formatTime } from "./format";
+import { formatBytes } from "./format";
+import { useRegion } from "../../engine/region";
 import s from "./Settings.module.css";
 import { setLastBackup, useLastBackup, usePersistence } from "./storage";
 import { Group, GroupLabel, Note, RowButton, SectionHeader } from "./ui";
@@ -29,6 +30,8 @@ const AMAZON_DEVICE = "We also remove Dog-Ear Deals from your Amazon devices if 
 /** Data (mockup 04): storage persistence, backup export and import, delete everything. */
 export function DataPage() {
   const engine = useEngine();
+  const region = useRegion();
+  const now = useNow(60_000);
   const toast = useToast();
   const navigate = useNavigate();
   const desktop = useIsDesktop();
@@ -188,7 +191,7 @@ export function DataPage() {
         )}
       </Group>
 
-      <GroupLabel aside={lastBackup ? `Last backup ${formatDay(lastBackup)}` : "No backup yet"}>Backup</GroupLabel>
+      <GroupLabel aside={lastBackup ? `Last backup ${shortDate(lastBackup, region, now)}` : "No backup yet"}>Backup</GroupLabel>
       <Group>
         <RowButton
           icon={<Download />}
@@ -342,6 +345,7 @@ function ImportSheet({ preview, job, onClose, onDone }: {
   onDone: () => void;
 }) {
   const engine = useEngine();
+  const region = useRegion();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const running = useRef(false);
@@ -373,7 +377,7 @@ function ImportSheet({ preview, job, onClose, onDone }: {
       open={preview !== null}
       onOpenChange={(o) => !o && close()}
       title="Replace everything with this backup?"
-      description={at ? `Backup from ${formatDate(at)}, ${formatTime(at)}` : undefined}
+      description={at ? `Backup from ${fullDate(at, region)}, ${clock(at, region)}` : undefined}
       footer={
         <div className={s.sheetActions}>
           <Button variant="ghost" onClick={close} disabled={busy}>

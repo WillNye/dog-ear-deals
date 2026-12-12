@@ -8,13 +8,13 @@ import type {
 } from "../../../engine/api";
 import {
   BookCard, BookCollection, Button, EmptyState, ErrorCard, FilterMenu, FormatChip, SearchField, Segmented, Skeleton,
-  buttonClass, encodeBookKey, formatCount, plural, useCollectionParams, useIsDesktop, type RenderMode, useNow, useToast,
+  buttonClass, encodeBookKey, formatCount, plural, shortDate, useCollectionParams, useIsDesktop, type RenderMode, useNow, useToast,
 } from "../../components";
 import { ask, useEngineRefresh } from "../../engine/events";
 import { useEngine } from "../../engine/provider";
 import { PageHeader } from "../../shell/PageHeader";
 import styles from "./books.module.css";
-import { bookPrice, shortDate } from "./format";
+import { bookPrice } from "./format";
 import { CHIRP_NOTE, OriginChips } from "./OriginChips";
 import { ConnectLink, SourceCard, SYNC_NOTE, SyncNowButton } from "./SourceCard";
 import { blockerOf, sourceLabel, sourceStatus } from "./status";
@@ -453,7 +453,7 @@ function Sources({
             key={e.id}
             title={e.displayName}
             titleNote={`· ${formatCount(e.toReadRows)}`}
-            status={{ tone: "idle", text: `Imported ${shortDate(e.importedAt, now)}` }}
+            status={{ tone: "idle", text: `Imported ${shortDate(e.importedAt, meta.region, now)}` }}
             action={
               <Link to={`/settings/lists/${e.id}`} className={styles.textLink} aria-label={`Update ${e.displayName}`}>
                 Update

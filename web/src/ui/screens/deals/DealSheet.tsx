@@ -2,11 +2,11 @@ import { ArrowUpRight, Bell, BellOff, ChevronRight } from "lucide-react";
 import type { BookDetail, DealCard, Offer, RegionCode } from "../../../engine/api";
 import {
   Badge, Button, Cover, cx, DueDateCard, ErrorCard, FormatChip, formatMoney, listKnown, LinkButton, Perforation,
-  Sheet, Skeleton, Stamp, shownDiscount, type DueDateLine, storeName,
+  Sheet, shortDate, Skeleton, Stamp, shownDiscount, timeOrDate, type DueDateLine, storeName,
 } from "../../components";
 import { useEngine } from "../../engine/provider";
 import styles from "./DealSheet.module.css";
-import { checkedAt, foundInRun, priceText, shortDate, type DealRef } from "./format";
+import { foundInRun, priceText, type DealRef } from "./format";
 import { Sparkline } from "./Sparkline";
 import { useAsync } from "./useAsync";
 
@@ -241,7 +241,7 @@ export function DealSheet({ deal, card, region, rev, now, isNew: cardIsNew, late
 
           <h3 className={styles.sec}>
             Current prices
-            {lastChecked !== null && <em className="typ">Checked {checkedAt(lastChecked, now, region)}</em>}
+            {lastChecked !== null && <em className="typ">Checked {timeOrDate(lastChecked, now, region)}</em>}
           </h3>
           {failed ? (
             <ErrorCard

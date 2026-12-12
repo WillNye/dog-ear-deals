@@ -1,7 +1,7 @@
 import { ArrowUpRight, BadgeCheck, Code, Coins, EyeOff, FileText, KeyRound, Lock, Network, Trash2 } from "lucide-react";
-import { Wordmark } from "../../components";
+import { fullDate, Wordmark } from "../../components";
 import s from "./Settings.module.css";
-import { formatDate } from "./format";
+import { useRegion } from "../../engine/region";
 import { Group, GroupLabel, LoadError, LoadingGroups, RowLink, RowStatic, SectionHeader } from "./ui";
 import { useEngineQuery } from "./useEngineData";
 
@@ -10,6 +10,7 @@ export const SOURCE_URL = "https://github.com/WillNye/dog-ear-deals";
 /** About: version, relay version, exchange-rate date, privacy in plain words, and the source code. */
 export function AboutPage() {
   const about = useEngineQuery((e) => e.about(), ["fx"]);
+  const region = useRegion();
   const header = <SectionHeader title="About" lede="Deals on your TBR. Nothing else." />;
   if (about.error) {
     return (
@@ -44,7 +45,7 @@ export function AboutPage() {
           title="Exchange rates"
           wrapSub
           sub={a.ratesDate ? "European Central Bank rates" : "Fetched with your first check"}
-          value={a.ratesDate ? formatDate(Date.parse(`${a.ratesDate}T12:00:00Z`)) : "Not yet"}
+          value={a.ratesDate ? fullDate(Date.parse(`${a.ratesDate}T12:00:00Z`), region) : "Not yet"}
         />
       </Group>
 

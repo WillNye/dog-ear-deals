@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RetailerReadiness, SyncStatus } from "../../../engine/api";
 import { formatMoney } from "../../components";
-import { ago, bookPrice, callNumber } from "./format";
+import { bookPrice, callNumber } from "./format";
 import { sourceLabel, sourceStatus } from "./status";
 
 const HOUR = 3_600_000;
@@ -23,15 +23,6 @@ describe("format", () => {
       "uk",
     );
     expect(p).toEqual({ amount: "£6.30", original: "US$7.99", discount: "73% off" });
-  });
-
-  it("says how long ago", () => {
-    const now = Date.UTC(2026, 11, 11, 12);
-    expect(ago(now - 20_000, now)).toBe("just now");
-    expect(ago(now - 5 * 60_000, now)).toBe("5m ago");
-    expect(ago(now - 2 * HOUR, now)).toBe("2h ago");
-    expect(ago(now - 26 * HOUR, now)).toBe("1d ago");
-    expect(ago(Date.UTC(2026, 10, 2, 12), now)).toBe("on Nov 2");
   });
 
   it("makes a shelf tag from the store and the first author's surname", () => {

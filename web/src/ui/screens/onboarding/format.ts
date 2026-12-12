@@ -1,7 +1,7 @@
 /** Formatting and region detection for setup screens. Pure functions; Intl only. */
 import { REGION_CURRENCY, REGION_INTL_LOCALE, REGION_LABEL } from "../../../core";
 import type { CurrencyCode, DealCriteria, DisplayPrice, RegionCode } from "../../../engine/api";
-import { formatMoney } from "../../components";
+import { clock, dateLocale, daysBetween, formatMoney } from "../../components";
 
 /** The bare currency symbol as the region writes it: "$", "£", "€", "R$". */
 export function currencySymbol(currency: CurrencyCode, region: RegionCode): string {
@@ -35,20 +35,13 @@ export function formatDuration(ms: number): string {
   if (min < 60) return `${min} min`;
   return `${Math.round(min / 60)} h`;
 }
-/** "Tonight, 9:40 pm", "Today, 1:40 pm", "Tomorrow, 5:40 am", "Sat, 9:40 am". */
+/** "Tonight, 9:40 PM", "Today, 1:40 PM", "Tomorrow, 5:40 AM", "Sat, 9:40 AM" (the shared clock for the region). */
 export function formatNextCheck(at: number, now: number, region: RegionCode): string {
-  const d = new Date(at);
-  const time = new Intl.DateTimeFormat(REGION_INTL_LOCALE[region] === "en-US" ? "en-US" : "en-GB", {
-    hour: "numeric", minute: "2-digit", hour12: true,
-  }).format(d).replace(/\s?([AP])M$/i, (_, a: string) => ` ${a.toLowerCase()}m`);
-  const day = (t: number) => {
-    const x = new Date(t);
-    return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  };
-  const diff = Math.round((day(at) - day(now)) / 86_400_000);
-  if (diff === 0) return `${d.getHours() >= 17 ? "Tonight" : "Today"}, ${time}`;
+  const time = clock(at, region);
+  const diff = -daysBetween(at, now);
+  if (diff === 0) return `${new Date(at).getHours() >= 17 ? "Tonight" : "Today"}, ${time}`;
   if (diff === 1) return `Tomorrow, ${time}`;
-  return `${new Intl.DateTimeFormat("en-GB", { weekday: "short" }).format(d)}, ${time}`;
+  return `${new Intl.DateTimeFormat(dateLocale(region), { weekday: "short" }).format(at)}, ${time}`;
 }
 
 // ---- regions --------------------------------------------------------------------------------------------------------

@@ -1,12 +1,12 @@
 import { BookMarked, Database, Globe, History, Info, Palette, Percent, Store } from "lucide-react";
 import { EXPORT_KIND_LABEL, PROVIDER_LABEL, REGION_CURRENCY, REGION_LABEL } from "../../../core";
-import type { ConnectionView, ExportView, Run, Settings } from "../../../engine/api";
-import { Cover, Segmented, useIsDesktop, formatMoney, plural } from "../../components";
+import type { ConnectionView, ExportView, RegionCode, Run, Settings } from "../../../engine/api";
+import { Cover, dateTime, Segmented, shortDate, useIsDesktop, formatMoney, plural, useNow } from "../../components";
 import { PageHeader } from "../../shell/PageHeader";
 import { useThemePref, type ThemePref } from "../../theme";
 import { useSettingsData } from "./context";
 import { isDirty, useDraft } from "./draft";
-import { CURRENCY_NAME, CURRENCY_TAG, formatDay, formatWhen } from "./format";
+import { CURRENCY_NAME, CURRENCY_TAG } from "./format";
 import s from "./Settings.module.css";
 import { usePersistence, useLastBackup } from "./storage";
 import { sellsIn } from "./storeInfo";
@@ -34,9 +34,9 @@ function storesLine(settings: Settings, connections: ConnectionView[], dirty: bo
     .join(" · ");
 }
 
-function runLine(run: Omit<Run, "resume"> | undefined): string {
+function runLine(run: Omit<Run, "resume"> | undefined, now: number, region: RegionCode): string {
   if (!run) return "No checks yet";
-  const when = formatWhen(run.startedAt);
+  const when = dateTime(run.startedAt, now, region);
   if (run.status === "running") return `Checking now · started ${when}`;
   if (run.status === "cancelled") return `${when} · cancelled`;
   if (run.status === "failed") return `${when} · didn't finish`;
@@ -63,6 +63,7 @@ export function SettingsHome() {
   const { persisted } = usePersistence();
   const lastBackup = useLastBackup();
   const [theme, setTheme] = useThemePref();
+  const now = useNow(60_000);
 
   const header = desktop ? (
     <SectionHeader title="Overview" lede="What we watch, and how this device keeps it." />
@@ -98,7 +99,7 @@ export function SettingsHome() {
   const tbr = totals.data?.tbr;
   const expiredCount = conns.filter((c) => c.state === "expired").length;
   const books = covers.data?.items ?? [];
-  const backupText = lastBackup ? `backup ${formatDay(lastBackup)}` : "no backup yet";
+  const backupText = lastBackup ? `backup ${shortDate(lastBackup, saved.region, now)}` : "no backup yet";
   const persistText = persisted === true ? "Protected from clearing" : persisted === false ? "Not protected from clearing" : "Stored in this browser";
 
   return (
@@ -170,7 +171,7 @@ export function SettingsHome() {
 
       <GroupLabel>Checks &amp; this device</GroupLabel>
       <Group>
-        <RowLink to="/runs" icon={<History />} title="Runs" sub={lastRun.data ? runLine(lastRun.data.items[0]) : "Every check on this device"} />
+        <RowLink to="/runs" icon={<History />} title="Runs" sub={lastRun.data ? runLine(lastRun.data.items[0], now, saved.region) : "Every check on this device"} />
         <RowLink to="/settings/data" icon={<Database />} title="Data" wrapSub sub={`${persistText} · ${backupText}`} />
         <RowLink to="/settings/about" icon={<Info />} title="About" sub="Version, privacy, source code" value={about.data?.siteVersion} />
       </Group>

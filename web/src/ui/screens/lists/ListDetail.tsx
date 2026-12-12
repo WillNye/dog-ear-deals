@@ -3,10 +3,10 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { ExportView } from "../../../engine/api";
 import {
-  Button, buttonClass, EmptyState, ErrorCard, formatCount, Skeleton, Stamp, useToast, useNow,
+  ago, Button, buttonClass, EmptyState, ErrorCard, formatCount, fullDate, Skeleton, Stamp, useToast, useNow,
 } from "../../components";
+import { useRegion } from "../../engine/region";
 import { useEngineQuery } from "../runs/engineHooks";
-import { ago, dayMonthYear } from "../runs/format";
 import { appOf } from "../../components/readingApps";
 import { exportOrigin, wishlistHref } from "./apps";
 import { EditListSheet } from "./EditListSheet";
@@ -22,6 +22,7 @@ export function ListDetail() {
   const navigate = useNavigate();
   const toast = useToast();
   const now = useNow(60_000);
+  const region = useRegion();
   const q = useEngineQuery((e) => e.listExports(), ["exports", "tbr"]);
   const preview = useEngineQuery((e) => (Number.isFinite(id) ? e.previewRemoveExport(id) : Promise.reject(new Error("bad id"))), ["exports", "tbr"], String(id));
   const [sheet, setSheet] = useState<"edit" | "remove" | null>(null);
@@ -116,7 +117,7 @@ export function ListDetail() {
             </div>
           </div>
           <div className={styles.whenrow}>
-            <Stamp kind="imported" date={dayMonthYear(list.importedAt)} />
+            <Stamp kind="imported" date={fullDate(list.importedAt, region)} />
             <span className={styles.was}>{ago(list.importedAt, now)}</span>
           </div>
           <dl className={styles.kv}>

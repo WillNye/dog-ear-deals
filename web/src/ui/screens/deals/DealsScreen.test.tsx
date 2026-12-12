@@ -175,7 +175,7 @@ describe("DealsScreen states", () => {
     renderWith(<DealsScreen />, engine);
     expect(await screen.findByRole("heading", { name: "Your TBR is playing hard to get." })).toBeTruthy();
     expect(await screen.findByText((_, el) => el?.tagName === "P" && /2 deals are still active\. We’ll peek again in 3h 1\dm\.$/.test(el.textContent ?? ""))).toBeTruthy();
-    expect(screen.getByText("Last checked 2 h ago")).toBeTruthy();
+    expect(screen.getByText("Last checked 2h ago")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Add books/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "See all active" }));
     expect(await findCard("Book 002")).toBeTruthy();

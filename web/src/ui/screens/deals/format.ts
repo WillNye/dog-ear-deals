@@ -1,8 +1,7 @@
 /**
- * Deals screen formatting: converted prices, dates and times, and deal ids. Money itself, and the discount rule, are
- * the shared ones (ui/components/money.ts).
+ * Deals screen formatting: converted prices and deal ids. Money itself, the discount rule, and dates and times are the
+ * shared ones (ui/components).
  */
-import { REGION_INTL_LOCALE } from "../../../core";
 import type { BookKey, ConcreteFormat, DisplayPrice, Offer, RegionCode } from "../../../engine/api";
 import { decodeBookKey, encodeBookKey, formatMoney, shownDiscount, type BookPrice } from "../../components";
 
@@ -53,35 +52,6 @@ export function offerPrice(o: Offer, region: RegionCode): BookPrice {
     list: pct !== null ? formatMoney(t.original || o.list.unconvertible ? o.list.charged : o.list.display, region) : undefined,
     discount: pct !== null ? `${pct}% off` : undefined,
   };
-}
-
-const MIN = 60_000;
-const HOUR = 60 * MIN;
-const DAY = 24 * HOUR;
-
-/** "just now", "5 min ago", "2 h ago", "3 days ago". */
-export function timeAgo(at: number, now: number): string {
-  const d = Math.max(0, now - at);
-  if (d < MIN) return "just now";
-  if (d < HOUR) return `${Math.floor(d / MIN)} min ago`;
-  if (d < DAY) return `${Math.floor(d / HOUR)} h ago`;
-  const days = Math.floor(d / DAY);
-  return days === 1 ? "yesterday" : `${days} days ago`;
-}
-
-const locale = (region: RegionCode) => REGION_INTL_LOCALE[region] ?? "en-US";
-
-/** "13 Dec" / "Dec 13" in the region's order. */
-export function shortDate(at: number, region: RegionCode): string {
-  return new Date(at).toLocaleDateString(locale(region), { day: "numeric", month: "short" });
-}
-
-/** "9:02 AM" today; otherwise the short date. */
-export function checkedAt(at: number, now: number, region: RegionCode): string {
-  const a = new Date(at);
-  const n = new Date(now);
-  const sameDay = a.getFullYear() === n.getFullYear() && a.getMonth() === n.getMonth() && a.getDate() === n.getDate();
-  return sameDay ? a.toLocaleTimeString(locale(region), { hour: "numeric", minute: "2-digit" }) : shortDate(at, region);
 }
 
 // ---- deal ids ------------------------------------------------------------------------------------------------------

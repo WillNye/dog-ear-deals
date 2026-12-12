@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EngineApi, EngineListener } from "../../../engine/api";
 import { decodeBookKey, encodeBookKey, formatMoney, listKnown, shownDiscount, storeName } from "../../components";
-import { dealId, offerPrice, parseDealId, priceText, timeAgo } from "./format";
+import { dealId, offerPrice, parseDealId, priceText } from "./format";
 import { isJustNow, JUST_NOW_MS, liveDealsFor } from "./liveDeals";
 import { filtersKey, maxPriceSteps, parseFilters, toDealsQuery } from "./params";
 import { lowestSteps, plottedCurrency } from "./Sparkline";
@@ -78,12 +78,6 @@ describe("deals formatting", () => {
     expect(parseDealId("not-a-key.ebook")).toBeNull();
     expect(parseDealId(`${encodeBookKey(key)}.vinyl`)).toBeNull();
     expect(parseDealId(null)).toBeNull();
-  });
-
-  it("says how long ago", () => {
-    const now = 10 * 86_400_000;
-    expect(timeAgo(now - 2 * 3_600_000 - 5, now)).toBe("2 h ago");
-    expect(timeAgo(now - 30_000, now)).toBe("just now");
   });
 });
 

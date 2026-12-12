@@ -1,7 +1,6 @@
 import { RETAILER_LABEL, RETAILER_PROVIDER } from "../../../core";
 import type { RetailerCode, RetailerProgress, RetailerReadiness, SyncStatus } from "../../../engine/api";
-import { formatCount } from "../../components";
-import { ago } from "./format";
+import { ago, formatCount } from "../../components";
 import type { SourceStatus } from "./SourceCard";
 
 export type SourceKind = "wishlist" | "library";

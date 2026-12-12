@@ -1,8 +1,8 @@
 import { ChevronRight, Layers, Pencil, Sheet as SheetIcon, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { ExportView, LibraryExportKind } from "../../../engine/api";
-import { Button, cx, formatCount, Stamp } from "../../components";
-import { ago, dayMonthYear } from "../runs/format";
+import { ago, Button, cx, formatCount, fullDate, Stamp } from "../../components";
+import { useRegion } from "../../engine/region";
 import { appOf } from "../../components/readingApps";
 import { exportOrigin, wishlistHref } from "./apps";
 import styles from "./Lists.module.css";
@@ -47,6 +47,7 @@ export interface ListCardProps {
  * the pencil edits (rename, update with a newer file) and the trash can removes it.
  */
 export function ListCard({ list, now, desktop, fresh, onEdit, onRemove }: ListCardProps) {
+  const region = useRegion();
   const app = appOf(list.kind);
   const headingId = `list-${list.id}-name`;
   const tools = (
@@ -102,7 +103,7 @@ export function ListCard({ list, now, desktop, fresh, onEdit, onRemove }: ListCa
               <span>to-read</span>
             </p>
             <div className={styles.whenrow}>
-              <Stamp kind="imported" date={dayMonthYear(list.importedAt)} />
+              <Stamp kind="imported" date={fullDate(list.importedAt, region)} />
               <span className={styles.was}>{ago(list.importedAt, now)}</span>
             </div>
             <Overlap n={list.overlap} />
@@ -120,7 +121,7 @@ export function ListCard({ list, now, desktop, fresh, onEdit, onRemove }: ListCa
               <b>{formatCount(list.toReadRows)}</b>
               <span>to-read</span>
             </p>
-            <Stamp kind="imported" date={dayMonthYear(list.importedAt)} size="sm" className={styles.stamp} />
+            <Stamp kind="imported" date={fullDate(list.importedAt, region)} size="sm" className={styles.stamp} />
             {tools}
           </div>
         )}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DealCard, JobSnapshot, RunGate } from "../../../engine/api";
-import { ago, dayMonthYear, duration, firstOfNextMonth, runWhen } from "./format";
+import { duration } from "./format";
 import { friendly, runErrorText, warningText } from "./RunParts";
 import { announcementsFor, dealsSoFar, INITIAL_JOB_STATE, jobReducer, pillStatus } from "./runState";
 import { retailersDone } from "../../engine/checks";
@@ -123,18 +123,8 @@ describe("engine text", () => {
 });
 
 describe("format", () => {
-  const now = new Date(2026, 11, 11, 10, 0).getTime();
-  it("formats run times and durations", () => {
-    expect(runWhen(new Date(2026, 11, 11, 9, 2).getTime(), now)).toBe("Today, 9:02 AM");
-    expect(runWhen(new Date(2026, 11, 10, 21, 15).getTime(), now)).toBe("Yesterday, 9:15 PM");
-    expect(runWhen(new Date(2026, 11, 8, 7, 48).getTime(), now)).toBe("8 Dec, 7:48 AM");
+  it("formats run durations (dates and times are the shared ones: components/time)", () => {
     expect(duration(252_000)).toBe("4m 12s");
     expect(duration(9_000)).toBe("0m 09s");
-    expect(firstOfNextMonth(now)).toBe("1 Jan");
-  });
-  it("formats import dates", () => {
-    expect(dayMonthYear(new Date(2026, 11, 2).getTime())).toBe("2 Dec 2026");
-    expect(ago(new Date(2026, 11, 2).getTime(), now)).toBe("9 days ago");
-    expect(ago(new Date(2026, 9, 28).getTime(), now)).toBe("6 weeks ago");
   });
 });

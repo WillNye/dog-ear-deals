@@ -4,12 +4,14 @@ import { Link, useNavigate } from "react-router-dom";
 import { PROVIDER_LABEL, RETAILER_LABEL } from "../../../core";
 import type { JobSnapshot, ProviderCode, RetailerCode, RunGate } from "../../../engine/api";
 import {
-  Button, buttonClass, cx, formatCount, Sheet, Skeleton, SleepyPage, useIsDesktop, plural, useNow,
+  Button, buttonClass, clock, cx, dateTime, firstOfNextMonth, formatCount, Sheet, Skeleton, SleepyPage, useIsDesktop, plural,
+  useNow,
 } from "../../components";
 import { isJobActive } from "../../engine/events";
 import { useEngine } from "../../engine/provider";
 import { useEngineQuery } from "./engineHooks";
-import { clock, duration, firstOfNextMonth, runWhen } from "./format";
+import { duration } from "./format";
+import { useRegion } from "../../engine/region";
 import { RetailerRow, stepsFor, WarningList } from "./RunParts";
 import styles from "./Runs.module.css";
 import { FINISHED_PHASES, type JobState } from "./runState";
@@ -133,6 +135,7 @@ function useJobView({
   const desktop = useIsDesktop();
   const active = isJobActive(job);
   const now = useNow(1000, open && active);
+  const region = useRegion();
   const [cancelError, setCancelError] = useState(false);
   if (!job) return null;
   // The same words and Retry as the Deals banner: "Kobo didn’t answer this time." / Retry Kobo.
@@ -141,10 +144,10 @@ function useJobView({
   const finishedAt = job.summary ? job.startedAt + job.summary.durationMs : null;
 
   const description = active
-    ? `Started ${clock(job.startedAt)} · ${duration(Math.max(0, now - job.startedAt))} so far`
+    ? `Started ${clock(job.startedAt, region)} · ${duration(Math.max(0, now - job.startedAt))} so far`
     : finishedAt !== null
-      ? `Started ${clock(job.startedAt)} · took ${duration(finishedAt - job.startedAt)}`
-      : `Started ${clock(job.startedAt)}`;
+      ? `Started ${clock(job.startedAt, region)} · took ${duration(finishedAt - job.startedAt)}`
+      : `Started ${clock(job.startedAt, region)}`;
 
   const footer = active ? (
     <Button
@@ -284,6 +287,7 @@ function promptsFor(gate: RunGate): Prompt[] {
 
 function LastRun({ onNavigate }: { onNavigate: () => void }) {
   const now = useNow(60_000);
+  const region = useRegion();
   const last = useEngineQuery((e) => e.runs({ offset: 0, limit: 1 }), ["runs"]);
   if (last.loading) return <Skeleton variant="block" height={56} label="Loading the last check" />;
   const run = last.data?.items[0];
@@ -299,7 +303,7 @@ function LastRun({ onNavigate }: { onNavigate: () => void }) {
       <History aria-hidden="true" className={styles.lastRunIcon} />
       <span className={styles.lastRunText}>
         <small>Last check</small>
-        <b>{runWhen(run.startedAt, now)}</b>
+        <b>{dateTime(run.startedAt, now, region)}</b>
         {bits.length > 0 && <span>{bits.join(" · ")}</span>}
       </span>
       <ChevronRight aria-hidden="true" />
@@ -312,6 +316,7 @@ function useIdleView({ open, gate, onClose }: { open: boolean; gate: RunGate | n
   const engine = useEngine();
   const navigate = useNavigate();
   const now = useNow(30_000, open);
+  const region = useRegion();
   const [skip, setSkip] = useState<ProviderCode[]>([]);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
@@ -350,7 +355,7 @@ function useIdleView({ open, gate, onClose }: { open: boolean; gate: RunGate | n
         <div className={styles.cool}>
           <Clock aria-hidden="true" />
           <div>
-            <b>Ready again at {clock(gate.nextCheckAt)}</b>
+            <b>Ready again at {clock(gate.nextCheckAt, region)}</b>
             <span>Your deals stay up to date until then.</span>
           </div>
         </div>
@@ -453,6 +458,7 @@ function useIdleView({ open, gate, onClose }: { open: boolean; gate: RunGate | n
 
 function ClosedForMonth({ gate }: { gate: RunGate | null }) {
   const now = useNow(60_000);
+  const region = useRegion();
   const desktop = useIsDesktop();
   const active = useEngineQuery((e) => e.deals({ mode: "all", sort: "discount", dir: "desc", window: { offset: 0, limit: 1 } }), ["prices", "settings", "tbr", "prefs"]);
   return (
@@ -468,7 +474,7 @@ function ClosedForMonth({ gate }: { gate: RunGate | null }) {
               <span className={styles.plateKicker}>Library notice</span>
               <span className={styles.plateBig}>Closed</span>
               <span className={styles.plateSub}>for the month</span>
-              <span className={styles.plateBack}>Back {firstOfNextMonth(now)}</span>
+              <span className={styles.plateBack}>Back {firstOfNextMonth(now, region)}</span>
             </div>
           </div>
         </div>
@@ -483,7 +489,7 @@ function ClosedForMonth({ gate }: { gate: RunGate | null }) {
       <dl className={styles.pinfo}>
         <div>
           <dt>Last check</dt>
-          <dd>{gate?.lastSucceededAt ? runWhen(gate.lastSucceededAt, now) : "None yet"}</dd>
+          <dd>{gate?.lastSucceededAt ? dateTime(gate.lastSucceededAt, now, region) : "None yet"}</dd>
         </div>
         <div>
           <dt>Deals you can still use</dt>
