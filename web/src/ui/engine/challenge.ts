@@ -4,11 +4,17 @@
  * The widget renders with appearance "interaction-only" into a slot kept out of sight. Most solves need nobody; when one
  * does need the person, Turnstile says so and the shell's TurnstileSheet opens a sheet and lays the slot over the
  * space it keeps for it (the widget's iframe can't move into the sheet: moving an iframe reloads it).
+ *
+ * Out of sight, the slot is aria-hidden. Laid over the sheet, it is not, and it is marked so the sheet's modal doesn't
+ * hide it from screen readers either (Radix keeps [data-radix-aria-hidden-exclude]); the sheet claims it with
+ * aria-owns, so it is read as part of the sheet.
  */
 import { useSyncExternalStore } from "react";
 import { TurnstileTokens } from "./turnstile";
 
 const HIDDEN = "position:fixed;left:-10000px;top:0;width:300px;height:65px;opacity:0;pointer-events:none";
+/** The slot's id, for the sheet's aria-owns. */
+export const CHALLENGE_SLOT_ID = "turnstile-challenge";
 
 export interface ChallengeRect {
   left: number;
@@ -30,7 +36,10 @@ export class TurnstileChallenge {
     if (!key) throw new Error("turnstile_not_configured");
     if (!this.slot) {
       this.slot = document.createElement("div");
+      this.slot.id = CHALLENGE_SLOT_ID;
       this.slot.dataset.turnstile = "";
+      this.slot.setAttribute("data-radix-aria-hidden-exclude", "");
+      this.slot.setAttribute("aria-hidden", "true");
       this.slot.style.cssText = HIDDEN;
       document.body.appendChild(this.slot);
     }
@@ -58,6 +67,13 @@ export class TurnstileChallenge {
     this.slot.style.cssText = rect
       ? `position:fixed;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;z-index:1000;pointer-events:auto`
       : HIDDEN;
+    if (rect) this.slot.removeAttribute("aria-hidden");
+    else if (!this.slot.hasAttribute("aria-hidden")) this.slot.setAttribute("aria-hidden", "true");
+  }
+
+  /** True for the widget's slot and anything in it (its iframe). */
+  holds(node: Node | null): boolean {
+    return !!node && !!this.slot?.contains(node);
   }
 
   /** The person closed the sheet: the token being waited for fails, and the next request starts afresh. */

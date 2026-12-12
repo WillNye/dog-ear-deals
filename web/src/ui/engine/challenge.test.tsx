@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TurnstileSheet } from "../shell/TurnstileSheet";
 import { TurnstileChallenge } from "./challenge";
@@ -69,6 +69,39 @@ describe("Turnstile challenge", () => {
     await expect(token).resolves.toBe("tok-2");
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(slot.style.left).toBe("-10000px");
+  });
+
+  it("keeps the widget reachable by screen readers and keyboard while the sheet is open", async () => {
+    const { widgets } = fakeTurnstile();
+    const host = new TurnstileChallenge(() => "site-key");
+    render(
+      <>
+        <main>The page</main>
+        <TurnstileSheet challenge={host} />
+      </>,
+    );
+    void host.getToken().catch(() => {});
+    await vi.waitFor(() => expect(widgets).toHaveLength(1));
+    const slot = widgets[0].el;
+    // Out of sight, it is out of the accessibility tree too.
+    expect(slot.getAttribute("aria-hidden")).toBe("true");
+    // The widget's own control (its iframe in a browser).
+    const control = document.createElement("input");
+    control.setAttribute("aria-label", "Verify you are human");
+    slot.appendChild(control);
+
+    act(() => widgets[0].opts["before-interactive-callback"]!());
+    const dialog = await screen.findByRole("dialog", { name: "One quick check" });
+    await vi.waitFor(() => expect(slot.getAttribute("aria-hidden")).toBeNull());
+    // The sheet hides the rest of the page, but not the widget, and reads it as part of the sheet.
+    expect(screen.getByText("The page").closest("[aria-hidden=true]")).not.toBeNull();
+    expect(slot.closest("[aria-hidden=true]")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Verify you are human" })).toBe(control);
+    expect(within(dialog).getByTestId("turnstile-spot").getAttribute("aria-owns")).toBe(slot.id);
+    // The sheet's focus trap lets focus into the widget, and leaving it for the sheet doesn't close anything.
+    act(() => control.focus());
+    expect(document.activeElement).toBe(control);
+    expect(screen.getByRole("dialog")).toBe(dialog);
   });
 
   it("closing the sheet gives up on that token", async () => {
