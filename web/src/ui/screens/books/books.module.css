@@ -316,9 +316,15 @@
 
 .toolbarInline .filters {
   flex: none;
-  margin: 0;
+  margin: 0 0 0 auto;
   padding: 0;
   overflow: visible;
+}
+
+@media (min-width: 900px) {
+  .toolbarInline .search {
+    flex: 0 1 300px;
+  }
 }
 
 /* The list heading on phone ("RECENTLY ADDED · A–Z, author, date"). */
