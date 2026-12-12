@@ -1,9 +1,8 @@
-import { ArrowUpRight, BellOff, CircleAlert } from "lucide-react";
+import { ArrowUpRight, BellOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { DealCard, RegionCode } from "../../../engine/api";
-import { Badge, BookCard, Button, LinkButton, type RenderMode, storeName } from "../../components";
+import { Badge, BookCard, Button, LinkButton, offerPrice, type RenderMode, shortPrice, storeName } from "../../components";
 import styles from "./DealsScreen.module.css";
-import { offerPrice, shortPrice } from "./format";
 
 /** Deal ids that have already folded in once this session, so a re-render or remount doesn't replay it. */
 const foldedIn = new Set<string>();
@@ -35,7 +34,6 @@ export function DealItem({ id, card, mode, region, isNew, justNow, desktop, onOp
   const url = best.observation.productUrl;
   const also = card.others[0];
   const list = mode === "list";
-  const unconvertible = best.price.unconvertible;
 
   const where = (
     <span className={styles.where}>
@@ -73,14 +71,6 @@ export function DealItem({ id, card, mode, region, isNew, justNow, desktop, onOp
         ) : undefined
       }
       price={offerPrice(best, region)}
-      meta={
-        unconvertible ? (
-          <span className={styles.unconvertible}>
-            <CircleAlert aria-hidden="true" />
-            In {best.price.charged.currency} · no exchange rate yet
-          </span>
-        ) : undefined
-      }
       onOpen={onOpen}
       footer={
         <>

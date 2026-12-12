@@ -2,11 +2,11 @@ import { ArrowUpRight, Bell, BellOff, ChevronRight } from "lucide-react";
 import type { BookDetail, DealCard, Offer, RegionCode } from "../../../engine/api";
 import {
   Badge, Button, Cover, cx, DueDateCard, ErrorCard, FormatChip, formatMoney, listKnown, LinkButton, Perforation,
-  Sheet, shortDate, Skeleton, Stamp, shownDiscount, timeOrDate, type DueDateLine, storeName,
+  priceText, Sheet, shortDate, Skeleton, Stamp, shownDiscount, timeOrDate, type DueDateLine, storeName,
 } from "../../components";
 import { useEngine } from "../../engine/provider";
 import styles from "./DealSheet.module.css";
-import { foundInRun, priceText, type DealRef } from "./format";
+import { foundInRun, type DealRef } from "./format";
 import { Sparkline } from "./Sparkline";
 import { useAsync } from "./useAsync";
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { RetailerReadiness, SyncStatus } from "../../../engine/api";
 import { formatMoney } from "../../components";
-import { bookPrice, callNumber } from "./format";
+import { cardPrice } from "../../components";
+import { callNumber } from "./format";
 import { sourceLabel, sourceStatus } from "./status";
 
 const HOUR = 3_600_000;
@@ -14,7 +15,7 @@ describe("format", () => {
   });
 
   it("shows a converted price as ≈ display (charged)", () => {
-    const p = bookPrice(
+    const p = cardPrice(
       {
         charged: { amount: 799, currency: "USD" }, display: { amount: 630, currency: "GBP" }, converted: true,
         unconvertible: false, ratesDate: null,
@@ -22,7 +23,19 @@ describe("format", () => {
       73,
       "uk",
     );
-    expect(p).toEqual({ amount: "£6.30", original: "US$7.99", discount: "73% off" });
+    expect(p).toEqual({ amount: "£6.30", original: "US$7.99", discount: "73% off", noRate: undefined });
+  });
+
+  it("flags a price with no exchange rate", () => {
+    const p = cardPrice(
+      {
+        charged: { amount: 2449, currency: "CAD" }, display: { amount: 2449, currency: "CAD" }, converted: false,
+        unconvertible: true, ratesDate: null,
+      },
+      40,
+      "uk",
+    );
+    expect(p.noRate).toBe("CAD");
   });
 
   it("makes a shelf tag from the store and the first author's surname", () => {

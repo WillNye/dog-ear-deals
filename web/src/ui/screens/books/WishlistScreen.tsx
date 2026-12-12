@@ -8,13 +8,12 @@ import type {
 } from "../../../engine/api";
 import {
   BookCard, BookCollection, Button, EmptyState, ErrorCard, FilterMenu, FormatChip, SearchField, Segmented, Skeleton,
-  buttonClass, encodeBookKey, formatCount, plural, shortDate, useCollectionParams, useIsDesktop, type RenderMode, useNow, useToast,
+  buttonClass, encodeBookKey, formatCount, plural, cardPrice, shortDate, useCollectionParams, useIsDesktop, type RenderMode, useNow, useToast,
 } from "../../components";
 import { ask, useEngineRefresh } from "../../engine/events";
 import { useEngine } from "../../engine/provider";
 import { PageHeader } from "../../shell/PageHeader";
 import styles from "./books.module.css";
-import { bookPrice } from "./format";
 import { CHIRP_NOTE, OriginChips } from "./OriginChips";
 import { ConnectLink, SourceCard, SYNC_NOTE, SyncNowButton } from "./SourceCard";
 import { blockerOf, sourceLabel, sourceStatus } from "./status";
@@ -215,7 +214,7 @@ export function WishlistScreen() {
           }
           fold={deal && !row.muted ? "new" : "none"}
           muted={row.muted}
-          price={deal && !row.muted ? bookPrice(deal.price, deal.discountPct, region) : undefined}
+          price={deal && !row.muted ? cardPrice(deal.price, deal.discountPct, region) : undefined}
           meta={<OriginChips origins={row.origins} exportKinds={exportKinds} />}
           footer={footer}
         />

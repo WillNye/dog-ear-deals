@@ -1,6 +1,6 @@
 /** Formatting and region detection for setup screens. Pure functions; Intl only. */
 import { REGION_CURRENCY, REGION_INTL_LOCALE, REGION_LABEL } from "../../../core";
-import type { CurrencyCode, DealCriteria, DisplayPrice, RegionCode } from "../../../engine/api";
+import type { CurrencyCode, DealCriteria, RegionCode } from "../../../engine/api";
 import { clock, dateLocale, daysBetween, formatMoney } from "../../components";
 
 /** The bare currency symbol as the region writes it: "$", "£", "€", "R$". */
@@ -9,12 +9,6 @@ export function currencySymbol(currency: CurrencyCode, region: RegionCode): stri
   const sym = parts.find((p) => p.type === "currency")?.value ?? currency;
   // en-CA / en-AU write "US$"/"A$" only for foreign currencies; the home currency is plain.
   return sym.replace(/^(CA|A|US)\$/, "$");
-}
-
-/** A deal price for BookCard: the display amount, and the charged price when it was converted. */
-export function priceParts(p: DisplayPrice, region: RegionCode): { amount: string; original?: string } {
-  const amount = formatMoney(p.display, region);
-  return p.converted ? { amount, original: formatMoney(p.charged, region) } : { amount };
 }
 
 /** "Show me deals at least 30% off and under $8." values. */

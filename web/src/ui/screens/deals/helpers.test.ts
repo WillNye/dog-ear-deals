@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { EngineApi, EngineListener } from "../../../engine/api";
 import { decodeBookKey, encodeBookKey, formatMoney, listKnown, shownDiscount, storeName } from "../../components";
-import { dealId, offerPrice, parseDealId, priceText } from "./format";
+import { offerPrice, priceText } from "../../components";
+import { dealId, parseDealId } from "./format";
 import { isJustNow, JUST_NOW_MS, liveDealsFor } from "./liveDeals";
 import { filtersKey, maxPriceSteps, parseFilters, toDealsQuery } from "./params";
 import { lowestSteps, plottedCurrency } from "./Sparkline";
@@ -51,7 +52,7 @@ describe("deals formatting", () => {
   });
 
   it("gives BookCard the price, stamp and struck list price", () => {
-    expect(offerPrice(offer("librofm", 499, 1799), "us")).toEqual({ amount: "$4.99", original: undefined, list: "$17.99", discount: "72% off" });
+    expect(offerPrice(offer("librofm", 499, 1799), "us")).toEqual({ amount: "$4.99", original: undefined, list: "$17.99", discount: "72% off", noRate: undefined });
     expect(offerPrice(offer("kobo_audiobook", 1799, 1799), "us").list).toBeUndefined();
   });
 
@@ -61,7 +62,7 @@ describe("deals formatting", () => {
     expect(shownDiscount(offer("kindle", 1499, 1499))).toBeNull();
     expect(listKnown(offer("kindle", 1499, 1499))).toBe(true);
     expect(listKnown(offer("kindle", 499, 0))).toBe(false);
-    expect(offerPrice({ ...offer("kindle", 499, 0), discountPct: 60 }, "us")).toEqual({ amount: "$4.99", original: undefined, list: undefined, discount: undefined });
+    expect(offerPrice({ ...offer("kindle", 499, 0), discountPct: 60 }, "us")).toEqual({ amount: "$4.99", original: undefined, list: undefined, discount: undefined, noRate: undefined });
   });
 
   it("names both Kobo stores Kobo", () => {

@@ -1,14 +1,13 @@
 import { ArrowUpRight } from "lucide-react";
 import { RETAILER_LABEL } from "../../../core";
 import type { DealCard, RegionCode } from "../../../engine/api";
-import { Badge, BookCard, LinkButton, formatMoney } from "../../components";
+import { Badge, BookCard, LinkButton, offerPrice, shortPrice } from "../../components";
 import styles from "./Check.module.css";
-import { priceParts } from "./format";
 
 /** A deal as it lands during the first check: folded new, "on Kindle · also: Kobo $2.99", and View. */
 export function DealRow({ deal, region, fresh }: { deal: DealCard; region: RegionCode; fresh?: boolean }) {
   const best = deal.best;
-  const also = deal.others.slice(0, 2).map((o) => `${RETAILER_LABEL[o.observation.retailer]} ${formatMoney(o.price.display, region)}`);
+  const also = deal.others.slice(0, 2).map((o) => `${RETAILER_LABEL[o.observation.retailer]} ${shortPrice(o.price, region)}`);
   const url = best.observation.productUrl;
   return (
     <BookCard
@@ -19,11 +18,7 @@ export function DealRow({ deal, region, fresh }: { deal: DealCard; region: Regio
       fold="new"
       animateIn={fresh}
       badges={<Badge kind={fresh ? "justNow" : "new"} />}
-      price={{
-        ...priceParts(best.price, region),
-        list: formatMoney(best.list.display, region),
-        discount: `${best.discountPct}% off`,
-      }}
+      price={offerPrice(best, region)}
       footer={
         <div className={styles.dfoot}>
           <span className={styles.where}>

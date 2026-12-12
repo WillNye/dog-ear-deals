@@ -1,6 +1,7 @@
 // The Folded design system. Import from "ui/components" (relative path) in screens.
 export { Badge, type BadgeKind, type BadgeProps } from "./Badge/Badge";
 export { BookCard, type BookCardProps, type BookPrice } from "./BookCard/BookCard";
+export { cardPrice, noRateText, offerPrice, priceText, shortPrice, type PriceText } from "./price";
 export {
   BookLink, backgroundOf, bookPath, bookPathFor, decodeBookKey, encodeBookKey, useOpenBook, type BookLinkProps,
   type BookRouteState,

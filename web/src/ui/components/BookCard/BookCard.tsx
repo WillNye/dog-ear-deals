@@ -1,3 +1,4 @@
+import { CircleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { Card } from "../Card/Card";
 import { BookLink } from "../bookLink";
@@ -7,6 +8,7 @@ import { cx } from "../cx";
 import foldStyles from "../Fold/Fold.module.css";
 import { FormatChip, type BookFormat } from "../FormatChip/FormatChip";
 import { Perforation } from "../Perforation/Perforation";
+import { noRateText } from "../price";
 import { Stamp } from "../Stamp/Stamp";
 import styles from "./BookCard.module.css";
 
@@ -19,6 +21,8 @@ export interface BookPrice {
   list?: string;
   /** Discount stamp text, e.g. "72% off". */
   discount?: string;
+  /** The store's currency code when there is no exchange rate: `amount` is in it, and the card flags it. */
+  noRate?: string;
 }
 
 export interface BookCardProps {
@@ -79,6 +83,12 @@ function Price({ price }: { price: BookPrice }) {
           <span className="visually-hidden">List price </span>
           {price.list}
         </s>
+      )}
+      {price.noRate && (
+        <span className={styles.noRate}>
+          <CircleAlert aria-hidden="true" />
+          {noRateText(price.noRate)}
+        </span>
       )}
     </div>
   );

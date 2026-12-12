@@ -160,20 +160,6 @@
   }
 }
 
-.unconvertible {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font: 600 12px/1.3 var(--ui);
-  color: var(--accent-text);
-}
-
-.unconvertible svg {
-  flex: none;
-  width: 14px;
-  height: 14px;
-}
-
 .mutedRow {
   display: flex;
   align-items: center;
