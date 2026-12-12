@@ -21,10 +21,15 @@ function Probe() {
   return null;
 }
 
+/** Starts cleanly; every other call fails, so screens show their error states (this file tests routing only). */
+const STUB_ENGINE = {
+  init: async () => ({ ready: true, driver: "memory", schemaVersion: 1, proxyDisabled: false, job: null, error: null }),
+} as unknown as EngineApi;
+
 function renderApp(url: string) {
   render(
     <MemoryRouter initialEntries={[url]}>
-      <EngineProvider engine={{} as EngineApi}>
+      <EngineProvider engine={STUB_ENGINE}>
         <AppRoutes />
         <Probe />
       </EngineProvider>

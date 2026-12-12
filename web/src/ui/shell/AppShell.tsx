@@ -6,6 +6,7 @@ import { Wordmark } from "../components/Brand/Brand";
 import { ToastProvider } from "../components/Toast/Toast";
 import { RunStatusProvider } from "../screens/runs";
 import styles from "./AppShell.module.css";
+import { EngineStart } from "./EngineStart";
 import { HeaderRunPill } from "./HeaderRunPill";
 import { TAB_NAV, TOP_NAV } from "./navItems";
 
@@ -67,29 +68,38 @@ function TabBar() {
   );
 }
 
+/** The app's chrome: desktop top nav (≥900px) or phone bottom tab bar, the run pill header slot, safe areas. */
+function Frame({ children }: { children: ReactNode }) {
+  return (
+    <div className={styles.app}>
+      <ScrollToTop />
+      <a href="#main" className={styles.skip} onClick={(e) => {
+        e.preventDefault();
+        document.getElementById("main")?.focus();
+      }}>
+        Skip to content
+      </a>
+      <TopNav />
+      <main id="main" tabIndex={-1} className={styles.main}>
+        {children}
+      </main>
+      <TabBar />
+    </div>
+  );
+}
+
 /**
- * The app frame: desktop top nav (≥900px) or phone bottom tab bar, the run pill header slot, safe areas, toasts.
- * Screens render into <main> through the router Outlet (or children).
+ * The app frame with toasts. Screens render into <main> through the router Outlet (or children) once the engine has
+ * started; until then <main> shows the start splash (or its error), with navigation already in place.
  */
 export function AppShell({ children }: { children?: ReactNode }) {
   return (
     <ToastProvider>
-      <RunStatusProvider>
-        <div className={styles.app}>
-          <ScrollToTop />
-          <a href="#main" className={styles.skip} onClick={(e) => {
-            e.preventDefault();
-            document.getElementById("main")?.focus();
-          }}>
-            Skip to content
-          </a>
-          <TopNav />
-          <main id="main" tabIndex={-1} className={styles.main}>
-            {children ?? <Outlet />}
-          </main>
-          <TabBar />
-        </div>
-      </RunStatusProvider>
+      <EngineStart frame={(content) => <Frame>{content}</Frame>}>
+        <RunStatusProvider>
+          <Frame>{children ?? <Outlet />}</Frame>
+        </RunStatusProvider>
+      </EngineStart>
     </ToastProvider>
   );
 }
@@ -100,7 +110,7 @@ export function BareShell({ children }: { children?: ReactNode }) {
     <ToastProvider>
       <ScrollToTop />
       <main id="main" tabIndex={-1} className={styles.bare}>
-        {children ?? <Outlet />}
+        <EngineStart>{children ?? <Outlet />}</EngineStart>
       </main>
     </ToastProvider>
   );

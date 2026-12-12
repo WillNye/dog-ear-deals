@@ -1,0 +1,163 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { StrictMode, useEffect } from "react";
+import { MemoryRouter, Route, Routes, useNavigate, type NavigateFunction } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { EngineApi, EngineStatus } from "../../engine/api";
+import { EngineProvider, useEngine } from "../engine/provider";
+import { createSampleEngine } from "../engine/sample";
+import { AppShell, BareShell } from "./AppShell";
+
+const STATUS: EngineStatus = {
+  ready: true, driver: "memory", schemaVersion: 1, proxyDisabled: false, job: null, error: null,
+};
+
+function deferred<T>() {
+  let resolve!: (v: T) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+/** An engine whose init the test controls; records the order of calls. */
+function fakeEngine(init: () => Promise<EngineStatus>) {
+  const calls: string[] = [];
+  const engine = {
+    init: vi.fn((o: { getTurnstileToken: () => Promise<string> }) => {
+      calls.push("init");
+      expect(typeof o.getTurnstileToken).toBe("function");
+      return init();
+    }),
+    getSettings: vi.fn(async () => {
+      calls.push("getSettings");
+      return {};
+    }),
+    subscribe: async () => 1,
+    unsubscribe: async () => {},
+  };
+  return { engine: engine as unknown as EngineApi, calls, raw: engine };
+}
+
+let nav: NavigateFunction | null = null;
+function Screen({ name }: { name: string }) {
+  const engine = useEngine();
+  const navigate = useNavigate();
+  useEffect(() => {
+    nav = navigate;
+    void engine.getSettings();
+  }, [engine, navigate]);
+  return <h1>{name}</h1>;
+}
+
+function renderShell(engine: EngineApi, url = "/deals", strict = false) {
+  const tree = (
+    <MemoryRouter initialEntries={[url]}>
+      <EngineProvider engine={engine}>
+        <Routes>
+          <Route element={<BareShell />}>
+            <Route path="/setup" element={<Screen name="Setup" />} />
+          </Route>
+          <Route element={<AppShell />}>
+            <Route path="/deals" element={<Screen name="Deals" />} />
+          </Route>
+        </Routes>
+      </EngineProvider>
+    </MemoryRouter>
+  );
+  return render(strict ? <StrictMode>{tree}</StrictMode> : tree);
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  nav = null;
+});
+
+describe("engine start", () => {
+  it("starts the engine once before any screen asks it for data, keeping the shell's navigation", async () => {
+    const d = deferred<EngineStatus>();
+    const { engine, calls, raw } = fakeEngine(() => d.promise);
+    renderShell(engine, "/deals", true);
+    expect(screen.getAllByRole("navigation", { name: "Main" }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("heading", { name: "Deals" })).toBeNull();
+    await act(async () => {});
+    expect(calls).toEqual(["init"]);
+
+    await act(async () => d.resolve(STATUS));
+    expect(await screen.findByRole("heading", { name: "Deals" })).toBeTruthy();
+    expect(calls[0]).toBe("init");
+    expect(calls.slice(1).every((c) => c === "getSettings")).toBe(true);
+
+    // Moving between the setup frame and the app frame does not start it again, nor flash the splash.
+    act(() => nav!("/setup"));
+    expect(screen.getByRole("heading", { name: "Setup" })).toBeTruthy();
+    act(() => nav!("/deals"));
+    expect(screen.getByRole("heading", { name: "Deals" })).toBeTruthy();
+    expect(raw.init).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the loading skeleton only when starting takes a moment", async () => {
+    vi.useFakeTimers();
+    const d = deferred<EngineStatus>();
+    const { engine } = fakeEngine(() => d.promise);
+    renderShell(engine, "/setup");
+    expect(screen.queryByRole("status", { name: "Opening your books" })).toBeNull();
+    act(() => vi.advanceTimersByTime(400));
+    expect(screen.getByRole("status", { name: "Opening your books" })).toBeTruthy();
+    await act(async () => d.resolve(STATUS));
+    expect(screen.getByRole("heading", { name: "Setup" })).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "Opening your books" })).toBeNull();
+  });
+
+  it.each([
+    ["reports a fatal error", () => Promise.resolve({ ...STATUS, ready: false, error: "db_open_failed" })],
+    ["rejects", () => Promise.reject(new Error("boom"))],
+  ])("shows the error card with Reload when init %s", async (_, init) => {
+    const reload = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", { configurable: true, value: { ...original, reload } });
+    try {
+      const { engine, calls } = fakeEngine(init);
+      renderShell(engine);
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toContain("Dog-Ear Deals couldn’t start.");
+      expect(screen.queryByRole("heading", { name: "Deals" })).toBeNull();
+      expect(calls).toEqual(["init"]);
+      fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: original });
+    }
+  });
+
+  it("resumes a Kobo pairing code left waiting before a reload", async () => {
+    // The first session: a code is waiting.
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    } as unknown as Storage;
+    const first = createSampleEngine({ storage, preset: "fresh", speed: 50 });
+    await first.init({ getTurnstileToken: async () => "t" });
+    await first.koboBegin();
+    first.sample.dispose();
+
+    // After the reload: the shell starts the engine, which picks the poll up again.
+    const second = createSampleEngine({ storage, preset: "fresh", speed: 50 });
+    const init = vi.spyOn(second, "init");
+    renderShell(second, "/setup");
+    await screen.findByRole("heading", { name: "Setup" });
+    expect(init).toHaveBeenCalledTimes(1);
+    // The resumed poll hears back from Kobo (the sample pairs after 8 s, here 160 ms); without init it never would.
+    await waitFor(
+      async () => {
+        const kobo = (await second.listConnections()).find((c) => c.provider === "kobo");
+        expect(kobo?.state).toBe("connected");
+      },
+      { timeout: 2000 },
+    );
+    second.sample.dispose();
+  });
+});
