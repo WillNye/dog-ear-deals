@@ -357,7 +357,9 @@ describe("BookCollection revision (refresh in place)", () => {
     vi.fn(async ({ offset, limit }: PageRequest) => ({ items: rows.slice(offset, offset + limit), total: rows.length }));
   const named = (n: number, tag = "") => Array.from({ length: n }, (_, i) => ({ id: `b${i + 1}`, title: `Book ${i + 1}${tag}` }));
 
-  function Live({ fetchPage, mode }: { fetchPage: (r: PageRequest) => Promise<{ items: Item[]; total: number }>; mode: "paged" | "infinite" }) {
+  function Live({
+    fetchPage, mode, phonePageSize,
+  }: { fetchPage: (r: PageRequest) => Promise<{ items: Item[]; total: number }>; mode: "paged" | "infinite"; phonePageSize?: number }) {
     const [revision, setRevision] = useState(0);
     const { setFilters } = useCollectionParams();
     return (
@@ -366,6 +368,7 @@ describe("BookCollection revision (refresh in place)", () => {
         <button onClick={() => setFilters({ format: "ebook" })}>filter via setFilters</button>
         <BookCollection<Item>
           mode={mode}
+          phonePageSize={phonePageSize}
           revision={revision}
           label="Books"
           fetchPage={fetchPage}
@@ -377,10 +380,10 @@ describe("BookCollection revision (refresh in place)", () => {
     );
   }
 
-  function renderLive(url: string, mode: "paged" | "infinite", fetchPage: Parameters<typeof Live>[0]["fetchPage"]) {
+  function renderLive(url: string, mode: "paged" | "infinite", fetchPage: Parameters<typeof Live>[0]["fetchPage"], phonePageSize?: number) {
     return render(
       <MemoryRouter initialEntries={[url]}>
-        <Live fetchPage={fetchPage} mode={mode} />
+        <Live fetchPage={fetchPage} mode={mode} phonePageSize={phonePageSize} />
       </MemoryRouter>,
     );
   }
@@ -549,6 +552,173 @@ describe("BookCollection revision (refresh in place)", () => {
       fireEvent.click(screen.getByText("filter via setFilters"));
       await waitFor(() => expect(lastSearch).toBe("?format=ebook"));
       expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    } finally {
+      rect.mockRestore();
+      scrollTo.mockRestore();
+    }
+  });
+
+  /** A fetchPage whose answers the test hands out (or answers at once from `rows` while `auto` is on). */
+  function controlled() {
+    const held: { req: PageRequest; resolve: (r: { items: Item[]; total: number }) => void; reject: (e: unknown) => void }[] = [];
+    const state = { auto: true };
+    const fetchPage = vi.fn((req: PageRequest) => {
+      if (state.auto) return Promise.resolve({ items: rows.slice(req.offset, req.offset + req.limit), total: rows.length });
+      return new Promise<{ items: Item[]; total: number }>((resolve, reject) => held.push({ req, resolve, reject }));
+    });
+    const answer = (i: number, data: Item[]) =>
+      act(async () => held[i].resolve({ items: data.slice(held[i].req.offset, held[i].req.offset + held[i].req.limit), total: data.length }));
+    return { fetchPage, held, state, answer };
+  }
+
+  it("desktop: a late refresh answer never replaces a newer one", async () => {
+    rows = named(60);
+    const c = controlled();
+    renderLive("/wishlist?page=2&size=24", "paged", c.fetchPage);
+    expect(await screen.findByText("Book 25")).toBeTruthy();
+    c.state.auto = false;
+    fireEvent.click(screen.getByText("bump"));
+    await waitFor(() => expect(c.held).toHaveLength(1));
+    fireEvent.click(screen.getByText("bump"));
+    await waitFor(() => expect(c.held).toHaveLength(2));
+    await c.answer(1, named(60, " (B)"));
+    expect(await screen.findByText("Book 25 (B)")).toBeTruthy();
+    await c.answer(0, named(60, " (A)"));
+    await act(async () => {});
+    expect(screen.getByText("Book 25 (B)")).toBeTruthy();
+    expect(screen.queryByText("Book 25 (A)")).toBeNull();
+  });
+
+  it("desktop: a late error from an older fetch never replaces a newer page", async () => {
+    rows = named(60);
+    const c = controlled();
+    c.state.auto = false;
+    renderLive("/wishlist", "paged", c.fetchPage);
+    await waitFor(() => expect(c.held).toHaveLength(1));
+    fireEvent.click(screen.getByText("bump"));
+    await waitFor(() => expect(c.held).toHaveLength(2));
+    await c.answer(1, named(60, " (new)"));
+    expect(await screen.findByText("Book 1 (new)")).toBeTruthy();
+    await act(async () => c.held[0].reject(new Error("late")));
+    expect(screen.queryByText("We couldn't load these books.")).toBeNull();
+    expect(screen.getByText("Book 1 (new)")).toBeTruthy();
+  });
+
+  it("phone: a late refresh answer never replaces a newer one", async () => {
+    rows = named(10);
+    const c = controlled();
+    renderLive("/wishlist", "infinite", c.fetchPage);
+    expect(await screen.findByText("Book 10")).toBeTruthy();
+    c.state.auto = false;
+    fireEvent.click(screen.getByText("bump"));
+    await waitFor(() => expect(c.held).toHaveLength(1));
+    fireEvent.click(screen.getByText("bump"));
+    await waitFor(() => expect(c.held).toHaveLength(2));
+    await c.answer(1, named(10, " (B)"));
+    expect(await screen.findByText("Book 1 (B)")).toBeTruthy();
+    await c.answer(0, named(10, " (A)"));
+    await act(async () => {});
+    expect(screen.getByText("Book 1 (B)")).toBeTruthy();
+    expect(screen.queryByText("Book 1 (A)")).toBeNull();
+  });
+
+  it("phone: a page load overtaken by a refresh is dropped (answer or error), and loading carries on after", async () => {
+    rows = named(100);
+    const c = controlled();
+    c.state.auto = false;
+    renderLive("/wishlist", "infinite", c.fetchPage);
+    await waitFor(() => expect(c.held).toHaveLength(1));
+    await c.answer(0, rows);
+    await screen.findByText("Book 48");
+    // The next page is on its way when the data changes.
+    await waitFor(() => expect(c.held).toHaveLength(2));
+    expect(c.held[1].req).toEqual({ offset: 48, limit: 48 });
+    fireEvent.click(screen.getByText("bump"));
+    await waitFor(() => expect(c.held).toHaveLength(3));
+    rows = named(100, " (new)");
+    await c.answer(2, rows);
+    expect(await screen.findByText("Book 1 (new)")).toBeTruthy();
+    // The overtaken page fails late: no error card, and the next page is asked for again.
+    await act(async () => c.held[1].reject(new Error("late")));
+    expect(screen.queryByText("We couldn't load more books.")).toBeNull();
+    await waitFor(() => expect(c.held).toHaveLength(4));
+    expect(c.held[3].req).toEqual({ offset: 48, limit: 48 });
+    await c.answer(3, rows);
+    expect(await screen.findByText("Book 49 (new)")).toBeTruthy();
+    expect(screen.queryByText("Book 49")).toBeNull();
+  });
+
+  it("phone: a superseded refresh stops reading", async () => {
+    rows = named(600);
+    const c = controlled();
+    renderLive("/wishlist", "infinite", c.fetchPage, 600);
+    await screen.findByRole("list", { name: "Books" });
+    await waitFor(() => expect(screen.queryAllByRole("status", { name: "Loading more books" })).toHaveLength(0));
+    c.state.auto = false;
+    fireEvent.click(screen.getByText("bump"));
+    await waitFor(() => expect(c.held).toHaveLength(1));
+    await c.answer(0, rows);
+    await waitFor(() => expect(c.held).toHaveLength(2));
+    // This refresh still has rows left to read after its second window.
+    const read = new Set<number>();
+    for (const h of c.held) for (let i = h.req.offset; i < h.req.offset + h.req.limit; i++) read.add(i);
+    expect(read.size).toBeLessThan(600);
+    // A newer refresh starts; the older one's window answers: it reads nothing more.
+    fireEvent.click(screen.getByText("bump"));
+    await waitFor(() => expect(c.held).toHaveLength(3));
+    await c.answer(1, rows);
+    await act(async () => {});
+    expect(c.held).toHaveLength(3);
+  });
+
+  it("phone: a refresh during the very first load reads the first page again", async () => {
+    rows = named(5);
+    const c = controlled();
+    c.state.auto = false;
+    renderLive("/wishlist", "infinite", c.fetchPage);
+    await waitFor(() => expect(c.held).toHaveLength(1));
+    fireEvent.click(screen.getByText("bump"));
+    rows = named(5, " (new)");
+    await c.answer(0, named(5));
+    await waitFor(() => expect(c.held).toHaveLength(2));
+    expect(c.held[1].req).toEqual({ offset: 0, limit: 48 });
+    await c.answer(1, rows);
+    expect(await screen.findByText("Book 1 (new)")).toBeTruthy();
+  });
+
+  it("phone: going back to the top happens once per query change, not on a later remount", async () => {
+    rows = named(252);
+    const fetchPage = serve();
+    function Switch() {
+      const [mode, setMode] = useState<"paged" | "infinite">("infinite");
+      const { setFilters } = useCollectionParams();
+      return (
+        <>
+          <button onClick={() => setFilters({ format: "ebook" })}>filter via setFilters</button>
+          <button onClick={() => setMode((m) => (m === "paged" ? "infinite" : "paged"))}>switch</button>
+          <BookCollection<Item> mode={mode} label="Books" fetchPage={fetchPage} getKey={(b) => b.id} renderItem={(b) => b.title} />
+          <Probe />
+        </>
+      );
+    }
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    try {
+      render(
+        <MemoryRouter initialEntries={["/wishlist"]}>
+          <Switch />
+        </MemoryRouter>,
+      );
+      await screen.findByRole("list", { name: "Books" });
+      rect.mockReturnValue({ top: -3000, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: -3000, toJSON() {} });
+      fireEvent.click(screen.getByText("filter via setFilters"));
+      await waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 0));
+      fireEvent.click(screen.getByText("switch"));
+      await screen.findByText("Book 1");
+      scrollTo.mockClear();
+      fireEvent.click(screen.getByText("switch"));
+      await screen.findByRole("list", { name: "Books" });
+      expect(scrollTo).not.toHaveBeenCalledWith(0, 0);
     } finally {
       rect.mockRestore();
       scrollTo.mockRestore();

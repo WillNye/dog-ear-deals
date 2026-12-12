@@ -60,11 +60,13 @@ export function BookCollection<T>({
   const hasPage = searchParams.has("page");
   const [seenKey, setSeenKey] = useState(key);
   const [resetKey, setResetKey] = useState<string | null>(null);
-  const [queryChanged, setQueryChanged] = useState(false);
+  // The phone list mounted for a new query goes back to the top, once: cleared when that list has mounted, so a later
+  // remount (a resize from desktop) doesn't.
+  const [topKey, setTopKey] = useState<string | null>(null);
   if (seenKey !== key) {
     setSeenKey(key);
     setResetKey(navType !== "POP" && hasPage ? key : null);
-    setQueryChanged(true);
+    setTopKey(navType !== "POP" ? key : null);
   } else if (resetKey !== null && !hasPage) {
     setResetKey(null);
   }
@@ -94,7 +96,8 @@ export function BookCollection<T>({
       pageSize={phonePageSize}
       estimateSize={estimateSize}
       revision={revision}
-      startAtTop={queryChanged && navType !== "POP"}
+      startAtTop={topKey === key}
+      onStartedAtTop={() => setTopKey(null)}
     />
   );
 }

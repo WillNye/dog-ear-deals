@@ -20,6 +20,8 @@ export interface InfiniteCollectionProps<T> extends CollectionCoreProps<T> {
   revision?: number;
   /** Mounted for a new query (not a first visit or Back): if the reader was deep in the old list, go back to the top. */
   startAtTop?: boolean;
+  /** Called once a startAtTop mount has been handled. */
+  onStartedAtTop?: () => void;
 }
 
 const SKELETON_ROWS = 3;
@@ -52,6 +54,7 @@ export function InfiniteCollection<T>({
   cacheKey,
   revision = 0,
   startAtTop = false,
+  onStartedAtTop,
 }: InfiniteCollectionProps<T>) {
   // Restore only on back/forward: a fresh visit (tab bar, link) starts at the top with fresh data.
   const navType = useAppNavigationType();
@@ -98,7 +101,9 @@ export function InfiniteCollection<T>({
         (res) => {
           inflight.current = false;
           setBusy(false);
-          if (gen !== generation.current) return;
+          // Overtaken by a refresh: drop it, and let the load effect ask for this page again from the fresh rows
+          // (otherwise skeleton rows at the end could wait for a scroll that never comes).
+          if (gen !== generation.current) return setSettled((n) => n + 1);
           // An empty page while the total still promises more (items removed between fetches under offset paging,
           // which can also skip or repeat an item) ends the list instead of leaving skeleton rows forever.
           setData((d) =>
@@ -111,7 +116,7 @@ export function InfiniteCollection<T>({
         (err: unknown) => {
           inflight.current = false;
           setBusy(false);
-          if (gen !== generation.current) return;
+          if (gen !== generation.current) return setSettled((n) => n + 1);
           setData((d) => ({ ...d, error: err }));
         },
       );
@@ -128,7 +133,9 @@ export function InfiniteCollection<T>({
 
   // A new query starts at the top when the reader was deep in the old list (its top above the viewport).
   useLayoutEffect(() => {
-    if (!startAtTop || snapshot) return;
+    if (!startAtTop) return;
+    onStartedAtTop?.();
+    if (snapshot) return;
     const top = listRef.current?.getBoundingClientRect().top;
     if (top !== undefined && top < 0) window.scrollTo(0, Math.max(0, top + window.scrollY - 16));
     // On mount only: the list is keyed by its query.
@@ -168,7 +175,12 @@ export function InfiniteCollection<T>({
   const refresh = useCallback(async () => {
     const cur = dataRef.current;
     const loaded = cur.items.length;
-    if (loaded === 0 && cur.total !== 0) return; // still loading, or failed: the load or Try again reads fresh rows
+    if (loaded === 0 && cur.total !== 0) {
+      // The first page is still loading: drop that answer (it may predate the change) and ask again. After an error,
+      // Try again reads fresh rows anyway.
+      if (cur.error === undefined && inflight.current) generation.current++;
+      return;
+    }
     const gen = ++generation.current;
     refreshing.current = true;
     const keyOf = (item: T) => getKeyRef.current(item);
@@ -202,19 +214,21 @@ export function InfiniteCollection<T>({
       const head: T[] = [];
       const tail: T[] = [];
       let total = first.total;
+      // A newer refresh takes over: stop reading as soon as this one is superseded.
       for (let offset = 0; offset < from; offset += MAX_WINDOW) {
         const res = await read(offset, Math.min(MAX_WINDOW, from - offset));
+        if (gen !== generation.current) return;
         head.push(...res.items);
         total = res.total;
       }
       const tailStart = from + Math.min(MAX_WINDOW, to - from);
       for (let offset = tailStart; offset < loaded; offset += MAX_WINDOW) {
         const res = await read(offset, Math.min(MAX_WINDOW, loaded - offset));
+        if (gen !== generation.current) return;
         tail.push(...res.items);
         total = res.total;
         if (res.items.length === 0) break;
       }
-      if (gen !== generation.current) return;
 
       const seen = new Set<string>();
       const items = [...head, ...first.items, ...tail].filter((item) => {

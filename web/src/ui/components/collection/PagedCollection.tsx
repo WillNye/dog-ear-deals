@@ -90,7 +90,10 @@ export function PagedCollection<T>({
           if (live && result) applyRef.current(n, requestKey, result);
         },
         (err: unknown) => {
-          if (live) setLoaded({ key: requestKey, error: err });
+          // Like an answer: an error from a fetch older than what is shown is dropped.
+          if (!live || n < applied.current || requestKey !== currentKey.current) return;
+          applied.current = n;
+          setLoaded({ key: requestKey, error: err });
         },
       );
     return () => {
