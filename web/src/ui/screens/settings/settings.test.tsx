@@ -466,6 +466,39 @@ describe("Data", () => {
     await waitFor(() => expect(path).not.toBe("/settings/data"));
   });
 
+  it("forgets this device's own reminders too, keeping only the theme", async () => {
+    localStorage.setItem("dogear.theme", "dark");
+    localStorage.setItem("dogear.setupChecklist.hidden", "1");
+    localStorage.setItem("dogear.installNudge.dismissed", "1");
+    localStorage.setItem("dogear.setup.later", "kobo");
+    localStorage.setItem("dogear.share.origin", JSON.stringify({ from: "settings", at: Date.now() }));
+    sessionStorage.setItem("dogear.setup.amazonUrl", "https://www.amazon.com/x");
+    renderAt("/settings/data");
+    fireEvent.click(await screen.findByRole("button", { name: "Delete all data…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete all data?" });
+    fireEvent.change(within(dialog).getByLabelText("Type DELETE to confirm"), { target: { value: "DELETE" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete everything" }));
+    await waitFor(() => expect(localStorage.getItem("dogear.setupChecklist.hidden")).toBeNull());
+    expect(localStorage.getItem("dogear.installNudge.dismissed")).toBeNull();
+    expect(localStorage.getItem("dogear.setup.later")).toBeNull();
+    expect(localStorage.getItem("dogear.share.origin")).toBeNull();
+    expect(sessionStorage.getItem("dogear.setup.amazonUrl")).toBeNull();
+    expect(localStorage.getItem("dogear.theme")).toBe("dark");
+    localStorage.removeItem("dogear.theme");
+  });
+
+  it("forgets this device's own reminders after a backup is imported", async () => {
+    const { blob, filename } = await engine.exportBackup();
+    const file = new File([blob], filename, { type: "application/json" });
+    localStorage.setItem("dogear.setupChecklist.hidden", "1");
+    renderAt("/settings/data");
+    fireEvent.change(await screen.findByTestId("backup-file"), { target: { files: [file] } });
+    const dialog = await screen.findByRole("dialog", { name: "Replace everything with this backup?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Replace everything" }));
+    expect(await screen.findByText("Backup imported. Reconnect your stores to check prices.")).toBeTruthy();
+    expect(localStorage.getItem("dogear.setupChecklist.hidden")).toBeNull();
+  });
+
   it("deletes once however many times Enter is pressed", async () => {
     let finish: () => void = () => {};
     const del = vi.spyOn(engine, "deleteAllData").mockImplementation(() => new Promise<void>((r) => (finish = r)));

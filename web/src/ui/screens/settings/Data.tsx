@@ -9,6 +9,7 @@ import d from "./Data.module.css";
 import { clearDraft } from "./draft";
 import { JobNotice, useActiveJob, type ActiveJob } from "./JobGuard";
 import { formatBytes } from "./format";
+import { clearLocalUiState } from "../../engine/localState";
 import { useRegion } from "../../engine/region";
 import s from "./Settings.module.css";
 import { setLastBackup, useLastBackup, usePersistence } from "./storage";
@@ -258,6 +259,8 @@ export function DataPage() {
         onDone={() => {
           setPreview(null);
           clearDraft();
+          void clearLocalUiState();
+          setLastBackup(null);
           toast.show({
             message: "Backup imported. Reconnect your stores to check prices.",
             action: { label: "Reconnect", onAction: () => navigate("/settings/stores") },
@@ -272,6 +275,7 @@ export function DataPage() {
         onDone={() => {
           setDeleteOpen(false);
           clearDraft();
+          void clearLocalUiState();
           setLastBackup(null);
           toast.show({ message: "Everything was deleted from this device." });
           navigate("/", { replace: true });
