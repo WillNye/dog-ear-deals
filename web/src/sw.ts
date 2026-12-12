@@ -4,7 +4,7 @@
  * proxy calls and every cross-origin request go straight to the network.
  */
 import { cleanupOutdatedCaches, precacheAndRoute } from "workbox-precaching";
-import { handleShareTarget, isShareTargetRequest } from "./lab/shareInbox";
+import { handleShareTarget, isShareTargetRequest, sweepShareInbox } from "./lab/shareInbox";
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<string | { url: string; revision: string | null }>;
@@ -15,7 +15,8 @@ self.addEventListener("install", () => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  // Shared addresses nobody read (they can hold a sign-in code) don't outlive their 15 minutes.
+  event.waitUntil(Promise.all([self.clients.claim(), sweepShareInbox(caches, Date.now()).catch(() => {})]));
 });
 
 // Registered before workbox's route so it answers the share POST; everything else falls through.
