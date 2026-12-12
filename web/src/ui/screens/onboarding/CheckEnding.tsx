@@ -96,7 +96,7 @@ function JobEnding({ job, settings, liveDeals, onRetry }: Extract<CheckEndingPro
 
   const gate = useEngineQuery((e) => e.getRunGate(), ["runs", "settings", "connections"]);
   const deals = useEngineQuery(
-    (e) => e.deals({ mode: "latest", sort: "discount", dir: "desc", window: { offset: 0, limit: 200 } }),
+    (e) => e.deals({ mode: "all", sort: "discount", dir: "desc", window: { offset: 0, limit: 200 } }),
     ["prices", "settings", "runs"],
   );
   const library = useEngineQuery((e) => e.librarySummary(), ["library"]);

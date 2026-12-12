@@ -197,6 +197,13 @@ function ProviderCard({
         Needs attention
       </span>
     );
+  else if (pending)
+    side = (
+      <span className={cx(styles.stat, styles.statWarn)}>
+        <Clock aria-hidden="true" />
+        In progress
+      </span>
+    );
   else if (later)
     side = (
       <span className={cx(styles.stat, styles.statLater)}>
