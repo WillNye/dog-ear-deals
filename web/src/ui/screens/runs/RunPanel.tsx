@@ -193,8 +193,8 @@ function useJobView({
             </b>
             <span>
               {formatCount(done)} of {formatCount(total)} retailers done
-              {skipped > 0 ? ` · ${formatCount(skipped)} skipped` : ""}
-              {deals.fresh > 0 ? ` · ${formatCount(deals.fresh)} new` : ""}
+              {skipped > 0 ? ` · ${formatCount(skipped)}\u00a0skipped` : ""}
+              {deals.fresh > 0 ? ` · ${formatCount(deals.fresh)}\u00a0new` : ""}
             </span>
           </div>
           <div className={styles.segs} aria-hidden="true">
