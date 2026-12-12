@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SHARE_INBOX_CACHE, handleShareTarget, isShareTargetRequest, readShareInbox, shareInboxKey } from "./shareInbox";
+import {
+  SHARE_INBOX_CACHE, handleShareTarget, isShareTargetRequest, readShareInbox, shareInboxKey, sweepShareInbox,
+} from "./shareInbox";
 
 const SCOPE = "https://example.test/dog-ear-deals/";
 
@@ -9,10 +11,12 @@ function fakeCaches() {
   const open = vi.fn(async (name: string) => {
     if (!stores.has(name)) stores.set(name, new Map());
     const m = stores.get(name)!;
+    const url = (k: string | Request) => (typeof k === "string" ? k : k.url);
     return {
-      match: async (k: string) => m.get(k)?.clone(),
-      put: async (k: string, r: Response) => void m.set(k, r),
-      delete: async (k: string) => m.delete(k),
+      match: async (k: string | Request) => m.get(url(k))?.clone(),
+      put: async (k: string | Request, r: Response) => void m.set(url(k), r),
+      delete: async (k: string | Request) => m.delete(url(k)),
+      keys: async () => [...m.keys()].map((k) => new Request(k)),
     } as unknown as Cache;
   });
   return { open, stores } as unknown as CacheStorage & { stores: Map<string, Map<string, Response>> };
@@ -56,5 +60,34 @@ describe("share inbox", () => {
   it("readShareInbox ignores entries older than 15 minutes", async () => {
     await handleShareTarget(sharePost({ url: "u" }), caches, SCOPE, Date.now() - 16 * 60 * 1000);
     expect(await readShareInbox(SCOPE)).toBeNull();
+  });
+
+  it("hands the address to exactly one of two readers racing for it", async () => {
+    await handleShareTarget(sharePost({ url: "https://www.amazon.com/ap/maplanding?code=1" }), caches, SCOPE, Date.now());
+    const got = await Promise.all([readShareInbox(SCOPE), readShareInbox(SCOPE), readShareInbox(SCOPE)]);
+    expect(got.filter((g) => g !== null)).toEqual(["https://www.amazon.com/ap/maplanding?code=1"]);
+  });
+
+  it("sweeps entries older than 15 minutes, and keeps fresh ones", async () => {
+    const now = Date.now();
+    await handleShareTarget(sharePost({ url: "old" }), caches, SCOPE, now - 16 * 60 * 1000);
+    await sweepShareInbox(caches, now);
+    expect(caches.stores.get(SHARE_INBOX_CACHE)!.size).toBe(0);
+    await handleShareTarget(sharePost({ url: "fresh" }), caches, SCOPE, now);
+    await sweepShareInbox(caches, now + 60_000);
+    expect(caches.stores.get(SHARE_INBOX_CACHE)!.size).toBe(1);
+    // Unreadable entries go too.
+    await caches.stores.get(SHARE_INBOX_CACHE)!.set("https://example.test/dog-ear-deals/other", new Response("junk"));
+    await sweepShareInbox(caches, now);
+    expect([...caches.stores.get(SHARE_INBOX_CACHE)!.keys()]).toEqual([shareInboxKey(SCOPE)]);
+  });
+
+  it("sweeps stale entries on every share POST", async () => {
+    const now = Date.now();
+    const stale = "https://example.test/dog-ear-deals/__old";
+    const store = new Map<string, Response>([[stale, new Response(JSON.stringify({ shared: "x", at: now - 20 * 60 * 1000 }))]]);
+    caches.stores.set(SHARE_INBOX_CACHE, store);
+    await handleShareTarget(sharePost({ url: "new" }), caches, SCOPE, now);
+    expect([...store.keys()]).toEqual([shareInboxKey(SCOPE)]);
   });
 });

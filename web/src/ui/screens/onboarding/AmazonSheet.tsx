@@ -1,5 +1,5 @@
 import { ArrowUpRight, Check, Clipboard, Clock, Plus, Smartphone, TriangleAlert } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ConnectionView } from "../../../engine/api";
 import { Button, ErrorCard, Sheet, cx } from "../../components";
 import { useEngine } from "../../engine/provider";
@@ -159,6 +159,20 @@ export function AmazonSheet({
   useEffect(() => {
     completeRef.current = complete;
   });
+  // Both ways in (the share landing and coming back to the installed app) take the shared address through this one
+  // reader. It runs one at a time, until the sign-in it starts has answered; and readShareInbox hands an entry to one
+  // caller only. So a single-use code is never submitted twice.
+  const taking = useRef<Promise<void> | null>(null);
+  const takeShared = useCallback((): Promise<void> => {
+    taking.current ??= readShareInbox()
+      .then((text) => (text ? completeRef.current(text) : undefined))
+      .catch(() => {})
+      .finally(() => {
+        taking.current = null;
+      });
+    return taking.current;
+  }, []);
+
   // Sent here by the share sheet: read what was shared, once.
   const sharedRead = useRef(false);
   const onSharedReadRef = useRef(onSharedRead);
@@ -169,26 +183,18 @@ export function AmazonSheet({
     if (!open || !fromShare || sharedRead.current) return;
     sharedRead.current = true;
     onSharedReadRef.current?.();
-    void readShareInbox()
-      .then((text) => {
-        if (text) void completeRef.current(text);
-      })
-      .catch(() => {});
-  }, [open, fromShare]);
+    void takeShared();
+  }, [open, fromShare, takeShared]);
   useEffect(() => {
     if (!open || stage !== "return" || !android || !isStandalone()) return;
     const check = () => {
       if (document.visibilityState !== "visible") return;
-      void readShareInbox()
-        .then((text) => {
-          if (text) void completeRef.current(text);
-        })
-        .catch(() => {});
+      void takeShared();
     };
     check();
     document.addEventListener("visibilitychange", check);
     return () => document.removeEventListener("visibilitychange", check);
-  }, [open, stage, android]);
+  }, [open, stage, android, takeShared]);
 
   const close = (o: boolean) => {
     if (!o) {

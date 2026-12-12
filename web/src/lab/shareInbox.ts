@@ -43,6 +43,7 @@ export async function handleShareTarget(
   } catch {
     // Not form data: store nothing useful; the sign-in sheet then waits for Continue or a paste as usual.
   }
+  await sweepShareInbox(cacheStorage, now);
   const cache = await cacheStorage.open(SHARE_INBOX_CACHE);
   await cache.put(
     shareInboxKey(scope),
@@ -56,14 +57,18 @@ function pageScope(): string {
   return new URL(import.meta.env.BASE_URL, location.origin).href;
 }
 
-/** Reads and deletes the inbox entry. Returns null when there is none, it is stale, or Cache Storage is missing. */
+/**
+ * Takes the inbox entry: reads and deletes it. Returns null when there is none, it is stale, Cache Storage is missing,
+ * or another reader took it first. Only the caller whose delete removed the entry gets the address, so two readers
+ * racing (the share landing and the visibility check) never both submit the same single-use sign-in code.
+ */
 export async function readShareInbox(scope: string = pageScope()): Promise<string | null> {
   if (typeof caches === "undefined") return null;
   const cache = await caches.open(SHARE_INBOX_CACHE);
   const key = shareInboxKey(scope);
   const res = await cache.match(key);
   if (!res) return null;
-  await cache.delete(key);
+  if (!(await cache.delete(key))) return null;
   try {
     const { shared, at } = (await res.json()) as { shared?: unknown; at?: unknown };
     if (typeof shared !== "string" || !shared || typeof at !== "number") return null;
@@ -71,6 +76,25 @@ export async function readShareInbox(scope: string = pageScope()): Promise<strin
     return shared;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Deletes inbox entries older than 15 minutes, or unreadable. The entry can hold an Amazon sign-in code, so it must not
+ * linger when nothing reads it (setup never opened, the app failed to start). The service worker sweeps on activate and
+ * on every share POST.
+ */
+export async function sweepShareInbox(cacheStorage: CacheStorage, now: number): Promise<void> {
+  const cache = await cacheStorage.open(SHARE_INBOX_CACHE);
+  for (const req of await cache.keys()) {
+    const res = await cache.match(req);
+    let at: unknown;
+    try {
+      at = res ? ((await res.json()) as { at?: unknown }).at : null;
+    } catch {
+      at = null;
+    }
+    if (typeof at !== "number" || now - at > INBOX_TTL_MS) await cache.delete(req);
   }
 }
 

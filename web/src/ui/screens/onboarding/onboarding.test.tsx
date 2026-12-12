@@ -289,6 +289,7 @@ describe("connect", () => {
       match: vi.fn(async (k: string) => entries.get(k)?.clone()),
       put: async (k: string, r: Response) => void entries.set(k, r),
       delete: async (k: string) => entries.delete(k),
+      keys: async () => [...entries.keys()].map((k) => new Request(k)),
     };
     vi.stubGlobal("caches", { open: async () => cache, delete: async () => true });
     try {
@@ -304,12 +305,76 @@ describe("connect", () => {
       renderAt("/setup/connect?connect=amazon&share=1");
       await waitFor(() => expect(where()).toBe("/setup/connect"), SLOW);
       expect(await screen.findByText("Amazon connected")).toBeTruthy();
+      // One read (the POST's sweep found nothing to look at, the inbox being empty then).
       expect(cache.match).toHaveBeenCalledTimes(1);
       expect(entries.size).toBe(0);
     } finally {
       vi.unstubAllGlobals();
     }
   }, 10_000);
+
+  it("on the installed Android app, the share landing and the visibility check submit the shared code once", async () => {
+    const { handleShareTarget } = await import("../../../lab/shareInbox");
+    const entries = new Map<string, Response>();
+    // Cache Storage is slow enough that the second reader's match lands before the first reader's delete.
+    const cache = {
+      match: async (k: string) => {
+        const hit = entries.get(k)?.clone();
+        await new Promise((r) => setTimeout(r, 40));
+        return hit;
+      },
+      put: async (k: string, r: Response) => void entries.set(k, r),
+      delete: async (k: string) => entries.delete(k),
+      keys: async () => [...entries.keys()].map((k) => new Request(k)),
+    };
+    vi.stubGlobal("caches", { open: async () => cache, delete: async () => true });
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Linux; Android 14) Chrome/131 Mobile");
+    Object.defineProperty(navigator, "standalone", { configurable: true, value: true });
+    try {
+      const scope = new URL(import.meta.env.BASE_URL, location.origin).href;
+      const form = new FormData();
+      form.set("url", "https://www.amazon.com/ap/maplanding?openid.oa2.authorization_code=ANxyz");
+      await handleShareTarget(new Request(scope + "share-target", { method: "POST", body: form }), caches as CacheStorage, scope, Date.now());
+
+      let connected = false;
+      // Connections answer late, so the sheet opens on "intro" (the share read starts) and then moves to "return"
+      // (the visibility check reads at once).
+      let answer!: () => void;
+      const late = new Promise<void>((r) => (answer = r));
+      const amazon = (): ConnectionView => ({
+        ...conn("amazon"),
+        state: connected ? "connected" : "disconnected",
+        pending: connected ? null : { kind: "amazon", expiresAt: Date.now() + 10 * 60_000 },
+      });
+      const amazonComplete = vi.fn(async () => {
+        await new Promise((r) => setTimeout(r, 30));
+        connected = true;
+        return { ok: true as const, connection: amazon() };
+      });
+      const engine = fakeEngine({
+        getSettings: async () => settings({ trackedRetailers: ["audible"] }),
+        listConnections: async () => {
+          await late;
+          return [amazon()];
+        },
+        amazonComplete,
+      });
+      renderAt("/setup/connect?connect=amazon&share=1", { engine });
+      await screen.findByRole("dialog");
+      await act(async () => answer());
+      await waitFor(() => expect(amazonComplete).toHaveBeenCalled());
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange"));
+        await new Promise((r) => setTimeout(r, 100));
+      });
+      expect(amazonComplete).toHaveBeenCalledTimes(1);
+      expect(entries.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+      delete (navigator as { standalone?: boolean }).standalone;
+    }
+  });
 
   it("offers a new Kobo code once the old one expires", async () => {
     const koboBegin = vi.fn(async () => ({ ok: true as const, code: "AB12CD", activationUrl: "https://www.kobo.com/activate", expiresAt: Date.now() - 1 }));
