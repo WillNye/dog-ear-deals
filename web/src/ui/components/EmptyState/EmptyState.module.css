@@ -1,4 +1,4 @@
-/* A faint ruled catalog card with a red header rule and a punch hole. */
+/* A faint ruled catalog card with a red header rule. (No punch hole: under the content it read as a stray dot.) */
 .catalog {
   position: relative;
   border-radius: 16px;
@@ -7,19 +7,6 @@
     repeating-linear-gradient(transparent 0 23px, var(--rule) 23px 24px) 0 40px / 100% 100% no-repeat,
     linear-gradient(rgba(194, 65, 12, 0.4), rgba(194, 65, 12, 0.4)) 0 35px / 100% 1px no-repeat,
     var(--paper);
-}
-
-.catalog::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: 10px;
-  width: 12px;
-  height: 12px;
-  margin-left: -6px;
-  border-radius: 50%;
-  background: var(--punch);
-  box-shadow: inset 0 1px 2px rgba(27, 36, 64, 0.25);
 }
 
 .onSurface {
