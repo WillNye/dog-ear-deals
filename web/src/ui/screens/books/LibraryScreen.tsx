@@ -158,6 +158,7 @@ export function LibraryScreen() {
           authors={b.authors}
           coverUrl={b.imageUrl}
           bookKey={encodeBookKey(b)}
+          linkFormat={b.format}
           format={b.format}
           badges={
             <span className={styles.cn} aria-label={`Shelf ${cn.shelf} ${cn.mark}`}>

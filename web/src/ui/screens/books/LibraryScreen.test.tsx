@@ -120,6 +120,8 @@ describe("LibraryScreen", () => {
     });
     renderScreen(<LibraryScreen />, engine, "/library?store=audible");
     expect(await screen.findByRole("heading", { name: "Field Guide to Small Hours" })).toBeTruthy();
+    // An owned audiobook opens its details on the audiobook.
+    expect(screen.getByRole("link", { name: "Field Guide to Small Hours" }).getAttribute("href")).toMatch(/\?format=audiobook$/);
     act(() =>
       engine.emit({
         type: "job",

@@ -64,6 +64,11 @@ describe("BookCard", () => {
     expect(screen.getByTestId("where").textContent).toBe("/book/b%207|/deals");
   });
 
+  it("opens book details on the card's format when given one", () => {
+    inRouter(<BookCard title="Salt & Static" authors="J. R. Whitlock" bookKey="b7" format="audiobook" linkFormat="audiobook" />);
+    expect(screen.getByRole("link", { name: "Salt & Static" }).getAttribute("href")).toBe("/book/b7?format=audiobook");
+  });
+
   it("calls onOpen and keeps footer controls separately clickable", () => {
     const onOpen = vi.fn();
     const onMute = vi.fn();

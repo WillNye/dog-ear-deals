@@ -43,6 +43,8 @@ export interface BookCardProps {
   footer?: ReactNode;
   /** Opens book details as a sheet over the current screen (the title becomes the card's link). */
   bookKey?: string;
+  /** With bookKey: open the details on this format (an owned audiobook opens on the audiobook). */
+  linkFormat?: BookFormat;
   /** Alternative to bookKey: the title becomes a button calling this. */
   onOpen?: () => void;
   /** Greyed out (muted books). */
@@ -86,18 +88,20 @@ function Title({
   title,
   level,
   bookKey,
+  linkFormat,
   onOpen,
 }: {
   title: string;
   level: 2 | 3 | 4;
   bookKey?: string;
+  linkFormat?: BookFormat;
   onOpen?: () => void;
 }) {
   const H = `h${level}` as "h3";
   let inner: ReactNode = title;
   if (bookKey !== undefined) {
     inner = (
-      <BookLink bookKey={bookKey} className={styles.open}>
+      <BookLink bookKey={bookKey} format={linkFormat} className={styles.open}>
         {title}
       </BookLink>
     );
@@ -124,6 +128,7 @@ export function BookCard({
   meta,
   footer,
   bookKey,
+  linkFormat,
   onOpen,
   muted,
   animateIn,
@@ -137,7 +142,7 @@ export function BookCard({
       {badges}
     </div>
   );
-  const heading = <Title title={title} level={headingLevel} bookKey={bookKey} onOpen={onOpen} />;
+  const heading = <Title title={title} level={headingLevel} bookKey={bookKey} linkFormat={linkFormat} onOpen={onOpen} />;
   const metaEl = meta && <div className={cx(styles.metaSlot, styles.above)}>{meta}</div>;
 
   if (mode === "grid") {
