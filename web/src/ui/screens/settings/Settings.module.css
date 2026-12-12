@@ -1,0 +1,689 @@
+/* Settings: layout (phone stack, desktop sidebar), grouped lists, headers, the unsaved-changes bar and panel.
+   Ported from folded-screens-settings.html. */
+
+/* ---------- layout ---------- */
+.layout {
+  min-width: 0;
+}
+
+.main {
+  min-width: 0;
+}
+
+/* Room for the floating save bar above the tab bar. */
+.withBar {
+  padding-bottom: 84px;
+}
+
+.side {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .layout {
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr);
+    gap: 40px;
+    padding-top: 32px;
+    align-items: start;
+  }
+
+  .withBar {
+    padding-bottom: 0;
+  }
+
+  .side {
+    display: block;
+    position: sticky;
+    top: calc(var(--topnav-h) + 24px);
+  }
+}
+
+.sideTitle {
+  font: 800 54px/0.92 var(--disp);
+  letter-spacing: -0.05em;
+}
+
+.sideSub {
+  font: 500 14px/1.45 var(--ui);
+  color: var(--muted);
+  margin-top: 12px;
+}
+
+.snav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 24px;
+}
+
+.snavLink {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: 0px;
+  --fc: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font: 600 15px/1 var(--ui);
+  white-space: nowrap;
+  color: var(--muted);
+  text-decoration: none;
+  outline-offset: -2px;
+}
+
+.snavLink svg {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+
+.snavLink:hover {
+  color: var(--text);
+  background: var(--sunk);
+}
+
+.snavLink[aria-current="page"] {
+  --fold-size: 13px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 700;
+  padding-right: 20px;
+}
+
+.snavCount {
+  flex: none;
+  margin-left: auto;
+  font: 700 11.5px/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.snavDot {
+  flex: none;
+  margin-left: auto;
+  margin-right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 106, 26, 0.2);
+}
+
+.sfoot {
+  margin-top: 20px;
+  padding-top: 18px;
+  display: flex;
+  gap: 10px;
+  font: 500 12.5px/1.45 var(--ui);
+  color: var(--muted);
+  background: linear-gradient(90deg, var(--hair) 0 5px, transparent 5px 9px) 0 0 / 9px 1px repeat-x;
+}
+
+.sfoot svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 1px;
+  color: var(--text);
+}
+
+/* ---------- headers ---------- */
+.back {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin: 0 0 0 -8px;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  padding-right: 8px;
+  font: 600 16px/1 var(--ui);
+  color: var(--accent-text);
+  text-decoration: none;
+  border-radius: 10px;
+}
+
+.backLink svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2.4;
+}
+
+.backPill {
+  flex: none;
+  max-width: 62%;
+}
+
+.sectionTitle {
+  font: 800 34px/1 var(--disp);
+  letter-spacing: -0.045em;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.sectionLede {
+  font: 500 14px/1.45 var(--ui);
+  color: var(--muted);
+  margin-top: 8px;
+  max-width: 60ch;
+}
+
+.sectionHead {
+  margin-bottom: 14px;
+}
+
+@media (min-width: 900px) {
+  .sectionHead {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 18px;
+  }
+
+  .sectionTitle {
+    font-size: 27px;
+    letter-spacing: -0.04em;
+  }
+
+  .sectionLede {
+    font-size: 13.5px;
+    margin-top: 7px;
+  }
+}
+
+/* ---------- grouped list ---------- */
+.glbl {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 22px 4px 9px;
+  font: 700 11.5px/1 var(--ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.glbl em {
+  font-style: normal;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+  color: var(--faint);
+}
+
+.glblDanger {
+  color: var(--accent-text);
+}
+
+.fw {
+  filter: var(--card-shadow);
+  min-width: 0;
+}
+
+.grp {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: 18px;
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  overflow: hidden;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 14px 8px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  font: inherit;
+  outline-offset: -2px;
+}
+
+.row + .row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 56px;
+  right: 0;
+  border-top: 1px solid var(--hair);
+}
+
+a.row,
+button.row {
+  cursor: pointer;
+}
+
+a.row:hover,
+button.row:hover:not(:disabled) {
+  background: var(--paper);
+}
+
+button.row:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.ri {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--sunk);
+  flex: none;
+  color: var(--text);
+}
+
+.ri svg {
+  width: 18px;
+  height: 18px;
+}
+
+.rt {
+  flex: 1;
+  min-width: 0;
+}
+
+.rt > b {
+  display: block;
+  font: 600 15.5px/1.2 var(--ui);
+}
+
+.rt > span {
+  display: block;
+  font: 500 12.5px/1.3 var(--ui);
+  color: var(--muted);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rtWrap > span {
+  white-space: normal;
+}
+
+.rv {
+  font: 500 14px/1 var(--ui);
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+.cv {
+  color: var(--faint);
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.4;
+  flex: none;
+}
+
+.badge {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: 7px;
+  --fc: var(--ember);
+  flex: none;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 9px 0 8px;
+  border-radius: 6px;
+  background: var(--accent);
+  font: 800 11.5px/22px var(--ui);
+  text-align: center;
+  color: var(--on-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.themeRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px 12px 12px;
+}
+
+.themeRow .rt {
+  min-width: 140px;
+}
+
+.themeSeg {
+  flex: none;
+  width: 100%;
+}
+
+@media (min-width: 900px) {
+  .themeSeg {
+    width: 260px;
+  }
+
+  /* Desktop overview: a readable column, not the full content width. */
+  .overview {
+    max-width: 760px;
+  }
+}
+
+/* ---------- summary card ---------- */
+.sumc {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: 22px;
+  --fc: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 22px 14px 14px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+}
+
+.stack {
+  position: relative;
+  width: 64px;
+  height: 58px;
+  flex: none;
+}
+
+.stack > * {
+  position: absolute;
+  bottom: 0;
+}
+
+.blankCover {
+  display: block;
+  width: 34px;
+  height: 51px;
+  border-radius: var(--r-cover);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge), 0 1px 2px var(--lift);
+}
+
+.sumc .sumTitle {
+  display: block;
+  font: 800 19px/1.15 var(--disp);
+  letter-spacing: -0.03em;
+}
+
+.sumc .sumSub {
+  display: block;
+  font: 500 12.5px/1.4 var(--ui);
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+/* ---------- notes and relay strip ---------- */
+.fnote {
+  display: flex;
+  gap: 8px;
+  font: 500 12.5px/1.45 var(--ui);
+  color: var(--muted);
+  margin: 10px 4px 0;
+}
+
+.fnote svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin-top: 2px;
+}
+
+.fnote b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.relay {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--ink-soft);
+  font: 500 13px/1.45 var(--ui);
+  color: var(--text);
+}
+
+.relay b {
+  font-weight: 700;
+}
+
+.relayIcon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.relayIcon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.linkBtn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -12px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: 700 13px/1.3 var(--ui);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* ---------- unsaved changes ---------- */
+.sbw {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 18px);
+  z-index: 45;
+  max-width: 560px;
+  margin: 0 auto;
+  filter: drop-shadow(0 2px 3px rgba(27, 36, 64, 0.18)) drop-shadow(0 12px 20px rgba(27, 36, 64, 0.25));
+}
+
+@media (min-width: 900px) {
+  .sbw {
+    display: none;
+  }
+}
+
+.savebar {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: 14px;
+  --fc: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 8px 16px;
+  border-radius: 14px;
+  background: var(--toast-bg);
+  color: #f7f5f0;
+}
+
+.sbt {
+  flex: 1;
+  min-width: 0;
+  font: 500 13.5px/1.35 var(--ui);
+  color: #c9ccd8;
+}
+
+.sbt b {
+  display: block;
+  color: #f7f5f0;
+  font-weight: 700;
+}
+
+.savebar .ghostOnInk {
+  color: #f7f5f0;
+  padding: 0 12px;
+}
+
+.savebar .ghostOnInk:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ssave {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: 20px;
+  --fc: var(--accent);
+  margin-top: 22px;
+  padding: 14px 16px 14px 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+.ssaveTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 700 14.5px/1.2 var(--ui);
+}
+
+.sdot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 106, 26, 0.2);
+  flex: none;
+}
+
+.ssave ul {
+  list-style: none;
+  margin: 9px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ssave li {
+  position: relative;
+  padding-left: 17px;
+  font: 500 12.5px/1.35 var(--ui);
+  color: var(--muted);
+}
+
+.ssave li::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 8px;
+  width: 6px;
+  height: 1.5px;
+  background: var(--faint);
+}
+
+.ssaveActions {
+  display: flex;
+  gap: 6px;
+  margin-top: 13px;
+}
+
+.blocked {
+  margin-top: 10px;
+  font: 600 12.5px/1.35 var(--ui);
+  color: var(--accent-text);
+}
+
+/* ---------- confirm sheet lists ---------- */
+.consequences {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.consequence {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--sunk);
+  font: 500 14px/1.45 var(--ui);
+}
+
+.consequence svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent-text);
+}
+
+.consequence b {
+  display: block;
+  font-weight: 700;
+}
+
+.consequence span {
+  color: var(--muted);
+}
+
+.sheetActions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.sheetActions > * {
+  flex: 1 1 auto;
+}
+
+@media (min-width: 900px) {
+  .sheetActions > * {
+    flex: 0 0 auto;
+  }
+}
+
+/* ---------- loading ---------- */
+.skelGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+.stackGap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
