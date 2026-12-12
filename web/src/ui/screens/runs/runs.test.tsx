@@ -200,6 +200,15 @@ describe("RunStatusProvider and the run panel", () => {
     expect(await screen.findByRole("button", { name: "Ready to check" })).toBeTruthy();
   });
 
+  it.each(["open_elsewhere", "db_open_failed"])("shows no pill when the engine couldn't start (%s)", async (error) => {
+    const init = vi.fn(async () => ({ ready: false, driver: "memory", schemaVersion: 1, proxyDisabled: false, job: null, error }));
+    const { engine } = fakeRunEngine({ init } as Partial<EngineApi>);
+    renderWith(engine);
+    await waitFor(() => expect(init).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByText("Ready to check")).toBeNull());
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("offers Retry for a store that didn't answer, in the Deals banner's words", async () => {
     const { engine, emit, listeners } = fakeRunEngine();
     await renderLive(engine, listeners);

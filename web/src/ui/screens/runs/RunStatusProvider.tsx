@@ -13,11 +13,14 @@ import { announcementsFor, dealsSoFar, INITIAL_JOB_STATE, jobReducer, pillStatus
 /**
  * Feeds the header run pill from the engine and owns the run panel (a sheet on phone, a dialog on desktop).
  * Mounted by the app shell around the whole frame, so it mounts before the engine has started: nothing here calls
- * the engine until useEngineStart() reports "ready" (the pill shows "Ready to check" and isn't clickable until then).
+ * the engine until useEngineStart() reports "ready" (the pill shows "Ready to check" and isn't clickable until then;
+ * a start that failed hides the pill).
  * (Page visibility, the wake lock and the warning before closing mid-check belong to every frame: shell/EngineLifecycle.)
  */
 export function RunStatusProvider({ children }: { children: ReactNode }) {
-  const started = useEngineStart().status === "ready";
+  const startStatus = useEngineStart().status;
+  const started = startStatus === "ready";
+  const failed = startStatus === "failed";
   const [jobs, dispatch] = useReducer(jobReducer, INITIAL_JOB_STATE);
   const [gate, setGate] = useState<RunGate | null>(null);
   const [paused, setPaused] = useState(false);
@@ -60,8 +63,8 @@ export function RunStatusProvider({ children }: { children: ReactNode }) {
   const openPanel = useCallback(() => setOpen(true), []);
   const statusKey = JSON.stringify(pillStatus(jobs.job, gate, paused, now));
   const value = useMemo<RunStatusValue>(
-    () => ({ status: JSON.parse(statusKey) as RunStatus, openPanel: started ? openPanel : undefined }),
-    [statusKey, openPanel, started],
+    () => ({ status: JSON.parse(statusKey) as RunStatus, openPanel: started ? openPanel : undefined, hidden: failed }),
+    [statusKey, openPanel, started, failed],
   );
 
   return (

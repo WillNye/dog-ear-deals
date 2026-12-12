@@ -6,6 +6,9 @@ export interface RunStatusValue {
   status: RunStatus;
   /** Opens the run panel. When absent the header pill is not clickable. */
   openPanel?: () => void;
+  /** No pill at all: the engine couldn't start (open in another tab, a database that won't open), so there is no run
+   *  state to show, and "Ready to check" would be untrue. */
+  hidden?: boolean;
 }
 
 /** Static default until the engine has started (screens/runs exports the provider the shell mounts). */
