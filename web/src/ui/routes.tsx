@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { backgroundOf } from "./components/bookLink";
 import { NavTypeContext } from "./components/navigationType";
@@ -9,7 +9,7 @@ import { DealsScreen } from "./screens/deals";
 import { HomeRedirect } from "./screens/onboarding/HomeRedirect";
 import { AppShell, BareShell } from "./shell/AppShell";
 import { BookSheet } from "./shell/BookSheet";
-import { Splash } from "./shell/EngineStart";
+import { listenForStaleChunks, Load } from "./shell/LoadBoundary";
 import { ShareLanding } from "./shell/ShareLanding";
 import { useEngineStart } from "./engine/start";
 
@@ -22,10 +22,6 @@ const SettingsScreen = lazy(() => import("./screens/settings").then((m) => ({ de
 const ListsScreen = lazy(() => import("./screens/lists").then((m) => ({ default: m.ListsScreen })));
 const RunsScreen = lazy(() => import("./screens/runs/RunsPage").then((m) => ({ default: m.RunsPage })));
 const LabPage = lazy(() => import("../lab/LabPage"));
-
-function Load({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<Splash />}>{children}</Suspense>;
-}
 
 // Dev-only: the constant check lets production builds drop the gallery entirely.
 const Gallery = import.meta.env.DEV ? lazy(() => import("./gallery/Gallery")) : null;
@@ -44,6 +40,8 @@ export function AppRoutes() {
   const location = useLocation();
   const navType = useNavigationType();
   const background = backgroundOf(location);
+  // A deploy while this tab stayed open removes the old version's lazy chunks: reload once to get the new one.
+  useEffect(() => listenForStaleChunks(), []);
   return (
     <NavTypeContext.Provider value={navType}>
       <ToastProvider>

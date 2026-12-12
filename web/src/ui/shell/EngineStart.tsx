@@ -19,7 +19,8 @@ export function Splash() {
   return show ? <Skeleton count={3} label="Opening your books" /> : null;
 }
 
-function StartFailed() {
+/** The couldn't-start card with Reload: a failed or fatal engine start, or a screen whose code didn't load. */
+export function StartFailed() {
   return (
     <ErrorCard
       title="Dog-Ear Deals couldn’t start."
