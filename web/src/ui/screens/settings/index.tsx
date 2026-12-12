@@ -2,7 +2,7 @@ import { BookMarked, Database, Globe, Info, LayoutGrid, Lock, Percent, Store } f
 import type { ReactNode } from "react";
 import { Navigate, NavLink, Outlet, Route, Routes } from "react-router-dom";
 import { cx, useIsDesktop } from "../../components";
-import { AboutPage } from "./About";
+import { AboutPage, PrivacyPage } from "./About";
 import { SettingsDataProvider, useSettingsData } from "./context";
 import { CriteriaPage } from "./Criteria";
 import { DataPage } from "./Data";
@@ -27,6 +27,7 @@ export function SettingsScreen() {
           <Route path="region" element={<RegionPage />} />
           <Route path="data" element={<DataPage />} />
           <Route path="about" element={<AboutPage />} />
+          <Route path="about/privacy" element={<PrivacyPage />} />
           <Route path="*" element={<Navigate to="/settings" replace />} />
         </Route>
       </Routes>

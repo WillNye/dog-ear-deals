@@ -18,7 +18,8 @@ export interface Query<T> {
  */
 export function useEngineQuery<T>(load: (e: EngineApi) => Promise<T>, topics: readonly DataTopic[], key = ""): Query<T> {
   const engine = useEngine();
-  const [state, setState] = useState<{ data: T | undefined; error: unknown }>({ data: undefined, error: null });
+  // Each answer remembers the key it was loaded for: a new key never shows the previous key's data or error.
+  const [state, setState] = useState<{ data: T | undefined; error: unknown; key: string }>({ data: undefined, error: null, key });
   const [tick, setTick] = useState(0);
   const revision = useEngineRefresh(topics);
   const loadRef = useRef(load);
@@ -31,10 +32,12 @@ export function useEngineQuery<T>(load: (e: EngineApi) => Promise<T>, topics: re
       .then(() => loadRef.current(engine))
       .then(
         (data) => {
-          if (alive) setState({ data, error: null });
+          if (alive) setState({ data, error: null, key });
         },
         (error: unknown) => {
-          if (alive) setState((s) => ({ data: s.data, error: s.data === undefined ? error ?? new Error("failed") : null }));
+          if (!alive) return;
+          // A failed refetch keeps the data already shown; a failed first load (for this key) reports the error.
+          setState((s) => (s.key === key && s.data !== undefined ? s : { data: undefined, error: error ?? new Error("failed"), key }));
         },
       );
     return () => {
@@ -42,8 +45,10 @@ export function useEngineQuery<T>(load: (e: EngineApi) => Promise<T>, topics: re
     };
   }, [engine, tick, revision, key]);
   const reload = useCallback(() => {
-    setState((s) => ({ data: s.data, error: null }));
+    setState((s) => ({ ...s, error: null }));
     setTick((v) => v + 1);
   }, []);
-  return { data: state.data, error: state.error, loading: state.data === undefined && !state.error, reload };
+  const data = state.key === key ? state.data : undefined;
+  const error = state.key === key ? state.error : null;
+  return { data, error, loading: data === undefined && !error, reload };
 }

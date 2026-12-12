@@ -1,8 +1,8 @@
-import { ArrowUpRight, BadgeCheck, Code, Coins, EyeOff, FileText, KeyRound, Lock, Network } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, Code, Coins, EyeOff, FileText, KeyRound, Lock, Network, Trash2 } from "lucide-react";
 import { Wordmark } from "../../components";
 import s from "./Settings.module.css";
 import { formatDate } from "./format";
-import { Group, GroupLabel, LoadError, LoadingGroups, RowStatic, SectionHeader } from "./ui";
+import { Group, GroupLabel, LoadError, LoadingGroups, RowLink, RowStatic, SectionHeader } from "./ui";
 import { useEngineQuery } from "./useEngineData";
 
 export const SOURCE_URL = "https://github.com/WillNye/dog-ear-deals";
@@ -50,10 +50,7 @@ export function AboutPage() {
 
       <GroupLabel>Privacy</GroupLabel>
       <Group>
-        <RowStatic icon={<Lock />} title="No account" wrapSub sub="Your lists, deals and sign-ins stay in this browser." />
-        <RowStatic icon={<FileText />} title="Exports stay here" wrapSub sub="Reading-app files are read on this device, never uploaded or kept." />
-        <RowStatic icon={<KeyRound />} title="Sign-ins never logged" wrapSub sub="They pass through our relay to the store, and are never stored or logged." />
-        <RowStatic icon={<EyeOff />} title="No cloud copy" wrapSub sub="Backups are files you keep. They leave out your sign-ins." />
+        <RowLink to="/settings/about/privacy" icon={<Lock />} title="Privacy" sub="What stays on this device, and what we never keep" />
       </Group>
 
       <GroupLabel>Source code</GroupLabel>
@@ -69,6 +66,44 @@ export function AboutPage() {
           <ArrowUpRight className={s.cv} aria-hidden="true" />
           <span className="visually-hidden">(opens in a new tab)</span>
         </a>
+      </Group>
+    </div>
+  );
+}
+
+/** Privacy (spec §8.7.6): the short version, in plain words. */
+export function PrivacyPage() {
+  return (
+    <div style={{ maxWidth: 640 }}>
+      <SectionHeader
+        title="Privacy"
+        lede="Dog-Ear Deals has no accounts and no cloud copy. Here's what that means."
+        back={{ to: "/settings/about", label: "About" }}
+      />
+      <GroupLabel>On this device</GroupLabel>
+      <Group>
+        <RowStatic icon={<Lock />} title="No account" wrapSub sub="Your lists, deals and sign-ins stay in this browser." />
+        <RowStatic icon={<FileText />} title="Exports stay here" wrapSub sub="Reading-app files are read on this device, never uploaded or kept." />
+        <RowStatic icon={<EyeOff />} title="No cloud copy" wrapSub sub="Backups are files you keep. They leave out your sign-ins." />
+      </Group>
+      <GroupLabel>When we check prices</GroupLabel>
+      <Group>
+        <RowStatic
+          icon={<KeyRound />}
+          title="Sign-ins never logged"
+          wrapSub
+          sub="They pass through our relay to the store, and are never stored or logged."
+        />
+        <RowStatic
+          icon={<Network />}
+          title="The relay keeps nothing"
+          wrapSub
+          sub="Stores don't answer web pages directly, so requests go through our relay. It passes them on and forgets them."
+        />
+      </Group>
+      <GroupLabel>Removing it all</GroupLabel>
+      <Group>
+        <RowLink to="/settings/data" icon={<Trash2 />} title="Delete all data" sub="Data · Danger zone" />
       </Group>
     </div>
   );
