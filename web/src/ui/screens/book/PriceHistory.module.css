@@ -324,3 +324,27 @@
     padding: 16px 18px 10px;
   }
 }
+
+/* ---- End labels (wide charts) ---- */
+.endLabel {
+  font: 600 12px var(--ui);
+  fill: var(--muted);
+}
+
+.endPrice {
+  font-weight: 800;
+  fill: var(--text);
+}
+
+.endName {
+  fill: var(--muted);
+}
+
+.lowLabel {
+  font: 700 11.5px var(--ui);
+  fill: var(--text);
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}

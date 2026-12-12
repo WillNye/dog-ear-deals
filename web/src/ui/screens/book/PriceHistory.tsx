@@ -2,13 +2,14 @@ import { Info } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from "react";
 import {
   CartesianGrid, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis, useActiveTooltipDataPoints, useIsTooltipActive,
+  usePlotArea, useXAxisScale, useYAxisScale,
 } from "recharts";
 import { CURRENCY_DIGITS, REGION_CURRENCY, RETAILER_LABEL } from "../../../core/codes";
 import type { BookDetail, CurrencyCode, DisplayPrice, HistoryRange, RegionCode, RetailerCode } from "../../../engine/api";
 import { Segmented, cx } from "../../components";
 import { buildChart, isSameDay, longDate, shortDate, xTicks, yTicks, type ChartModel, type ChartRow } from "./history";
 import { formatDisplayPrice, formatMoneyShort, toMajor } from "./money";
-import { RANGE_LABEL, listPrice, pointDiscount } from "./prices";
+import { RANGE_LABEL, joinNames, listPrice, pointDiscount, storeName } from "./prices";
 import styles from "./PriceHistory.module.css";
 
 export interface PriceHistoryProps {
@@ -35,11 +36,16 @@ export const seriesColor = (r: RetailerCode) => `var(--s-${r})`;
 export function PriceHistory({ detail, region, now, range, onRangeChange, headingLevel, busy }: PriceHistoryProps) {
   const H = `h${headingLevel}` as "h2";
   const id = useId();
-  const currency = REGION_CURRENCY[region];
-  const model = useMemo(() => buildChart(detail, currency, now), [detail, currency, now]);
-  const list = listPrice(detail, currency);
+  const regionCurrency = REGION_CURRENCY[region];
+  const model = useMemo(() => buildChart(detail, regionCurrency, now), [detail, regionCurrency, now]);
+  const currency = model.currency;
+  const list = listPrice(detail, currency, model.charged);
   const converted = detail.history.some((s) => s.points.some((p) => p.current.converted));
-  const lede = converted ? `One line per retailer, converted to ${currency} at each day’s rate` : `One line per retailer, in ${currency}`;
+  const lede = model.charged
+    ? `One line per retailer, in ${currency} as each store charges it`
+    : converted
+      ? `One line per retailer, converted to ${currency} at each day’s rate`
+      : `One line per retailer, in ${currency}`;
   const pointCount = model.rows.length - (model.rows.length > 1 && model.rows[model.rows.length - 1].at === model.end ? 1 : 0);
 
   let body: ReactElement;
@@ -72,16 +78,16 @@ export function PriceHistory({ detail, region, now, range, onRangeChange, headin
           </H>
           <p className={styles.lede}>{lede}</p>
         </div>
-        <Segmented options={RANGES} value={range} onValueChange={onRangeChange} label="History range" size="sm" className={styles.range} />
+        <Segmented options={RANGES} value={range} onValueChange={onRangeChange} label="History range" className={styles.range} />
       </div>
       {model.series.length > 0 && (
         <ul className={styles.legend} aria-label="Lines">
           {model.series.map((r) => {
-            const last = lastPoint(model, r);
+            const last = model.live.includes(r) ? lastPoint(model, r) : null;
             return (
               <li key={r} className={styles.chip}>
                 <i style={{ background: seriesColor(r) }} aria-hidden="true" />
-                {RETAILER_LABEL[r]}
+                {storeName(r)}
                 {last && <b className="tnum">{formatDisplayPrice(last, region).primary}</b>}
               </li>
             );
@@ -100,14 +106,25 @@ export function PriceHistory({ detail, region, now, range, onRangeChange, headin
           {joinRetailers(model.unconvertible)} {model.unconvertible.length > 1 ? "aren't" : "isn't"} drawn: no exchange rate for its currency yet.
         </p>
       )}
+      {model.charged && model.series.length > 0 && (
+        <p className={styles.flag}>
+          <Info aria-hidden="true" />
+          There’s no exchange rate for {currency} yet, so these are the charged prices, not converted.
+        </p>
+      )}
+      {model.partial.length > 0 && (
+        <p className={styles.flag}>
+          <Info aria-hidden="true" />
+          {joinRetailers(model.partial)} {model.partial.length > 1 ? "have" : "has"} gaps: some days had no exchange rate.
+        </p>
+      )}
       {body}
     </section>
   );
 }
 
 function joinRetailers(rs: RetailerCode[]): string {
-  const names = rs.map((r) => RETAILER_LABEL[r]);
-  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+  return joinNames(rs.map((r) => RETAILER_LABEL[r]));
 }
 
 function lastPoint(model: ChartModel, r: RetailerCode): DisplayPrice | null {
@@ -160,13 +177,14 @@ interface ReadoutLine {
 }
 
 function linesAt(row: ChartRow, series: RetailerCode[]): ReadoutLine[] {
-  const out: ReadoutLine[] = [];
+  const out: (ReadoutLine & { v: number })[] = [];
   for (const r of series) {
     const p = row.points[r];
-    if (!p) continue;
-    out.push({ retailer: r, price: p.current, off: pointDiscount(p.list.charged.amount, p.current.charged.amount) });
+    const v = row.values[r];
+    if (!p || v == null) continue;
+    out.push({ retailer: r, price: p.current, off: pointDiscount(p.list.charged.amount, p.current.charged.amount), v });
   }
-  return out.sort((a, b) => a.price.display.amount - b.price.display.amount);
+  return out.sort((a, b) => a.v - b.v);
 }
 
 function Lines({ lines, region }: { lines: ReadoutLine[]; region: RegionCode }) {
@@ -175,7 +193,7 @@ function Lines({ lines, region }: { lines: ReadoutLine[]; region: RegionCode }) 
       {lines.map((l) => (
         <li key={l.retailer}>
           <i style={{ background: seriesColor(l.retailer) }} aria-hidden="true" />
-          <span className={styles.rowName}>{RETAILER_LABEL[l.retailer]}</span>
+          <span className={styles.rowName}>{storeName(l.retailer)}</span>
           <em className="tnum">{l.off !== null ? `−${l.off}%` : ""}</em>
           <b className="tnum">{formatDisplayPrice(l.price, region).primary}</b>
         </li>
@@ -213,7 +231,7 @@ function Chart({
   const onActive = useCallback((at: number | null) => setActiveAt(at), []);
   const compact = width > 0 && width < 520;
   const height = compact ? 196 : 262;
-  const listMajor = list ? toMajor(list.display) : null;
+  const listMajor = list ? toMajor(model.charged ? list.charged : list.display) : null;
 
   let max = listMajor ?? 0;
   for (const row of model.rows) for (const r of model.series) max = Math.max(max, row.values[r] ?? 0);
@@ -228,7 +246,7 @@ function Chart({
 
   const endDot = (r: RetailerCode) =>
     function EndDot(props: { cx?: number; cy?: number; index?: number }) {
-      if (props.index !== lastIndex || props.cx === undefined || props.cy === undefined) return <g />;
+      if (!model.live.includes(r) || props.index !== lastIndex || props.cx === undefined || props.cy === undefined) return <g />;
       return <circle cx={props.cx} cy={props.cy} r={4} fill={seriesColor(r)} stroke="var(--surface)" strokeWidth={2.5} />;
     };
 
@@ -248,7 +266,7 @@ function Chart({
             width={width}
             height={height}
             data={model.rows}
-            margin={{ top: 20, right: compact ? 10 : 16, bottom: 0, left: 0 }}
+            margin={{ top: 20, right: compact ? 10 : END_LABEL_ROOM, bottom: 0, left: 0 }}
             accessibilityLayer
             title={`Price history, ${RANGE_LABEL[range].toLowerCase()}. Use the arrow keys to move through the dates.`}
           >
@@ -288,7 +306,7 @@ function Chart({
             {model.series.map((r) => (
               <Line
                 key={r}
-                name={RETAILER_LABEL[r]}
+                name={storeName(r)}
                 dataKey={(row: ChartRow) => row.values[r] ?? null}
                 type="stepAfter"
                 stroke={seriesColor(r)}
@@ -309,11 +327,86 @@ function Chart({
               allowEscapeViewBox={{ x: false, y: false }}
             />
             <ActiveReporter onChange={onActive} />
+            {!compact && <EndLabels model={model} region={region} />}
           </LineChart>
         )}
       </div>
       <HistoryTable model={model} region={region} range={range} />
     </div>
+  );
+}
+
+/** Room to the right of the plot for the end labels ("● $8.99 Chirp"). */
+const END_LABEL_ROOM = 124;
+const END_LABEL_GAP = 16;
+
+/**
+ * The mockup's end labels: each store's price today beside the end of its line, nudged apart so they never overlap,
+ * plus a note at the lowest price seen when that was a past dip. Wide charts only; phones have the readout.
+ */
+function EndLabels({ model, region }: { model: ChartModel; region: RegionCode }) {
+  const x = useXAxisScale();
+  const y = useYAxisScale();
+  const area = usePlotArea();
+  if (!x || !y || !area) return null;
+  const last = model.rows[model.rows.length - 1];
+  const items = model.live
+    .flatMap((r) => {
+      const v = last.values[r];
+      const p = last.points[r];
+      const py = v == null ? undefined : y(v);
+      return p && py !== undefined ? [{ r, price: p.current, y: py, ly: py }] : [];
+    })
+    .sort((a, b) => a.y - b.y);
+  const top = area.y + 6;
+  const bottom = area.y + area.height - 2;
+  items.forEach((it, i) => {
+    it.ly = Math.max(it.y, i ? items[i - 1].ly + END_LABEL_GAP : top);
+  });
+  for (let i = items.length - 1; i >= 0; i--) {
+    const limit = i === items.length - 1 ? bottom : items[i + 1].ly - END_LABEL_GAP;
+    if (items[i].ly > limit) items[i].ly = limit;
+  }
+  const lx = area.x + area.width + 12;
+
+  // The lowest price seen, when it was a past dip below every price today.
+  let low: { at: number; v: number; price: DisplayPrice } | null = null;
+  for (const row of model.rows) {
+    for (const r of model.series) {
+      const p = row.points[r];
+      const v = row.values[r];
+      if (!p || v == null || p.isHeartbeat || p.at !== row.at) continue;
+      if (!low || v < low.v) low = { at: row.at, v, price: p.current };
+    }
+  }
+  const todayMin = Math.min(...items.map((it) => last.values[it.r] ?? Infinity));
+  const lowX = low ? x(low.at) : undefined;
+  const lowY = low ? y(low.v) : undefined;
+  const showLow = low && low.at < model.end && low.v < todayMin && lowX !== undefined && lowY !== undefined;
+  const lowRight = lowX !== undefined && lowX < area.x + area.width * 0.62;
+
+  return (
+    <g aria-hidden="true">
+      {items.map((it) => (
+        <text key={it.r} x={lx} y={it.ly} dy="0.35em" className={styles.endLabel}>
+          <tspan fill={seriesColor(it.r)} fontSize={13}>
+            ●
+          </tspan>{" "}
+          <tspan className={styles.endPrice}>{formatDisplayPrice(it.price, region).primary}</tspan>{" "}
+          <tspan className={styles.endName}>{storeName(it.r)}</tspan>
+        </text>
+      ))}
+      {showLow && (
+        <text
+          x={lowRight ? lowX! + 10 : lowX! - 10}
+          y={Math.min(lowY! + 18, area.y + area.height - 6)}
+          textAnchor={lowRight ? "start" : "end"}
+          className={styles.lowLabel}
+        >
+          Lowest seen · {formatDisplayPrice(low!.price, region).primary} · {shortDate(low!.at, region)}
+        </text>
+      )}
+    </g>
   );
 }
 
@@ -358,7 +451,7 @@ function HistoryTable({ model, region, range }: { model: ChartModel; region: Reg
       if (!lo || p.current.display.amount < lo.p.display.amount) lo = { p: p.current, at: row.at };
       if (!hi || p.current.display.amount > hi.display.amount) hi = p.current;
     }
-    return { r, now: lastPoint(model, r), lo, hi };
+    return { r, now: model.live.includes(r) ? lastPoint(model, r) : null, lo, hi };
   });
   return (
     // Tables ignore the 1px width of .visually-hidden, so the wrapper carries it.
