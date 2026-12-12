@@ -8,12 +8,12 @@ import type {
 } from "../../../engine/api";
 import {
   BookCard, Button, EmptyState, ErrorCard, FilterMenu, FormatChip, SearchField, Segmented, Skeleton,
-  buttonClass, useCollectionParams, useIsDesktop, type RenderMode,
+  buttonClass, encodeBookKey, useCollectionParams, useIsDesktop, type RenderMode,
 } from "../../components";
 import { useEngine } from "../../engine/provider";
 import { PageHeader } from "../../shell/PageHeader";
 import styles from "./books.module.css";
-import { bookPrice, books, encodeBookKey, formatCount, shortDate } from "./format";
+import { bookPrice, books, formatCount, shortDate } from "./format";
 import { LiveCollection } from "./LiveCollection";
 import { CHIRP_NOTE, OriginChips } from "./OriginChips";
 import { SourceCard, SyncNowButton, ConnectLink } from "./SourceCard";

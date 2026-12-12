@@ -6,12 +6,12 @@ import type {
 } from "../../../engine/api";
 import {
   BookCard, Button, Card, EmptyState, ErrorCard, FilterMenu, SearchField, Segmented, Skeleton, cx,
-  useCollectionParams, useIsDesktop, type RenderMode,
+  encodeBookKey, useCollectionParams, useIsDesktop, type RenderMode,
 } from "../../components";
 import { useEngine } from "../../engine/provider";
 import { PageHeader } from "../../shell/PageHeader";
 import styles from "./books.module.css";
-import { books, callNumber, encodeBookKey, formatCount, shortDate } from "./format";
+import { books, callNumber, formatCount, shortDate } from "./format";
 import { LiveCollection } from "./LiveCollection";
 import { ConnectLink, SourceCard, SyncNowButton, type SourceStatus } from "./SourceCard";
 import { blockerOf, sourceLabel, sourceStatus } from "./status";

@@ -1,5 +1,5 @@
 import { CURRENCY_DIGITS, REGION_INTL_LOCALE } from "../../../core";
-import type { BookKey, DisplayPrice, Money, RegionCode } from "../../../engine/api";
+import type { DisplayPrice, Money, RegionCode } from "../../../engine/api";
 import { formatCount, type BookPrice } from "../../components";
 
 const MINUTE = 60_000;
@@ -48,17 +48,6 @@ export function shortDate(at: number, now: number = Date.now()): string {
     day: "numeric",
     year: sameYear ? undefined : "numeric",
   });
-}
-
-/**
- * The /book/:key route key: base64url(JSON [title, authors]) per the web contract (core's encodeBookKey is still a
- * Plan 3 stub, so this is a local copy of the same encoding).
- */
-export function encodeBookKey(b: BookKey): string {
-  const bytes = new TextEncoder().encode(JSON.stringify([b.title, b.authors]));
-  let bin = "";
-  for (const byte of bytes) bin += String.fromCharCode(byte);
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 /** Library shelf tag: "AUD" over the first three letters of the author's surname, like a call number. */

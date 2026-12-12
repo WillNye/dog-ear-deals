@@ -1,19 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { RetailerReadiness, SyncStatus } from "../../../engine/api";
-import { ago, bookPrice, callNumber, encodeBookKey, formatMoney } from "./format";
+import { ago, bookPrice, callNumber, formatMoney } from "./format";
 import { sourceLabel, sourceStatus } from "./status";
 
 const HOUR = 3_600_000;
 
 describe("format", () => {
-  it("encodes the book route key as base64url JSON [title, authors], UTF-8 safe", () => {
-    const key = encodeBookKey({ title: "Café Ünïcode/Notes?", authors: "Zoë Ōta" });
-    expect(key).toMatch(/^[A-Za-z0-9_-]+$/);
-    const b64 = key.replace(/-/g, "+").replace(/_/g, "/");
-    const bytes = Uint8Array.from(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)), (c) => c.charCodeAt(0));
-    expect(JSON.parse(new TextDecoder().decode(bytes))).toEqual(["Café Ünïcode/Notes?", "Zoë Ōta"]);
-  });
-
   it("formats minor units per currency and region", () => {
     expect(formatMoney({ amount: 499, currency: "USD" }, "us")).toBe("$4.99");
     expect(formatMoney({ amount: 1099, currency: "CAD" }, "us")).toBe("CA$10.99");
