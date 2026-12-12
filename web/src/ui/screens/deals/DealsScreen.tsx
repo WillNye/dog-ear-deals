@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NavigationType, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { CURRENCY_DIGITS, REGION_CURRENCY, RETAILER_LABEL } from "../../../core";
-import type { BookKey, DealCard, DealsPage, RegionCode, RunGate, Settings, TbrTotals } from "../../../engine/api";
+import type { BookKey, ConcreteFormat, DealCard, DealsPage, RegionCode, RunGate, Settings, TbrTotals } from "../../../engine/api";
 import {
   BookCollection,
   Button,
@@ -219,17 +219,18 @@ export function DealsScreen() {
   const sheetCard = dealParam ? source.findCard(dealParam) : undefined;
   // Book details replaces the deal sheet: close it first (Back, or dropping the param), then open the book over the
   // plain list, so Back from the book lands on Deals rather than under two sheets.
-  const pendingBook = useRef<string | null>(null);
+  // The book opens on the deal's format.
+  const pendingBook = useRef<{ key: string; format: ConcreteFormat } | null>(null);
   const openBook = () => {
     if (!dealRef) return;
-    pendingBook.current = encodeBookKey(dealRef);
+    pendingBook.current = { key: encodeBookKey(dealRef), format: dealRef.format };
     closeDeal();
   };
   useEffect(() => {
-    const key = pendingBook.current;
-    if (dealParam || !key) return;
+    const book = pendingBook.current;
+    if (dealParam || !book) return;
     pendingBook.current = null;
-    openBookSheet(key);
+    openBookSheet(book.key, book.format);
   }, [dealParam, openBookSheet]);
 
   // ---- items ------------------------------------------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, type AnchorHTMLAttributes } from "react";
 import { Link, useLocation, useNavigate, type Location } from "react-router-dom";
-import type { BookKey } from "../../engine/api";
+import type { BookKey, ConcreteFormat } from "../../engine/api";
 
 /** Router state that makes /book/:key open as a sheet over `backgroundLocation`. */
 export interface BookRouteState {
@@ -39,14 +39,14 @@ export function decodeBookKey(key: string): BookKey | null {
   }
 }
 
-/** The path for a route key. */
-export function bookPath(key: string): string {
-  return `/book/${encodeURIComponent(key)}`;
+/** The path for a route key, opening on `format` when given (?format=, which book details reads). */
+export function bookPath(key: string, format?: ConcreteFormat): string {
+  return `/book/${encodeURIComponent(key)}${format ? `?format=${format}` : ""}`;
 }
 
-/** The path to a book's details. */
-export function bookPathFor(book: BookKey): string {
-  return bookPath(encodeBookKey(book));
+/** The path to a book's details, opening on `format` when given. */
+export function bookPathFor(book: BookKey, format?: ConcreteFormat): string {
+  return bookPath(encodeBookKey(book), format);
 }
 
 /** The screen behind the current one, when a book sheet is open. */
@@ -56,15 +56,16 @@ export function backgroundOf(location: Location): Location | undefined {
 
 /**
  * Opens book details as a sheet over the current screen (the list stays mounted, so Back returns to the same
- * scroll position). Opening another book from inside the sheet keeps the original background.
+ * scroll position). Opening another book from inside the sheet keeps the original background. With a format, the
+ * details open on that format (a deal's), instead of the one with the best price.
  */
-export function useOpenBook(): (key: string) => void {
+export function useOpenBook(): (key: string, format?: ConcreteFormat) => void {
   const navigate = useNavigate();
   const location = useLocation();
   return useCallback(
-    (key: string) => {
+    (key: string, format?: ConcreteFormat) => {
       const backgroundLocation = backgroundOf(location) ?? location;
-      navigate(bookPath(key), { state: { backgroundLocation } satisfies BookRouteState });
+      navigate(bookPath(key, format), { state: { backgroundLocation } satisfies BookRouteState });
     },
     [navigate, location],
   );
@@ -72,11 +73,13 @@ export function useOpenBook(): (key: string) => void {
 
 export interface BookLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> {
   bookKey: string;
+  /** Open on this format (?format=). */
+  format?: ConcreteFormat;
 }
 
 /** A link to book details that opens as a sheet over the current screen. */
-export const BookLink = forwardRef<HTMLAnchorElement, BookLinkProps>(function BookLink({ bookKey, ...rest }, ref) {
+export const BookLink = forwardRef<HTMLAnchorElement, BookLinkProps>(function BookLink({ bookKey, format, ...rest }, ref) {
   const location = useLocation();
   const backgroundLocation = backgroundOf(location) ?? location;
-  return <Link ref={ref} to={bookPath(bookKey)} state={{ backgroundLocation } satisfies BookRouteState} {...rest} />;
+  return <Link ref={ref} to={bookPath(bookKey, format)} state={{ backgroundLocation } satisfies BookRouteState} {...rest} />;
 });

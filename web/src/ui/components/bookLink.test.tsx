@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { bookPath, bookPathFor, decodeBookKey, encodeBookKey } from "./bookLink";
+import { BookLink, bookPath, bookPathFor, decodeBookKey, encodeBookKey, useOpenBook } from "./bookLink";
 
 const BOOKS = [
   { title: "The Lighthouse Cartographer", authors: "Mara Ellison, Ines Duarte" },
@@ -68,5 +68,41 @@ describe("book route key", () => {
     );
     expect(screen.getByRole("status").textContent).toBe(JSON.stringify([b.title, b.authors]));
     expect(bookPathFor(b)).toBe(bookPath(encodeBookKey(b)));
+  });
+});
+
+describe("opening a book on a format", () => {
+  const book = BOOKS[0];
+  function Where() {
+    const l = useLocation();
+    return <output>{l.pathname + l.search}</output>;
+  }
+
+  it("adds ?format= only when one is given", () => {
+    expect(bookPathFor(book)).toBe(`/book/${encodeBookKey(book)}`);
+    expect(bookPathFor(book, "ebook")).toBe(`/book/${encodeBookKey(book)}?format=ebook`);
+  });
+
+  it("passes the format through BookLink and useOpenBook", () => {
+    function Open() {
+      const open = useOpenBook();
+      return (
+        <button type="button" onClick={() => open(encodeBookKey(book), "audiobook")}>
+          Open
+        </button>
+      );
+    }
+    render(
+      <MemoryRouter initialEntries={["/deals"]}>
+        <BookLink bookKey={encodeBookKey(book)} format="ebook">
+          Link
+        </BookLink>
+        <Open />
+        <Where />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Link" }).getAttribute("href")).toBe(`/book/${encodeBookKey(book)}?format=ebook`);
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(screen.getByRole("status").textContent).toBe(`/book/${encodeBookKey(book)}?format=audiobook`);
   });
 });

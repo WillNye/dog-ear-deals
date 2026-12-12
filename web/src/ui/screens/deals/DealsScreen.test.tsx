@@ -87,13 +87,13 @@ describe("DealsScreen with the sample engine", () => {
     engine.sample.dispose();
   });
 
-  it("Book details opens the shared book route over Deals", async () => {
+  it("Book details opens the shared book route over Deals, on the deal's format", async () => {
     const engine = sample();
     renderWith(<DealsScreen />, engine, "/deals?mode=all");
     fireEvent.click(await screen.findByRole("button", { name: "Salt & Static" }));
     const dialog = await screen.findByRole("dialog", { name: "Salt & Static" });
     fireEvent.click(within(dialog).getByRole("button", { name: /Book details/ }));
-    expect(lastUrl()).toBe(`/book/${encodeBookKey({ title: "Salt & Static", authors: "J. R. Whitlock" })}`);
+    expect(lastUrl()).toBe(`/book/${encodeBookKey({ title: "Salt & Static", authors: "J. R. Whitlock" })}?format=audiobook`);
     engine.sample.dispose();
   });
 
