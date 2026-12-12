@@ -1,8 +1,10 @@
 import asyncio
 import json
 import logging
+import re
 import selectors
 from collections.abc import AsyncGenerator, Callable
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -343,3 +345,25 @@ async def test_system_ping_ends_with_more_when_out_of_budget() -> None:
     lines = [json.loads(c) for c in await collect(spec, req, budget_s=300, clock=clock)]
     assert lines[-2]["type"] == "checkpoint"
     assert lines[-1] == {"type": "done", "state": {"more": True}}
+
+
+async def test_run_op_bounds_the_ops_requests_inside_the_lambda_headroom() -> None:
+    """Every request of an op ends by budget + `REQUEST_GRACE_S`, which leaves the Lambda time to finish the stream:
+    a chain of retries and a refresh started just before the yield margin can't outlive the invocation."""
+    from dogear_proxy.ops.registry import lookup
+    from dogear_proxy.schemas import OpRequest
+    from dogear_proxy.stream import REQUEST_GRACE_S, run_op
+
+    clients: list[HttpClient] = []
+
+    def factory(hosts: frozenset[str]) -> HttpClient:
+        clients.append(HttpClient(hosts))
+        return clients[-1]
+
+    req = OpRequest.model_validate({"op": "system.ping", "v": 1, "locale": "us", "args": {"count": 1}})
+    _ = [line async for line in run_op(lookup("system.ping", 1), req, factory, budget_s=300.0, clock=lambda: 1000.0)]
+    assert clients[0].deadline == 1000.0 + 300.0 + REQUEST_GRACE_S
+    lambda_tf = (Path(__file__).resolve().parents[2] / "infra/stacks/proxy/lambda.tf").read_text()
+    found = re.search(r"^\s*timeout\s*=\s*(\d+)", lambda_tf, re.MULTILINE)
+    assert found is not None
+    assert 300.0 + REQUEST_GRACE_S <= int(found.group(1)) - 15.0  # time left to emit `done` and close

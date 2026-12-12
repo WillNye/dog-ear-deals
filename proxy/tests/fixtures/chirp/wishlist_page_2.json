@@ -1,0 +1,10 @@
+{
+  "data": {
+    "currentUserWishlist": {
+      "paginatedItems": {
+        "totalCount": 1,
+        "objects": []
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "resources": [
+    {
+      "asin": "B0TEST0003",
+      "personalizedActionOutput": {
+        "personalizedActions": [
+          {
+            "actionType": "Buy",
+            "offer": {
+              "digitalPrice": {
+                "value": 9.99,
+                "currency": "USD"
+              },
+              "fullPrice": {
+                "value": 10.99,
+                "currency": "USD"
+              }
+            }
+          },
+          {
+            "actionType": "Sample",
+            "offer": {}
+          },
+          {
+            "actionType": "Gift",
+            "offer": {}
+          }
+        ]
+      }
+    }
+  ]
+}

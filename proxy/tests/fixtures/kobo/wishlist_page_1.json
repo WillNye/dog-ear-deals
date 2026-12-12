@@ -1,0 +1,257 @@
+{
+  "TotalCountByProductType": {
+    "book": 2,
+    "audiobook": 1
+  },
+  "Items": [
+    {
+      "DateAdded": "2000-01-01T00:00:00.0000000Z",
+      "CrossRevisionId": "00000000-0000-4000-8000-000000000001",
+      "IsPurchaseable": true,
+      "IsSupportedOnCurrentPlatform": true,
+      "ProductMetadata": {
+        "Book": {
+          "Contributors": "Sample Contributors 1",
+          "WorkId": "00000000-0000-4000-8000-000000000002",
+          "SeriesNumberFloat": 0,
+          "Subtitle": "",
+          "IsFree": false,
+          "ISBN": "9780000000001",
+          "PublicationDate": "2000-01-01T00:00:00.0000000Z",
+          "ContributorRoles": [
+            {
+              "Name": "Sample Name 1",
+              "Role": "Author"
+            },
+            {
+              "Name": "Sample Name 2"
+            }
+          ],
+          "IsInternetArchive": false,
+          "IsRecommendation": false,
+          "CrossRevisionId": "00000000-0000-4000-8000-000000000001",
+          "Title": "Sample Title 1",
+          "Description": "Sample Description 1",
+          "Language": "en",
+          "Locale": {
+            "LanguageCode": "eng",
+            "ScriptCode": "",
+            "CountryCode": ""
+          },
+          "ImageId": "00000000-0000-4000-8000-000000000003",
+          "PublisherName": "Sample PublisherName 1",
+          "Rating": 100.0,
+          "TotalRating": 200,
+          "RatingHistogram": {
+            "1": 1,
+            "2": 1,
+            "3": 1,
+            "4": 1,
+            "5": 1
+          },
+          "Slug": "Sample Slug 1",
+          "IsContentSharingEnabled": true,
+          "RedirectPreviewUrls": [
+            {
+              "DrmType": "None",
+              "Format": "EPUB3_SAMPLE",
+              "Url": "https://example.invalid/redacted",
+              "Platform": "Generic",
+              "Size": 300
+            }
+          ],
+          "HasPreview": true,
+          "Price": {
+            "Currency": "USD",
+            "Price": 9.99
+          },
+          "PromoCodeAllowed": false,
+          "EligibleForKoboLoveDiscount": false,
+          "IsPreOrder": false,
+          "RelatedGroupId": "00000000-0000-4000-8000-000000000004",
+          "ApplicableSubscriptions": [],
+          "AgeVerificationRequired": false,
+          "AccessibilityDetails": {
+            "IsFixedLayout": false,
+            "IsTextToSpeechAllowed": false,
+            "IsAccessible": false
+          },
+          "LifeCycleDates": {
+            "ActivationDate": "2000-01-01T00:00:00.0000000Z"
+          },
+          "Id": "00000000-0000-4000-8000-000000000005"
+        }
+      }
+    },
+    {
+      "DateAdded": "2000-01-01T00:00:00.0000000Z",
+      "CrossRevisionId": "00000000-0000-4000-8000-000000000006",
+      "IsPurchaseable": true,
+      "IsSupportedOnCurrentPlatform": true,
+      "ProductMetadata": {
+        "Audiobook": {
+          "Duration": 400,
+          "TotalBytes": 500,
+          "IsAbridged": false,
+          "HasPreview": true,
+          "Contributors": "Sample Contributors 2",
+          "WorkId": "00000000-0000-4000-8000-000000000006",
+          "SeriesNumberFloat": 0,
+          "Subtitle": "",
+          "IsFree": false,
+          "ISBN": "9780000000002",
+          "PublicationDate": "2000-01-01T00:00:00.0000000Z",
+          "ContributorRoles": [
+            {
+              "Name": "Sample Name 3",
+              "Role": "Narrator"
+            },
+            {
+              "Name": "Sample Name 4",
+              "Role": "Narrator"
+            },
+            {
+              "Name": "Sample Name 5",
+              "Role": "Narrator"
+            }
+          ],
+          "IsRecommendation": false,
+          "CrossRevisionId": "00000000-0000-4000-8000-000000000006",
+          "Title": "Sample Title 2",
+          "Description": "Sample Description 2",
+          "Language": "en",
+          "Locale": {
+            "LanguageCode": "eng",
+            "ScriptCode": "",
+            "CountryCode": ""
+          },
+          "ImageId": "00000000-0000-4000-8000-000000000007",
+          "PublisherName": "Sample PublisherName 2",
+          "Rating": 600,
+          "TotalRating": 700,
+          "RatingHistogram": {
+            "1": 1,
+            "2": 1,
+            "3": 1,
+            "4": 1,
+            "5": 1
+          },
+          "Slug": "Sample Slug 2",
+          "IsContentSharingEnabled": false,
+          "Price": {
+            "Currency": "USD",
+            "Price": 9.99
+          },
+          "PromoCodeAllowed": true,
+          "LovePrice": {
+            "Currency": "USD",
+            "Price": 9.99
+          },
+          "LovePointsPrice": 1000,
+          "EligibleForKoboLoveDiscount": true,
+          "LoveSavings": 9.99,
+          "IsPreOrder": true,
+          "RelatedGroupId": "00000000-0000-4000-8000-000000000008",
+          "ApplicableSubscriptions": [],
+          "AgeVerificationRequired": false,
+          "AccessibilityDetails": {
+            "IsFixedLayout": false,
+            "IsTextToSpeechAllowed": false,
+            "IsAccessible": false
+          },
+          "LifeCycleDates": {
+            "ActivationDate": "2000-01-01T00:00:00.0000000Z"
+          },
+          "Id": "00000000-0000-4000-8000-000000000009"
+        }
+      }
+    },
+    {
+      "DateAdded": "2000-01-01T00:00:00.0000000Z",
+      "CrossRevisionId": "00000000-0000-4000-8000-000000000010",
+      "IsPurchaseable": false,
+      "IsSupportedOnCurrentPlatform": true,
+      "ProductMetadata": {
+        "Book": {
+          "Contributors": "Sample Contributors 3",
+          "WorkId": "00000000-0000-4000-8000-000000000010",
+          "SeriesNumberFloat": 0,
+          "Subtitle": "",
+          "IsFree": false,
+          "ISBN": "9780000000003",
+          "PublicationDate": "2000-01-01T00:00:00.0000000Z",
+          "ContributorRoles": [
+            {
+              "Name": "Sample Name 6",
+              "Role": "Author"
+            },
+            {
+              "Name": "Sample Name 7"
+            }
+          ],
+          "IsInternetArchive": false,
+          "IsRecommendation": false,
+          "CrossRevisionId": "00000000-0000-4000-8000-000000000010",
+          "Title": "Sample Title 3",
+          "Description": "Sample Description 3",
+          "Language": "en",
+          "Locale": {
+            "LanguageCode": "eng",
+            "ScriptCode": "",
+            "CountryCode": ""
+          },
+          "ImageId": "00000000-0000-4000-8000-000000000011",
+          "PublisherName": "Sample PublisherName 3",
+          "Rating": 800.0,
+          "TotalRating": 900,
+          "RatingHistogram": {
+            "1": 1,
+            "2": 1,
+            "3": 1,
+            "4": 1,
+            "5": 1
+          },
+          "Slug": "Sample Slug 3",
+          "IsContentSharingEnabled": true,
+          "RedirectPreviewUrls": [
+            {
+              "DrmType": "None",
+              "Format": "EPUB3_SAMPLE",
+              "Url": "https://example.invalid/redacted",
+              "Platform": "Generic",
+              "Size": 1000
+            }
+          ],
+          "HasPreview": true,
+          "Price": {
+            "Price": -1
+          },
+          "PromoCodeAllowed": false,
+          "EligibleForKoboLoveDiscount": false,
+          "IsPreOrder": false,
+          "RelatedGroupId": "00000000-0000-4000-8000-000000000012",
+          "ApplicableSubscriptions": [
+            "00000000-0000-4000-8000-000000000013",
+            "00000000-0000-4000-8000-000000000014"
+          ],
+          "AgeVerificationRequired": false,
+          "AccessibilityDetails": {
+            "IsFixedLayout": false,
+            "IsTextToSpeechAllowed": false,
+            "IsAccessible": false
+          },
+          "LifeCycleDates": {
+            "ActivationDate": "2000-01-01T00:00:00.0000000Z"
+          },
+          "Id": "00000000-0000-4000-8000-000000000015"
+        }
+      }
+    }
+  ],
+  "ItemCount": 3,
+  "TotalPageCount": 1,
+  "TotalItemCount": 3,
+  "CurrentPageIndex": 0,
+  "ItemsPerPage": 100,
+  "VersionCode": 2
+}

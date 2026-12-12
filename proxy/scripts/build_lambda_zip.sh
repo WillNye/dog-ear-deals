@@ -15,6 +15,8 @@ uv export --frozen --no-dev --no-hashes --no-emit-project \
       --python-platform aarch64-manylinux_2_28 --python-version 3.13 --only-binary :all:
 
 cp -R dogear_proxy "$BUILD/proxy/dogear_proxy"
+# The fixture recorder's sanitizer is test code: the app never imports it (tests/test_lambda_imports.py).
+rm -rf "$BUILD/proxy/dogear_proxy/testing"
 cp run.sh "$BUILD/proxy/run.sh"
 chmod 755 "$BUILD/proxy/run.sh"
 cp -R dogear_killswitch "$BUILD/killswitch/dogear_killswitch"
@@ -29,6 +31,9 @@ find "$BUILD/proxy" "$BUILD/killswitch" -name '*.pyc' -delete
 # Sanity checks.
 [ "$(unzip -l "$BUILD/proxy.zip" | grep -c 'run.sh')" = "1" ] || { echo "run.sh missing from proxy.zip" >&2; exit 1; }
 [ "$(unzip -l "$BUILD/proxy.zip" | grep -c 'fastapi/')" -gt 0 ] || { echo "fastapi missing from proxy.zip" >&2; exit 1; }
+if unzip -l "$BUILD/proxy.zip" | grep -q 'dogear_proxy/testing/'; then
+  echo "test code (dogear_proxy/testing/ in proxy.zip)" >&2; exit 1
+fi
 if find "$BUILD/proxy" -name '*.so' | grep -E 'x86_64|darwin' >/dev/null; then
   echo "non-arm64 native extension found" >&2; exit 1
 fi
@@ -50,3 +55,5 @@ unzip -q "$BUILD/proxy.zip" 'dogear_proxy/*' -d "$CHECK_DIR/px"
   || { echo "proxy.zip does not import with runtime deps only" >&2; exit 1; }
 echo "import checks ok"
 echo "built: $(ls -l "$BUILD"/proxy.zip "$BUILD"/killswitch.zip | awk '{print $5, $9}')"
+# Lambda's limit for a directly uploaded zip is 50 MB (52,428,800 bytes).
+echo "proxy.zip headroom: $(( 52428800 - $(wc -c < "$BUILD/proxy.zip") )) bytes under the 50 MB direct-upload limit"

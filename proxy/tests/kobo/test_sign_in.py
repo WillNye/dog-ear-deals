@@ -182,8 +182,26 @@ async def test_poll_url_must_be_on_kobo(poll_url: str) -> None:
 
 def test_is_allowed_poll_url() -> None:
     assert is_allowed_poll_url(POLL)
-    assert is_allowed_poll_url("https://storeapi.kobo.com/x")
+    assert is_allowed_poll_url("https://auth.kobobooks.com/ActivateOnWeb/CheckStatus")
     assert not is_allowed_poll_url("https://auth.kobobooks.com:99999/x")
+    # The poll POST goes only to the activation status path: never another Kobo endpoint.
+    assert not is_allowed_poll_url("https://storeapi.kobo.com/ActivateOnWeb/CheckStatus")
+    assert not is_allowed_poll_url("https://auth.kobobooks.com/x")
+    assert not is_allowed_poll_url("https://auth.kobobooks.com/ActivateOnWeb/CheckStatus/../../v1/auth/device")
+    assert not is_allowed_poll_url("https://auth.kobobooks.com/ActivateOnWeb")
+
+
+@respx.mock
+async def test_activate_start_with_an_unexpected_poll_endpoint_is_a_changed_page() -> None:
+    respx.get(ACTIVATE).respond(200, text=HTML.replace("/ActivateOnWeb/CheckStatus?", "/Elsewhere?"))
+    async with app_client() as client:
+        resp = await client.post("/v1/op", json=op_body("kobo.activateStart", args={}), headers=SESSION)
+    line = ndjson(resp)[0]
+    assert (line["code"], line["message"], line["retryable"]) == (
+        "upstream_error",
+        "Kobo changed its activation page",
+        False,
+    )
 
 
 @pytest.mark.parametrize("args", [{"deviceId": "ABC"}, {"serialNumber": "z" * 32}, {"extra": 1}])

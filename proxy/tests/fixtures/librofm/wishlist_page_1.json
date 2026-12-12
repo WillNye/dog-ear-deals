@@ -1,0 +1,66 @@
+{
+  "audiobook_collection": {
+    "audiobooks": [
+      {
+        "title": "Sample Title 1",
+        "isbn": 9780000000001,
+        "authors": [
+          "Sample Authors 1"
+        ],
+        "cover_url": "//example.invalid/cover.jpg",
+        "catalog_info": {
+          "bookseller_pick": true,
+          "new_release": false,
+          "coming_soon": false
+        },
+        "audiobook_info": {
+          "narrators": [
+            "Sample Narrators 1"
+          ]
+        }
+      },
+      {
+        "title": "Sample Title 2",
+        "isbn": 9780000000002,
+        "authors": [
+          "Sample Authors 2"
+        ],
+        "cover_url": "//example.invalid/cover.jpg",
+        "catalog_info": {
+          "bookseller_pick": true,
+          "new_release": false,
+          "coming_soon": false
+        },
+        "audiobook_info": {
+          "narrators": [
+            "Sample Narrators 2"
+          ]
+        }
+      },
+      {
+        "title": "Sample Title 3",
+        "isbn": 9780000000003,
+        "authors": [
+          "Sample Authors 3"
+        ],
+        "cover_url": "//example.invalid/cover.jpg",
+        "catalog_info": {
+          "bookseller_pick": false,
+          "new_release": false,
+          "coming_soon": false
+        },
+        "audiobook_info": {
+          "narrators": [
+            "Sample Narrators 3"
+          ]
+        }
+      }
+    ],
+    "page": 1,
+    "total_pages": 1,
+    "image_url": null,
+    "banner_color": null,
+    "description": null,
+    "ga_id": null
+  }
+}

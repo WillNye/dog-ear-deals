@@ -382,3 +382,15 @@ describe("ProxyTransport", () => {
     expect(await collect(t.op(REQ))).toMatchObject([{ code: "disabled", retryable: false }]);
   });
 });
+
+describe("ProxyTransport request size", () => {
+  it("refuses a request over the proxy's byte limit without sending it", async () => {
+    // Under 65,536 UTF-16 code units but over 65,536 UTF-8 bytes: the proxy would answer 413.
+    const big: OpRequest = { ...REQ, args: { books: [{ key: "k", title: "語".repeat(30_000), authors: "" }] } };
+    expect(JSON.stringify(big).length).toBeLessThan(65_536);
+    const { t, calls } = setup(() => ok(nd(done)));
+    const out = await collect(t.op(big));
+    expect(calls).toHaveLength(0);
+    expect(out).toEqual([{ type: "error", code: "bad_request", message: "bad_request", retryable: false }]);
+  });
+});

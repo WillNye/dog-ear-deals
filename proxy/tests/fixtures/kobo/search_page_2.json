@@ -1,0 +1,311 @@
+{
+  "Items": [
+    {
+      "Audiobook": {
+        "Duration": 1000,
+        "TotalBytes": 1100,
+        "IsAbridged": false,
+        "HasPreview": true,
+        "Contributors": "Sample Contributors 2",
+        "WorkId": "00000000-0000-4000-8000-000000000007",
+        "SeriesNumber": "Sample SeriesNumber 1",
+        "SeriesName": "Sample SeriesName 1",
+        "SeriesSlug": "Sample SeriesSlug 2",
+        "SeriesId": "00000000-0000-4000-8000-000000000026",
+        "SeriesNumberFloat": 1,
+        "Subtitle": "Sample Subtitle 1",
+        "IsFree": false,
+        "ISBN": "9780000000004",
+        "PublicationDate": "2000-01-01T00:00:00.0000000Z",
+        "ContributorRoles": [
+          {
+            "Name": "Sample Name 2",
+            "Role": "Narrator"
+          },
+          {
+            "Name": "Sample Name 3",
+            "Role": "Narrator"
+          },
+          {
+            "Name": "Sample Name 4",
+            "Role": "Narrator"
+          }
+        ],
+        "IsRecommendation": false,
+        "CrossRevisionId": "00000000-0000-4000-8000-000000000007",
+        "Title": "Sample Title 1",
+        "Description": "Sample Description 4",
+        "Language": "en",
+        "Locale": {
+          "LanguageCode": "eng",
+          "ScriptCode": "",
+          "CountryCode": ""
+        },
+        "ImageId": "00000000-0000-4000-8000-000000000008",
+        "PublisherName": "Sample PublisherName 2",
+        "Rating": 1200.0,
+        "TotalRating": 1300,
+        "Slug": "Sample Slug 2",
+        "IsContentSharingEnabled": false,
+        "Price": {
+          "Currency": "USD",
+          "Price": 44.99
+        },
+        "PromoCodeAllowed": false,
+        "LovePrice": {
+          "Currency": "USD",
+          "Price": 40.49
+        },
+        "LovePointsPrice": 18800,
+        "EligibleForKoboLoveDiscount": true,
+        "LoveSavings": 4.5,
+        "IsPreOrder": false,
+        "RelatedGroupId": "00000000-0000-4000-8000-000000000005",
+        "RelatedItems": [
+          {
+            "Id": "00000000-0000-4000-8000-000000000009",
+            "CrossRevisionId": "00000000-0000-4000-8000-000000000003",
+            "RelatedGroupId": "00000000-0000-4000-8000-000000000005",
+            "ProductType": "Book",
+            "Slug": "Sample Slug 1",
+            "ImageId": "00000000-0000-4000-8000-000000000004",
+            "Title": "Sample Title 1",
+            "Attribution": "Sample Text 4"
+          }
+        ],
+        "AgeVerificationRequired": false,
+        "AccessibilityDetails": {
+          "IsFixedLayout": false,
+          "IsTextToSpeechAllowed": false,
+          "PrimaryContentType": "01",
+          "ContentTypes": [],
+          "EPubAccessibilities": [],
+          "HazardWarningTypes": [],
+          "IsAccessible": false
+        },
+        "LifeCycleDates": {
+          "ActivationDate": "2007-05-29T00:00:00.0000000Z"
+        },
+        "Id": "00000000-0000-4000-8000-000000000006"
+      }
+    },
+    {
+      "Audiobook": {
+        "Duration": 1400,
+        "TotalBytes": 1500,
+        "IsAbridged": false,
+        "HasPreview": true,
+        "Contributors": "Sample Contributors 3",
+        "WorkId": "00000000-0000-4000-8000-000000000027",
+        "SeriesNumber": "Sample SeriesNumber 1",
+        "SeriesName": "Sample SeriesName 2",
+        "SeriesSlug": "Sample SeriesSlug 3",
+        "SeriesId": "00000000-0000-4000-8000-000000000028",
+        "SeriesNumberFloat": 1,
+        "IsFree": false,
+        "ISBN": "9780000000005",
+        "PublicationDate": "2000-01-01T00:00:00.0000000Z",
+        "ContributorRoles": [
+          {
+            "Name": "Sample Name 5",
+            "Role": "Narrator"
+          },
+          {
+            "Name": "Sample Name 1",
+            "Role": "Author"
+          },
+          {
+            "Name": "Sample Name 6",
+            "Role": "Translator"
+          }
+        ],
+        "IsRecommendation": false,
+        "CrossRevisionId": "00000000-0000-4000-8000-000000000027",
+        "Title": "Sample Title 1",
+        "Description": "Sample Description 5",
+        "Language": "nl",
+        "Locale": {
+          "LanguageCode": "dut",
+          "ScriptCode": "",
+          "CountryCode": ""
+        },
+        "ImageId": "00000000-0000-4000-8000-000000000029",
+        "PublisherName": "Sample PublisherName 3",
+        "Rating": 1600,
+        "TotalRating": 1700,
+        "Slug": "Sample Slug 6",
+        "IsContentSharingEnabled": false,
+        "Price": {
+          "Currency": "USD",
+          "Price": 21.99
+        },
+        "PromoCodeAllowed": true,
+        "LovePrice": {
+          "Currency": "USD",
+          "Price": 19.79
+        },
+        "LovePointsPrice": 9600,
+        "EligibleForKoboLoveDiscount": true,
+        "LoveSavings": 2.2,
+        "IsPreOrder": false,
+        "RelatedGroupId": "00000000-0000-4000-8000-000000000030",
+        "ApplicableSubscriptions": [
+          "00000000-0000-4000-8000-000000000031",
+          "00000000-0000-4000-8000-000000000032"
+        ],
+        "ApplicableSubscriptionsWithDates": [
+          {
+            "Id": "00000000-0000-4000-8000-000000000031",
+            "From": "2021-04-09T00:00:00.0000000Z",
+            "To": "9999-12-31T23:59:59.0000000Z"
+          },
+          {
+            "Id": "00000000-0000-4000-8000-000000000032",
+            "From": "2021-04-09T00:00:00.0000000Z",
+            "To": "9999-12-31T23:59:59.0000000Z"
+          }
+        ],
+        "AgeVerificationRequired": false,
+        "AccessibilityDetails": {
+          "IsFixedLayout": false,
+          "IsTextToSpeechAllowed": false,
+          "PrimaryContentType": "01",
+          "ContentTypes": [
+            "01"
+          ],
+          "EPubAccessibilities": [],
+          "HazardWarningTypes": [],
+          "IsAccessible": false
+        },
+        "LifeCycleDates": {
+          "ActivationDate": "2021-12-16T00:00:00.0000000Z"
+        },
+        "Id": "00000000-0000-4000-8000-000000000033"
+      }
+    },
+    {
+      "Audiobook": {
+        "Duration": 1800,
+        "TotalBytes": 1900,
+        "IsAbridged": false,
+        "HasPreview": true,
+        "Contributors": "Sample Contributors 4",
+        "WorkId": "00000000-0000-4000-8000-000000000034",
+        "SeriesNumber": "Sample SeriesNumber 3",
+        "SeriesName": "Sample SeriesName 1",
+        "SeriesSlug": "Sample SeriesSlug 2",
+        "SeriesId": "00000000-0000-4000-8000-000000000026",
+        "SeriesNumberFloat": 3,
+        "Subtitle": "Sample Subtitle 3",
+        "IsFree": false,
+        "ISBN": "9780000000006",
+        "PublicationDate": "2000-01-01T00:00:00.0000000Z",
+        "ContributorRoles": [
+          {
+            "Name": "Sample Name 7",
+            "Role": "Narrator"
+          },
+          {
+            "Name": "Sample Name 2",
+            "Role": "Narrator"
+          },
+          {
+            "Name": "Sample Name 1",
+            "Role": "Author"
+          }
+        ],
+        "IsRecommendation": false,
+        "CrossRevisionId": "00000000-0000-4000-8000-000000000034",
+        "Title": "Sample Title 4",
+        "Description": "Sample Description 6",
+        "Language": "en",
+        "Locale": {
+          "LanguageCode": "eng",
+          "ScriptCode": "",
+          "CountryCode": ""
+        },
+        "ImageId": "00000000-0000-4000-8000-000000000035",
+        "PublisherName": "Sample PublisherName 2",
+        "Rating": 2000.0,
+        "TotalRating": 2100,
+        "Slug": "Sample Slug 7",
+        "IsContentSharingEnabled": false,
+        "Price": {
+          "Currency": "USD",
+          "Price": 38.99
+        },
+        "PromoCodeAllowed": false,
+        "LovePrice": {
+          "Currency": "USD",
+          "Price": 35.09
+        },
+        "LovePointsPrice": 16400,
+        "EligibleForKoboLoveDiscount": true,
+        "LoveSavings": 3.9,
+        "IsPreOrder": false,
+        "RelatedGroupId": "00000000-0000-4000-8000-000000000036",
+        "AgeVerificationRequired": false,
+        "AccessibilityDetails": {
+          "IsFixedLayout": false,
+          "IsTextToSpeechAllowed": false,
+          "PrimaryContentType": "01",
+          "ContentTypes": [],
+          "EPubAccessibilities": [],
+          "HazardWarningTypes": [],
+          "IsAccessible": false
+        },
+        "LifeCycleDates": {
+          "ActivationDate": "2008-02-19T00:00:00.0000000Z"
+        },
+        "Id": "00000000-0000-4000-8000-000000000037"
+      }
+    }
+  ],
+  "ItemCount": 20,
+  "TotalPageCount": 9,
+  "TotalItemCount": 167,
+  "CurrentPageIndex": 0,
+  "ItemsPerPage": 20,
+  "Filters": {
+    "KoboLoveEnabled": [
+      "True",
+      "False"
+    ],
+    "IsShoppingByKoboLovePoints": [
+      "True",
+      "False"
+    ],
+    "SubscriptionsAvailable": [
+      "True",
+      "False"
+    ],
+    "PreOrders": [
+      "True",
+      "False"
+    ],
+    "LocaleLanguageCode": [
+      "True",
+      "False"
+    ],
+    "LocaleScriptCode": [
+      "True",
+      "False"
+    ],
+    "LocaleCountryCode": [
+      "True",
+      "False"
+    ],
+    "Category": [
+      "00000000-0000-4000-8000-000000000023",
+      "00000000-0000-4000-8000-000000000038",
+      "00000000-0000-4000-8000-000000000039"
+    ],
+    "Language": [
+      "en",
+      "de",
+      "fr"
+    ]
+  },
+  "SafeSearch": false,
+  "VersionCode": 2
+}

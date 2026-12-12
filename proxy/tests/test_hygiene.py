@@ -144,3 +144,29 @@ def test_access_and_http_loggers_are_quiet() -> None:
     assert logging.getLogger("uvicorn.access").disabled
     for name in ("httpx", "httpcore"):
         assert logging.getLogger(name).level == logging.WARNING
+
+
+def test_log_guard_flags_secrets_in_what_production_would_write() -> None:
+    """The suite-wide `logs_carry_no_secrets` fixture (conftest) reads records as production would write them."""
+    import logging
+
+    from conftest import LeakCatcher
+
+    catcher = LeakCatcher()
+
+    def record(name: str, level: int, message: str, exc: BaseException | None = None) -> None:
+        exc_info = (type(exc), exc, exc.__traceback__) if exc is not None else None
+        catcher.handle(logging.LogRecord(name, level, __file__, 1, message, None, exc_info))
+
+    record("dogear_proxy", logging.DEBUG, "token FAKE-KOBO-ACCESS")
+    record("dogear_proxy.ops", logging.INFO, "user someone@example.invalid")
+    record("httpx", logging.INFO, "HTTP Request: GET https://x/?token=FAKE-1")  # silenced in production: ignored
+    record("httpx", logging.WARNING, "retrying FAKE-2")
+    record("dogear_proxy", logging.ERROR, "failed", exc=ValueError("body was hunter2-SENTINEL"))
+    record("dogear_proxy", logging.WARNING, "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.c2lnbmF0dXJlLXZhbHVl")
+    record("dogear_proxy", logging.WARNING, '{"event": "op_failure", "op": "kobo.search", "code": "upstream_error"}')
+    loggers = [problem.split(":")[0] for problem in catcher.problems]
+    assert set(loggers) == {"dogear_proxy", "dogear_proxy.ops", "httpx"}
+    assert any("SENTINEL"[:4] in p for p in catcher.problems)
+    assert any("jwt" in p.lower() for p in catcher.problems)
+    assert not any("example.invalid" in p or "KOBO" in p for p in catcher.problems)  # rules named, never the text

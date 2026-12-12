@@ -9,12 +9,10 @@
   "notes": "GraphQL; page starts at 1; stop at the first empty page",
   "recorded_at": "2026-12-11T18:10:12Z",
   "max_list_items": 3,
-  "pages_recorded": 2,
-  "more_pages_after_last": false,
   "pages": [
     {
       "file": "library_page_1.json",
-      "items_in_response": 13,
+      "items_in_response": 3,
       "items_recorded": 3
     },
     {

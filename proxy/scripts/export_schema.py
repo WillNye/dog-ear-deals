@@ -12,6 +12,21 @@ from pydantic import BaseModel, TypeAdapter
 from pydantic.json_schema import models_json_schema
 
 from dogear_proxy.app import SessionRequest, SessionResponse
+from dogear_proxy.contracts import (
+    AudibleLibraryArgs,
+    BookQuery,
+    BooksArgs,
+    DoneState,
+    KindleLibraryArgs,
+    KindlePriceArgs,
+    KoboLibraryArgs,
+    KoboSearchArgs,
+    LibroPriceArgs,
+    MatchOutcome,
+    PriceOutcome,
+    WishlistArgs,
+    WishlistItem,
+)
 from dogear_proxy.fx import FxResponse
 from dogear_proxy.ops.auth_ops import (
     ChirpSignInArgs,
@@ -21,7 +36,7 @@ from dogear_proxy.ops.auth_ops import (
     LibroSignInArgs,
     RegisterArgs,
 )
-from dogear_proxy.ops.library_ops import LibraryArgs
+from dogear_proxy.ops.common import LibraryArgs
 from dogear_proxy.schemas import AmazonTokens, ChirpTokens, KoboTokens, LibraryItem, LibroTokens, OpRequest
 from dogear_proxy.stream import (
     CheckpointLine,
@@ -65,6 +80,19 @@ MODELS: list[tuple[type[BaseModel], Mode]] = [
     (KoboActivatePollArgs, "validation"),
     (LibraryItem, "serialization"),
     (LibraryArgs, "validation"),
+    (BookQuery, "validation"),
+    (BooksArgs, "validation"),
+    (KoboSearchArgs, "validation"),
+    (KindlePriceArgs, "validation"),
+    (LibroPriceArgs, "validation"),
+    (WishlistArgs, "validation"),
+    (AudibleLibraryArgs, "validation"),
+    (KindleLibraryArgs, "validation"),
+    (KoboLibraryArgs, "validation"),
+    (WishlistItem, "serialization"),
+    (MatchOutcome, "serialization"),
+    (PriceOutcome, "serialization"),
+    (DoneState, "serialization"),
 ]
 
 

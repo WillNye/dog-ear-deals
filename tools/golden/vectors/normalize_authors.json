@@ -1,0 +1,384 @@
+{
+  "name": "normalize_authors",
+  "version": 1,
+  "source": {
+    "repo": "tbr-deal-finder",
+    "commit": "9cedd96",
+    "function": "tbr_deal_finder.book.get_normalized_authors",
+    "libs": {
+      "Unidecode": "1.4.0",
+      "Levenshtein": "0.27.1",
+      "rapidfuzz": "3.13.0"
+    }
+  },
+  "cases": [
+    {
+      "id": "single",
+      "args": [
+        "Avery Quill"
+      ],
+      "expected": [
+        "averyquill"
+      ]
+    },
+    {
+      "id": "two-comma",
+      "args": [
+        "Avery Quill, Borin Tash"
+      ],
+      "expected": [
+        "averyquill",
+        "borintash"
+      ]
+    },
+    {
+      "id": "unsorted",
+      "args": [
+        "Zed Marlow, Ada Finch"
+      ],
+      "expected": [
+        "adafinch",
+        "zedmarlow"
+      ]
+    },
+    {
+      "id": "list-input",
+      "args": [
+        [
+          "Zed Marlow",
+          "Ada Finch"
+        ]
+      ],
+      "expected": [
+        "adafinch",
+        "zedmarlow"
+      ]
+    },
+    {
+      "id": "empty-string",
+      "args": [
+        ""
+      ],
+      "expected": [
+        ""
+      ]
+    },
+    {
+      "id": "empty-list",
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "id": "list-with-empty",
+      "args": [
+        [
+          "",
+          "Ada Finch"
+        ]
+      ],
+      "expected": [
+        "",
+        "adafinch"
+      ]
+    },
+    {
+      "id": "initials-dotted",
+      "args": [
+        "J.R.R. Tallow"
+      ],
+      "expected": [
+        "jrrtallow"
+      ]
+    },
+    {
+      "id": "initials-spaced",
+      "args": [
+        "J. R. R. Tallow"
+      ],
+      "expected": [
+        "jrrtallow"
+      ]
+    },
+    {
+      "id": "jr-suffix",
+      "args": [
+        "Marcus Vane Jr."
+      ],
+      "expected": [
+        "marcusvanejr"
+      ]
+    },
+    {
+      "id": "jr-comma",
+      "args": [
+        "Marcus Vane, Jr."
+      ],
+      "expected": [
+        "jr",
+        "marcusvane"
+      ]
+    },
+    {
+      "id": "translator-dash",
+      "args": [
+        "Ilse Borne - translator"
+      ],
+      "expected": [
+        "ilsebornetranslator"
+      ]
+    },
+    {
+      "id": "translator-paren",
+      "args": [
+        "Ilse Borne (Translator)"
+      ],
+      "expected": [
+        "ilsebornetranslator"
+      ]
+    },
+    {
+      "id": "narrator-paren",
+      "args": [
+        "Avery Quill, Kit Sorrel (Narrator)"
+      ],
+      "expected": [
+        "averyquill",
+        "kitsorrelnarrator"
+      ]
+    },
+    {
+      "id": "narrated-by-list",
+      "args": [
+        [
+          "Avery Quill",
+          "Kit Sorrel - narrated by"
+        ]
+      ],
+      "expected": [
+        "averyquill",
+        "kitsorrelnarratedby"
+      ]
+    },
+    {
+      "id": "role-only-entry",
+      "args": [
+        "Avery Quill, translator"
+      ],
+      "expected": [
+        "averyquill",
+        "translator"
+      ]
+    },
+    {
+      "id": "en-dash-editor",
+      "args": [
+        "Ilse Borne – editor"
+      ],
+      "expected": [
+        "ilseborneeditor"
+      ]
+    },
+    {
+      "id": "bracket-illustrator",
+      "args": [
+        "Pip Arden [illustrator]"
+      ],
+      "expected": [
+        "pipardenillustrator"
+      ]
+    },
+    {
+      "id": "foreword",
+      "args": [
+        "Mina Cole (Foreword)"
+      ],
+      "expected": [
+        "minacoleforeword"
+      ]
+    },
+    {
+      "id": "imprint-publishing",
+      "args": [
+        "Crystal Fern Publishing"
+      ],
+      "expected": [
+        "crystalfernpublishing"
+      ]
+    },
+    {
+      "id": "imprint-audio",
+      "args": [
+        "Avery Quill, Northlight Audio"
+      ],
+      "expected": [
+        "averyquill",
+        "northlightaudio"
+      ]
+    },
+    {
+      "id": "imprint-only-list",
+      "args": [
+        [
+          "Bramble Studios"
+        ]
+      ],
+      "expected": [
+        "bramblestudios"
+      ]
+    },
+    {
+      "id": "press-and-person",
+      "args": [
+        [
+          "Owl Press",
+          "Mina Cole"
+        ]
+      ],
+      "expected": [
+        "minacole",
+        "owlpress"
+      ]
+    },
+    {
+      "id": "accented",
+      "args": [
+        "Renée Ørsted"
+      ],
+      "expected": [
+        "reneeorsted"
+      ]
+    },
+    {
+      "id": "eszett-umlaut",
+      "args": [
+        "Jürgen Straß"
+      ],
+      "expected": [
+        "jurgenstrass"
+      ]
+    },
+    {
+      "id": "l-stroke",
+      "args": [
+        "Łukasz Wrona"
+      ],
+      "expected": [
+        "lukaszwrona"
+      ]
+    },
+    {
+      "id": "cyrillic",
+      "args": [
+        "Фёдор Плотников"
+      ],
+      "expected": [
+        "fiodorplotnikov"
+      ]
+    },
+    {
+      "id": "greek",
+      "args": [
+        "Νίκος Αλεξίου"
+      ],
+      "expected": [
+        "nikosalexiou"
+      ]
+    },
+    {
+      "id": "cjk",
+      "args": [
+        "山田 花子"
+      ],
+      "expected": [
+        "shantianhuazi"
+      ]
+    },
+    {
+      "id": "arabic",
+      "args": [
+        "ليلى حداد"
+      ],
+      "expected": [
+        "lylhdd"
+      ]
+    },
+    {
+      "id": "emoji",
+      "args": [
+        "Avery 🌟 Quill"
+      ],
+      "expected": [
+        "averyquill"
+      ]
+    },
+    {
+      "id": "ligature",
+      "args": [
+        "Æsa Fjörd"
+      ],
+      "expected": [
+        "aesafjord"
+      ]
+    },
+    {
+      "id": "curly-apostrophe",
+      "args": [
+        "Liam O’Rourke"
+      ],
+      "expected": [
+        "liamorourke"
+      ]
+    },
+    {
+      "id": "hyphenated",
+      "args": [
+        "Anne-Marie Lark"
+      ],
+      "expected": [
+        "annemarielark"
+      ]
+    },
+    {
+      "id": "spaces-around",
+      "args": [
+        "  Avery Quill  ,  Borin Tash  "
+      ],
+      "expected": [
+        "averyquill",
+        "borintash"
+      ]
+    },
+    {
+      "id": "numbers",
+      "args": [
+        "Agent 47"
+      ],
+      "expected": [
+        "agent47"
+      ]
+    },
+    {
+      "id": "trailing-comma",
+      "args": [
+        "Avery Quill,"
+      ],
+      "expected": [
+        "",
+        "averyquill"
+      ]
+    },
+    {
+      "id": "three-authors",
+      "args": [
+        "Cy Dorn, Bea Ash, Al Ruse"
+      ],
+      "expected": [
+        "alruse",
+        "beaash",
+        "cydorn"
+      ]
+    }
+  ]
+}

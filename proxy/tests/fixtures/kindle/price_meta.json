@@ -1,0 +1,38 @@
+{
+  "retailer": "kindle",
+  "kind": "price",
+  "method": "GET",
+  "endpoint": "https://www.amazon.com/api/bifrost/offers/batch/v1/<ASIN>,<ASIN>?ref_=KindleDeepLinkOffers",
+  "params": {},
+  "notes": "RSA-signed plus Kindle UA, Cookie (website cookies + x-access-token) and x-client-id: kindle-android-deeplink. Per query: a KWS search (not recorded) for up to 3 ASINs, then a batch request for them and a single-ASIN request for the first. Recorded bodies keep only what the op reads: resources[].asin and each action's actionType, actionProgram.programCode and offer digitalPrice/fullPrice value and currency",
+  "queries": [
+    "Dune",
+    "Frankenstein"
+  ],
+  "recorded_at": "2026-12-12T13:03:27Z",
+  "max_list_items": 3,
+  "pages_recorded": 4,
+  "more_pages_after_last": false,
+  "pages": [
+    {
+      "file": "price_page_1.json",
+      "items_in_response": 3,
+      "items_recorded": 3
+    },
+    {
+      "file": "price_page_2.json",
+      "items_in_response": 1,
+      "items_recorded": 1
+    },
+    {
+      "file": "price_page_3.json",
+      "items_in_response": 3,
+      "items_recorded": 3
+    },
+    {
+      "file": "price_page_4.json",
+      "items_in_response": 1,
+      "items_recorded": 1
+    }
+  ]
+}

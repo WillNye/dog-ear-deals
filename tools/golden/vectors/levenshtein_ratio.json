@@ -1,0 +1,272 @@
+{
+  "name": "levenshtein_ratio",
+  "version": 1,
+  "source": {
+    "repo": "tbr-deal-finder",
+    "commit": "9cedd96",
+    "function": "Levenshtein.ratio",
+    "libs": {
+      "Unidecode": "1.4.0",
+      "Levenshtein": "0.27.1",
+      "rapidfuzz": "3.13.0"
+    }
+  },
+  "cases": [
+    {
+      "id": "identical",
+      "args": [
+        "averyquill",
+        "averyquill"
+      ],
+      "expected": 1.0
+    },
+    {
+      "id": "both-empty",
+      "args": [
+        "",
+        ""
+      ],
+      "expected": 1.0
+    },
+    {
+      "id": "one-empty",
+      "args": [
+        "",
+        "a"
+      ],
+      "expected": 0.0
+    },
+    {
+      "id": "disjoint",
+      "args": [
+        "abc",
+        "xyz"
+      ],
+      "expected": 0.0
+    },
+    {
+      "id": "exact-threshold",
+      "args": [
+        "abcde",
+        "abcdf"
+      ],
+      "expected": 0.8
+    },
+    {
+      "id": "threshold-long",
+      "args": [
+        "abcdefghij",
+        "abcdefghxy"
+      ],
+      "expected": 0.8
+    },
+    {
+      "id": "just-below-threshold",
+      "args": [
+        "abcdefghi",
+        "abcdefgxy"
+      ],
+      "expected": 0.7777777777777778
+    },
+    {
+      "id": "just-above-threshold",
+      "args": [
+        "abcdefghijk",
+        "abcdefghixy"
+      ],
+      "expected": 0.8181818181818181
+    },
+    {
+      "id": "below-short",
+      "args": [
+        "abcd",
+        "abce"
+      ],
+      "expected": 0.75
+    },
+    {
+      "id": "one-insert",
+      "args": [
+        "averyquill",
+        "averyquil"
+      ],
+      "expected": 0.9473684210526316
+    },
+    {
+      "id": "transposition",
+      "args": [
+        "averyquill",
+        "avreyquill"
+      ],
+      "expected": 0.9
+    },
+    {
+      "id": "case-differs",
+      "args": [
+        "Avery",
+        "avery"
+      ],
+      "expected": 0.8
+    },
+    {
+      "id": "initials-vs-full",
+      "args": [
+        "jrrtallow",
+        "jtallow"
+      ],
+      "expected": 0.875
+    },
+    {
+      "id": "jr-suffix",
+      "args": [
+        "marcusvanejr",
+        "marcusvane"
+      ],
+      "expected": 0.9090909090909091
+    },
+    {
+      "id": "reversed-names",
+      "args": [
+        "quillavery",
+        "averyquill"
+      ],
+      "expected": 0.5
+    },
+    {
+      "id": "prefix",
+      "args": [
+        "ab",
+        "abcdef"
+      ],
+      "expected": 0.5
+    },
+    {
+      "id": "single-chars-same",
+      "args": [
+        "a",
+        "a"
+      ],
+      "expected": 1.0
+    },
+    {
+      "id": "single-chars-differ",
+      "args": [
+        "a",
+        "b"
+      ],
+      "expected": 0.0
+    },
+    {
+      "id": "digits",
+      "args": [
+        "agent47",
+        "agent48"
+      ],
+      "expected": 0.8571428571428572
+    },
+    {
+      "id": "unicode-equal",
+      "args": [
+        "renée",
+        "renée"
+      ],
+      "expected": 1.0
+    },
+    {
+      "id": "unicode-vs-ascii",
+      "args": [
+        "renée",
+        "renee"
+      ],
+      "expected": 0.8
+    },
+    {
+      "id": "cjk",
+      "args": [
+        "山田花子",
+        "山田太郎"
+      ],
+      "expected": 0.5
+    },
+    {
+      "id": "repeated",
+      "args": [
+        "aaaa",
+        "aaab"
+      ],
+      "expected": 0.75
+    },
+    {
+      "id": "long-similar",
+      "args": [
+        "bramblestudiosandfriends",
+        "bramblestudiosandfriend"
+      ],
+      "expected": 0.9787234042553191
+    },
+    {
+      "id": "long-different",
+      "args": [
+        "crystalfernpublishing",
+        "northlightaudio"
+      ],
+      "expected": 0.33333333333333337
+    },
+    {
+      "id": "space-differs",
+      "args": [
+        "avery quill",
+        "averyquill"
+      ],
+      "expected": 0.9523809523809523
+    },
+    {
+      "id": "three-vs-four",
+      "args": [
+        "abc",
+        "abcd"
+      ],
+      "expected": 0.8571428571428572
+    },
+    {
+      "id": "seven-vs-ten",
+      "args": [
+        "abcdefg",
+        "abcdefghij"
+      ],
+      "expected": 0.8235294117647058
+    },
+    {
+      "id": "four-vs-five",
+      "args": [
+        "abcd",
+        "abcde"
+      ],
+      "expected": 0.8888888888888888
+    },
+    {
+      "id": "eight-vs-ten",
+      "args": [
+        "abcdefgh",
+        "abcdefghij"
+      ],
+      "expected": 0.8888888888888888
+    },
+    {
+      "id": "nine-vs-ten",
+      "args": [
+        "abcdefghi",
+        "abcdefghij"
+      ],
+      "expected": 0.9473684210526316
+    },
+    {
+      "id": "annmarie",
+      "args": [
+        "annemarielark",
+        "annmarielark"
+      ],
+      "expected": 0.96
+    }
+  ]
+}

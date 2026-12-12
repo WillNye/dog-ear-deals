@@ -1,0 +1,342 @@
+{
+  "product_filters": [],
+  "products": [
+    {
+      "asin": "B0TEST0009",
+      "asset_details": [],
+      "authors": [
+        {
+          "asin": "B0TEST0010",
+          "name": "Sample Name 15"
+        },
+        {
+          "name": "Sample Name 16"
+        }
+      ],
+      "available_codecs": [
+        {
+          "enhanced_codec": "LC_32_22050_stereo",
+          "format": "Enhanced",
+          "is_kindle_enhanced": true,
+          "name": "aax_22_32"
+        },
+        {
+          "enhanced_codec": "LC_64_22050_stereo",
+          "format": "Enhanced",
+          "is_kindle_enhanced": true,
+          "name": "aax_22_64"
+        },
+        {
+          "enhanced_codec": "aax",
+          "format": "Enhanced",
+          "is_kindle_enhanced": false,
+          "name": "aax"
+        }
+      ],
+      "content_delivery_type": "MultiPartBook",
+      "content_type": "Product",
+      "format_type": "unabridged",
+      "has_children": true,
+      "is_adult_product": false,
+      "is_listenable": true,
+      "is_purchasability_suppressed": false,
+      "is_vvab": false,
+      "issue_date": "2000-01-01",
+      "language": "english",
+      "merchandising_summary": "Sample Merchandising_summary 7",
+      "narrators": [
+        {
+          "name": "Sample Name 17"
+        },
+        {
+          "name": "Sample Name 18"
+        }
+      ],
+      "plans": [
+        {
+          "end_date": "2099-12-31T00:00:00.00000Z",
+          "plan_name": "Sample Plan_name 1",
+          "start_date": "1970-01-01T00:00:00.00000Z"
+        }
+      ],
+      "price": {
+        "credit_price": 1.0,
+        "list_price": {
+          "base": 32.08000183105469,
+          "currency_code": "USD",
+          "merchant_id": "SAMPLE-ID-1",
+          "type": "list"
+        },
+        "lowest_price": {
+          "base": 22.389999389648438,
+          "currency_code": "USD",
+          "merchant_id": "SAMPLE-ID-1",
+          "type": "member"
+        },
+        "ws4v_upsell_price": {
+          "base": 4.989999771118164,
+          "currency_code": "USD",
+          "merchant_id": "SAMPLE-ID-1",
+          "type": "ws4v_upsell"
+        }
+      },
+      "product_images": {
+        "500": "https://example.invalid/cover.jpg"
+      },
+      "publication_datetime": "2000-01-01T08:00:00Z",
+      "publisher_name": "Sample Publisher_name 5",
+      "publisher_summary": "Sample Publisher_summary 7",
+      "release_date": "2000-01-01",
+      "runtime_length_min": 700,
+      "sku": "SAMPLE-ID-8",
+      "sku_lite": "SAMPLE-ID-8",
+      "social_media_images": {
+        "facebook": "https://example.invalid/cover.jpg",
+        "ig_bg": "https://example.invalid/cover.jpg",
+        "ig_static_with_bg": "https://example.invalid/cover.jpg",
+        "ig_sticker": "https://example.invalid/cover.jpg",
+        "twitter": "https://example.invalid/cover.jpg"
+      },
+      "title": "Sample Title 5"
+    },
+    {
+      "asin": "B0TEST0011",
+      "asset_details": [
+        {
+          "is_spatial": true,
+          "name": "Sample Name 19"
+        },
+        {
+          "name": "Sample Name 1"
+        }
+      ],
+      "authors": [
+        {
+          "asin": "B0TEST0012",
+          "name": "Sample Name 16"
+        },
+        {
+          "asin": "B0TEST0013",
+          "name": "Sample Name 20"
+        }
+      ],
+      "available_codecs": [
+        {
+          "enhanced_codec": "LC_128_44100_stereo",
+          "format": "Enhanced",
+          "is_kindle_enhanced": true,
+          "name": "aax_44_128"
+        },
+        {
+          "enhanced_codec": "LC_64_44100_stereo",
+          "format": "Enhanced",
+          "is_kindle_enhanced": true,
+          "name": "aax_44_64"
+        },
+        {
+          "enhanced_codec": "aax",
+          "format": "Enhanced",
+          "is_kindle_enhanced": false,
+          "name": "aax"
+        }
+      ],
+      "content_delivery_type": "SinglePartBook",
+      "content_type": "Performance",
+      "format_type": "original_recording",
+      "has_children": false,
+      "is_adult_product": false,
+      "is_listenable": true,
+      "is_purchasability_suppressed": false,
+      "is_vvab": false,
+      "issue_date": "2000-01-01",
+      "language": "english",
+      "merchandising_summary": "Sample Merchandising_summary 8",
+      "narrators": [
+        {
+          "name": "Sample Name 21"
+        },
+        {
+          "name": "Sample Name 22"
+        },
+        {
+          "name": "Sample Name 23"
+        }
+      ],
+      "plans": [
+        {
+          "end_date": "2099-12-31T12:00:00.00000Z",
+          "plan_name": "Sample Plan_name 4",
+          "start_date": "2026-02-20T16:29:00.00029Z"
+        },
+        {
+          "end_date": "2099-12-31T12:00:00.00000Z",
+          "plan_name": "Sample Plan_name 5",
+          "start_date": "2023-12-26T15:16:00.00016Z"
+        },
+        {
+          "end_date": "2099-12-31T00:00:00.00000Z",
+          "plan_name": "Sample Plan_name 1",
+          "start_date": "1970-01-01T00:00:00.00000Z"
+        }
+      ],
+      "price": {
+        "credit_price": 1.0,
+        "list_price": {
+          "base": 16.1299991607666,
+          "currency_code": "USD",
+          "merchant_id": "SAMPLE-ID-1",
+          "type": "list"
+        },
+        "lowest_price": {
+          "base": 11.289999961853027,
+          "currency_code": "USD",
+          "merchant_id": "SAMPLE-ID-1",
+          "type": "member"
+        },
+        "ws4v_upsell_price": {
+          "base": 4.989999771118164,
+          "currency_code": "USD",
+          "merchant_id": "SAMPLE-ID-1",
+          "type": "ws4v_upsell"
+        }
+      },
+      "product_images": {
+        "500": "https://example.invalid/cover.jpg"
+      },
+      "program_participation": "Sample Text 1",
+      "publication_datetime": "2000-01-01T07:00:00Z",
+      "publisher_name": "Sample Publisher_name 6",
+      "publisher_summary": "Sample Publisher_summary 8",
+      "release_date": "2000-01-01",
+      "runtime_length_min": 800,
+      "sku": "SAMPLE-ID-9",
+      "sku_lite": "SAMPLE-ID-9",
+      "social_media_images": {
+        "facebook": "https://example.invalid/cover.jpg",
+        "ig_bg": "https://example.invalid/cover.jpg",
+        "ig_static_with_bg": "https://example.invalid/cover.jpg",
+        "ig_sticker": "https://example.invalid/cover.jpg",
+        "twitter": "https://example.invalid/cover.jpg"
+      },
+      "subtitle": "Sample Subtitle 4",
+      "thesaurus_subject_keywords": [
+        "Sample Thesaurus_subject_keywords 4",
+        "Sample Thesaurus_subject_keywords 2",
+        "Sample Thesaurus_subject_keywords 3"
+      ],
+      "title": "Sample Title 6"
+    },
+    {
+      "asin": "B0TEST0014",
+      "asset_details": [],
+      "authors": [
+        {
+          "name": "Sample Name 24"
+        }
+      ],
+      "available_codecs": [
+        {
+          "enhanced_codec": "LC_128_44100_stereo",
+          "format": "Enhanced",
+          "is_kindle_enhanced": true,
+          "name": "aax_44_128"
+        },
+        {
+          "enhanced_codec": "LC_32_22050_stereo",
+          "format": "Enhanced",
+          "is_kindle_enhanced": true,
+          "name": "aax_22_32"
+        },
+        {
+          "enhanced_codec": "LC_64_44100_stereo",
+          "format": "Enhanced",
+          "is_kindle_enhanced": true,
+          "name": "aax_44_64"
+        }
+      ],
+      "content_delivery_type": "SinglePartBook",
+      "content_type": "Product",
+      "format_type": "unabridged",
+      "has_children": false,
+      "is_adult_product": false,
+      "is_listenable": true,
+      "is_purchasability_suppressed": false,
+      "is_vvab": true,
+      "issue_date": "2000-01-01",
+      "language": "english",
+      "merchandising_summary": "Sample Merchandising_summary 9",
+      "narrators": [
+        {
+          "name": "Sample Name 25"
+        }
+      ],
+      "plans": [
+        {
+          "end_date": "2099-12-31T00:00:00.00000Z",
+          "plan_name": "Sample Plan_name 1",
+          "start_date": "1970-01-01T00:00:00.00000Z"
+        },
+        {
+          "end_date": "9999-12-31T23:59:59.00059Z",
+          "plan_name": "Sample Plan_name 2",
+          "start_date": "2026-12-08T15:32:09.00032Z"
+        },
+        {
+          "end_date": "2099-12-31T23:59:59.000-00:00",
+          "plan_name": "Sample Plan_name 3",
+          "start_date": "2026-12-08T15:32:09.114-00:00"
+        }
+      ],
+      "price": {
+        "credit_price": 1.0,
+        "list_price": {
+          "base": 5.989999771118164,
+          "currency_code": "USD",
+          "merchant_id": "SAMPLE-ID-1",
+          "type": "list"
+        },
+        "lowest_price": {
+          "base": 4.190000057220459,
+          "currency_code": "USD",
+          "merchant_id": "SAMPLE-ID-1",
+          "type": "member"
+        },
+        "ws4v_upsell_price": {
+          "base": 1.9900000095367432,
+          "currency_code": "USD",
+          "merchant_id": "SAMPLE-ID-1",
+          "type": "ws4v_upsell"
+        }
+      },
+      "product_images": {
+        "500": "https://example.invalid/cover.jpg"
+      },
+      "publication_datetime": "2000-01-01T16:18:00Z",
+      "publisher_name": "Sample Publisher_name 7",
+      "publisher_summary": "Sample Publisher_summary 9",
+      "release_date": "2000-01-01",
+      "runtime_length_min": 900,
+      "sku": "SAMPLE-ID-10",
+      "sku_lite": "SAMPLE-ID-10",
+      "social_media_images": {
+        "facebook": "https://example.invalid/cover.jpg",
+        "ig_bg": "https://example.invalid/cover.jpg",
+        "ig_static_with_bg": "https://example.invalid/cover.jpg",
+        "ig_sticker": "https://example.invalid/cover.jpg",
+        "twitter": "https://example.invalid/cover.jpg"
+      },
+      "subtitle": "Sample Subtitle 5",
+      "text_to_speech": "VIRTUAL_VOICE",
+      "thesaurus_subject_keywords": [
+        "Sample Thesaurus_subject_keywords 5"
+      ],
+      "title": "Sample Title 7"
+    }
+  ],
+  "response_groups": [
+    "product_desc",
+    "always-returned",
+    "product_extended_attrs"
+  ],
+  "total_results": 338
+}

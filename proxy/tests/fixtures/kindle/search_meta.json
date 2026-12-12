@@ -1,0 +1,44 @@
+{
+  "retailer": "kindle",
+  "kind": "search",
+  "method": "GET",
+  "endpoint": "https://www.amazon.com/kindle-dbs/kws",
+  "params": {
+    "userCode": "AndroidKin",
+    "deviceType": "A3VNNDO1I14V03",
+    "node": "2671536011",
+    "excludedNodes": "",
+    "page": 1,
+    "size": 20,
+    "autoSpellCheck": 1,
+    "rank": "r",
+    "query": "<normalized title>"
+  },
+  "notes": "RSA-signed plus Kindle UA and Cookie (website cookies + x-access-token); one request per query; node only for us. Recorded bodies keep only items and totalCount (the rest echoes the request)",
+  "queries": [
+    "Dune",
+    "Frankenstein",
+    "Dracula"
+  ],
+  "recorded_at": "2026-12-12T03:08:56Z",
+  "max_list_items": 3,
+  "pages_recorded": 3,
+  "more_pages_after_last": false,
+  "pages": [
+    {
+      "file": "search_page_1.json",
+      "items_in_response": 20,
+      "items_recorded": 3
+    },
+    {
+      "file": "search_page_2.json",
+      "items_in_response": 20,
+      "items_recorded": 3
+    },
+    {
+      "file": "search_page_3.json",
+      "items_in_response": 20,
+      "items_recorded": 3
+    }
+  ]
+}

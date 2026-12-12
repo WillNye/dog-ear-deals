@@ -1,0 +1,296 @@
+{
+  "name": "normalize_title",
+  "version": 1,
+  "source": {
+    "repo": "tbr-deal-finder",
+    "commit": "9cedd96",
+    "function": "tbr_deal_finder.book.get_normalized_title",
+    "libs": {
+      "Unidecode": "1.4.0",
+      "Levenshtein": "0.27.1",
+      "rapidfuzz": "3.13.0"
+    }
+  },
+  "cases": [
+    {
+      "id": "plain",
+      "args": [
+        "Dune Harvest"
+      ],
+      "expected": "Dune Harvest"
+    },
+    {
+      "id": "colon-subtitle",
+      "args": [
+        "Glass Rivers: A Novel"
+      ],
+      "expected": "Glass Rivers"
+    },
+    {
+      "id": "paren-series",
+      "args": [
+        "The Way of Lanterns (The Ember Cycle, #1)"
+      ],
+      "expected": "The Way of Lanterns"
+    },
+    {
+      "id": "paren-only",
+      "args": [
+        "(Untitled)"
+      ],
+      "expected": ""
+    },
+    {
+      "id": "leading-colon",
+      "args": [
+        ": A Novel"
+      ],
+      "expected": ""
+    },
+    {
+      "id": "leading-trailing-spaces",
+      "args": [
+        "  The Quiet Orchard  "
+      ],
+      "expected": "The Quiet Orchard"
+    },
+    {
+      "id": "spaces-only",
+      "args": [
+        "   "
+      ],
+      "expected": ""
+    },
+    {
+      "id": "empty",
+      "args": [
+        ""
+      ],
+      "expected": ""
+    },
+    {
+      "id": "colon-then-paren",
+      "args": [
+        "Glass Rivers: Book One (Deluxe Edition)"
+      ],
+      "expected": "Glass Rivers"
+    },
+    {
+      "id": "paren-then-colon",
+      "args": [
+        "Glass Rivers (Book One): Deluxe"
+      ],
+      "expected": "Glass Rivers"
+    },
+    {
+      "id": "multiple-colons",
+      "args": [
+        "Part: Two: Three"
+      ],
+      "expected": "Part"
+    },
+    {
+      "id": "accented-latin",
+      "args": [
+        "Les Misérables d'Été"
+      ],
+      "expected": "Les Misérables d'Été"
+    },
+    {
+      "id": "o-slash",
+      "args": [
+        "Søren's Ørchard"
+      ],
+      "expected": "Søren's Ørchard"
+    },
+    {
+      "id": "eszett",
+      "args": [
+        "Die Straße der Fische"
+      ],
+      "expected": "Die Straße der Fische"
+    },
+    {
+      "id": "l-stroke",
+      "args": [
+        "Łódź Nights"
+      ],
+      "expected": "Łódź Nights"
+    },
+    {
+      "id": "cyrillic",
+      "args": [
+        "Тихий сад: Том 1"
+      ],
+      "expected": "Тихий сад"
+    },
+    {
+      "id": "greek",
+      "args": [
+        "Η Οδύσσεια του Νικόλα"
+      ],
+      "expected": "Η Οδύσσεια του Νικόλα"
+    },
+    {
+      "id": "cjk-japanese",
+      "args": [
+        "海辺の図書館"
+      ],
+      "expected": "海辺の図書館"
+    },
+    {
+      "id": "cjk-fullwidth-colon",
+      "args": [
+        "三つの星：第一部"
+      ],
+      "expected": "三つの星：第一部"
+    },
+    {
+      "id": "arabic",
+      "args": [
+        "ألف نجمة ونجمة"
+      ],
+      "expected": "ألف نجمة ونجمة"
+    },
+    {
+      "id": "emoji",
+      "args": [
+        "Cats 🐈 in Space"
+      ],
+      "expected": "Cats 🐈 in Space"
+    },
+    {
+      "id": "ligature-ae",
+      "args": [
+        "Encyclopædia of Æther"
+      ],
+      "expected": "Encyclopædia of Æther"
+    },
+    {
+      "id": "ligature-fi",
+      "args": [
+        "The ﬁnal Oﬃce"
+      ],
+      "expected": "The ﬁnal Oﬃce"
+    },
+    {
+      "id": "curly-quotes",
+      "args": [
+        "The “Last” Wizard’s Tale"
+      ],
+      "expected": "The “Last” Wizard’s Tale"
+    },
+    {
+      "id": "numerals-1984",
+      "args": [
+        "1984"
+      ],
+      "expected": "1984"
+    },
+    {
+      "id": "numerals-100-years",
+      "args": [
+        "100 Years of Rain"
+      ],
+      "expected": "100 Years of Rain"
+    },
+    {
+      "id": "number-words",
+      "args": [
+        "One Hundred Years of Rain"
+      ],
+      "expected": "One Hundred Years of Rain"
+    },
+    {
+      "id": "seven-digit",
+      "args": [
+        "Room 1234567"
+      ],
+      "expected": "Room 1234567"
+    },
+    {
+      "id": "eight-digit",
+      "args": [
+        "The 12345678 Problem"
+      ],
+      "expected": "The 12345678 Problem"
+    },
+    {
+      "id": "leading-zeros",
+      "args": [
+        "Agent 007 Returns"
+      ],
+      "expected": "Agent 007 Returns"
+    },
+    {
+      "id": "leading-zeros-seven-digit",
+      "args": [
+        "File 0001234"
+      ],
+      "expected": "File 0001234"
+    },
+    {
+      "id": "zero",
+      "args": [
+        "0 Degrees North"
+      ],
+      "expected": "0 Degrees North"
+    },
+    {
+      "id": "million",
+      "args": [
+        "1000000 Stars"
+      ],
+      "expected": "1000000 Stars"
+    },
+    {
+      "id": "stop-words",
+      "args": [
+        "The Cat and a Hat an Owl"
+      ],
+      "expected": "The Cat and a Hat an Owl"
+    },
+    {
+      "id": "article-only",
+      "args": [
+        "The"
+      ],
+      "expected": "The"
+    },
+    {
+      "id": "hyphenated-number",
+      "args": [
+        "Twenty-Two Doors"
+      ],
+      "expected": "Twenty-Two Doors"
+    },
+    {
+      "id": "punctuation",
+      "args": [
+        "What?! Really... Yes!"
+      ],
+      "expected": "What?! Really... Yes!"
+    },
+    {
+      "id": "tab-newline",
+      "args": [
+        "Line\tOne\nTwo"
+      ],
+      "expected": "Line\tOne\nTwo"
+    },
+    {
+      "id": "jr-in-title",
+      "args": [
+        "Junior Jr. Detective"
+      ],
+      "expected": "Junior Jr. Detective"
+    },
+    {
+      "id": "ampersand",
+      "args": [
+        "Salt & Pepper"
+      ],
+      "expected": "Salt & Pepper"
+    }
+  ]
+}

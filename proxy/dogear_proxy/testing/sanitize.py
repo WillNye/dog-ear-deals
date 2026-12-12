@@ -2,13 +2,19 @@
 
 The repo is public: when in doubt, redact. Replacements are stable within one `Sanitizer` (the same original value
 gets the same sample), so cross-references inside a page stay consistent. Pagination fields keep their values unless
-they look like secrets."""
+they look like secrets.
 
+Library and wishlist recordings are the account's own lists (`ACCOUNT_KINDS`): with `account=True` every timestamp in
+them becomes a synthetic one, since when a book was bought, added or finished is account history."""
+
+import functools
+import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
+# Sample ASINs are `B0TEST0001`, `B0TEST0002`, ...: ten characters, the real ASIN shape, so they pass `contracts.Asin`.
 # Values under these keys are personal or identify a book: replaced by "Sample <Key> <n>".
 PERSONAL_KEY = re.compile(
     r"title|subtitle|name|author|narrator|email|user|customer|contributor|publisher|description|summary|synopsis"
@@ -76,6 +82,11 @@ TOKEN_PATTERNS: dict[str, re.Pattern[str]] = {
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 LONG_TEXT = 100
 
+ACCOUNT_KINDS = ("library", "wishlist")
+"""Recording kinds that hold the account's own lists, rather than catalog answers to public queries."""
+SYNTHETIC_DAY = "2000-01-01"
+_TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}(?:([T ])\d{2}:\d{2}:\d{2}(\.\d+)?(.*))?$")
+
 COVER_URL = "https://example.invalid/cover.jpg"
 REDACTED_URL = "https://example.invalid/redacted"
 
@@ -101,9 +112,20 @@ def _host(value: str) -> str:
     return rest.split("/", 1)[0].split("?", 1)[0].split(":", 1)[0].lower()
 
 
+def _synthetic_time(original: str, n: int) -> str:
+    """`original`'s shape on 2000-01-01, `n` seconds past midnight; its sub-second digits become zeros."""
+    match = _TIMESTAMP.match(original)
+    if match is None or match.group(1) is None:
+        return SYNTHETIC_DAY
+    separator, subsecond, zone = match.group(1), match.group(2) or "", match.group(3)
+    clock = f"{n // 3600 % 24:02d}:{n // 60 % 60:02d}:{n % 60:02d}"
+    return f"{SYNTHETIC_DAY}{separator}{clock}{'.' + '0' * (len(subsecond) - 1) if subsecond else ''}{zone}"
+
+
 class Sanitizer:
-    def __init__(self, *, max_list_items: int = 3) -> None:
+    def __init__(self, *, max_list_items: int = 3, account: bool = False) -> None:
         self.max_list_items = max_list_items
+        self.account = account
         self._maps: dict[str, dict[Any, Any]] = {}
         # Original strings that were replaced, so a caller can check none survive anywhere in the output.
         self.replaced: set[str] = set()
@@ -148,7 +170,7 @@ class Sanitizer:
             if "isbn" in lower or (isinstance(value, int) and ISBN.match(str(value))):
                 return int(self._stable("isbn", str(value), lambda n: f"97800000000{n:02d}"))
             if "asin" in lower:
-                return self._stable("asin", str(value), lambda n: f"B0TEST0000{n}")
+                return self._stable("asin", str(value), lambda n: f"B0TEST{n:04d}")
             if FINGERPRINT_KEY.search(key):
                 return self._stable("number", value, lambda n: type(value)(n * 100))
             return value
@@ -156,6 +178,8 @@ class Sanitizer:
             return value
         if value == "":
             return value
+        if key == "iFile":  # Kindle KWS cover image file names identify the book
+            return str(self._stable("ifile", value, lambda n: f"sample-image-{n}.jpg"))
 
         if lower in PAGINATION_KEYS:
             if looks_secret(value) or len(value) > 32:
@@ -168,10 +192,12 @@ class Sanitizer:
         if _is_url(value) or (words & URL_WORDS and value.startswith("/")):
             return self._url(value, ancestors)
         if "asin" in lower:
-            return self._stable("asin", value, lambda n: f"B0TEST0000{n}")
+            return self._stable("asin", value, lambda n: f"B0TEST{n:04d}")
         if "isbn" in lower:
             return self._stable("isbn", value, lambda n: f"97800000000{n:02d}")
-        if ISO_DATE.match(value):  # dates may stay, even under an id-like key such as purchase_date
+        if ISO_DATE.match(value):  # catalog dates may stay, even under an id-like key such as purchase_date
+            if self.account and not value.startswith(SYNTHETIC_DAY):  # the account's own history
+                return str(self._stable("account-time", value, lambda n: _synthetic_time(value, n)))
             return DATE.sub("2000-01-01", value) if BOOK_DATE_KEY.search(key) else value
         if words & ID_WORDS:
             return self._id(value)
@@ -182,7 +208,7 @@ class Sanitizer:
             return DATE.sub("2000-01-01", value)
 
         if ASIN.match(value):
-            return self._stable("asin", value, lambda n: f"B0TEST0000{n}")
+            return self._stable("asin", value, lambda n: f"B0TEST{n:04d}")
         if ISBN.match(value):
             return self._stable("isbn", value, lambda n: f"97800000000{n:02d}")
         if UUID.match(value):
@@ -211,9 +237,9 @@ class Sanitizer:
         return "//example.invalid/cover.jpg" if value.startswith("//") else COVER_URL
 
 
-def sanitize(obj: Any, *, max_list_items: int = 3) -> Any:
+def sanitize(obj: Any, *, max_list_items: int = 3, account: bool = False) -> Any:
     """Return a sanitized copy of a decoded JSON value (see module docstring and `Sanitizer`)."""
-    return Sanitizer(max_list_items=max_list_items).sanitize(obj)
+    return Sanitizer(max_list_items=max_list_items, account=account).sanitize(obj)
 
 
 def load_denylist(path: Path) -> list[str]:
@@ -225,12 +251,52 @@ def load_denylist(path: Path) -> list[str]:
     return [line.strip().lower() for line in lines if line.strip()]
 
 
-def scan_text(text: str, denylist: Iterable[str]) -> list[str]:
-    """Names of the leak rules `text` breaks (token patterns, email shapes, denylisted strings). Never the matches."""
+@functools.lru_cache(maxsize=8)
+def _denylist_pattern(entries: tuple[str, ...]) -> re.Pattern[str] | None:
+    """One case-insensitive pattern for the whole denylist. An entry matches only as whole words: not inside a longer
+    word (a short name inside `personalizedActions` is no leak), whatever characters the entry starts or ends with.
+    Only letters extend a word, so an entry next to digits or `_` still matches (`name88`, `user_name`)."""
+    if not entries:
+        return None
+    alternatives = "|".join(re.escape(entry) for entry in sorted(set(entries), key=len, reverse=True))
+    return re.compile(rf"(?<![^\W\d_])(?:{alternatives})(?![^\W\d_])", re.IGNORECASE)
+
+
+def _denylisted(texts: Iterable[str], denylist: Iterable[str]) -> bool:
+    pattern = _denylist_pattern(tuple(denylist))
+    return pattern is not None and any(pattern.search(text) for text in texts)
+
+
+def _pattern_hits(text: str) -> list[str]:
     hits = [name for name, pattern in TOKEN_PATTERNS.items() if pattern.search(text)]
     if EMAIL.search(text):
         hits.append("email")
-    lowered = text.lower()
-    if any(entry in lowered for entry in denylist):
-        hits.append("denylist")
     return hits
+
+
+def scan_text(text: str, denylist: Iterable[str]) -> list[str]:
+    """Names of the leak rules `text` breaks (token patterns, email shapes, denylisted strings as whole words). Never
+    the matches."""
+    return _pattern_hits(text) + (["denylist"] if _denylisted([text], denylist) else [])
+
+
+def _strings(obj: Any) -> Iterator[str]:
+    """Every string in a decoded JSON value: keys and values."""
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            yield str(key)
+            yield from _strings(value)
+    elif isinstance(obj, list):
+        for value in obj:
+            yield from _strings(value)
+    elif isinstance(obj, str):
+        yield obj
+
+
+def scan_json(obj: Any, denylist: Iterable[str]) -> list[str]:
+    """`scan_text` for a decoded JSON value: the token and email rules read the whole serialized text; the denylist
+    reads each key and string value on its own, as whole words (so `personalizedActionOutput` is structure, while an
+    object keyed by a personal string is a leak)."""
+    return _pattern_hits(json.dumps(obj, ensure_ascii=False)) + (
+        ["denylist"] if _denylisted(_strings(obj), denylist) else []
+    )

@@ -1,0 +1,62 @@
+{
+  "items": [
+    {
+      "authors": [
+        "Sample Authors 1"
+      ],
+      "customerReviewSummary": {
+        "reviewCount": 104831,
+        "averageRating": 100.0
+      },
+      "title": "Sample Title 1",
+      "isKU": 0,
+      "asin": "B0TEST0001",
+      "iFile": "sample-image-1.jpg",
+      "handler": "ebook",
+      "additionalInfo": {
+        "programBadge": "NONE"
+      },
+      "rawReleaseDate": "2000-01-01T00:00",
+      "preOrderable": false
+    },
+    {
+      "authors": [
+        "Sample Authors 1"
+      ],
+      "customerReviewSummary": {
+        "reviewCount": 7882,
+        "averageRating": 200.0
+      },
+      "title": "Sample Title 2",
+      "isKU": 0,
+      "asin": "B0TEST0002",
+      "iFile": "sample-image-2.jpg",
+      "handler": "ebook",
+      "additionalInfo": {
+        "programBadge": "NONE"
+      },
+      "rawReleaseDate": "2000-01-01T00:00",
+      "preOrderable": false
+    },
+    {
+      "authors": [
+        "Sample Authors 1"
+      ],
+      "customerReviewSummary": {
+        "reviewCount": 13715,
+        "averageRating": 100.0
+      },
+      "title": "Sample Title 3",
+      "isKU": 0,
+      "asin": "B0TEST0003",
+      "iFile": "sample-image-3.jpg",
+      "handler": "ebook",
+      "additionalInfo": {
+        "programBadge": "NONE"
+      },
+      "rawReleaseDate": "2000-01-01T00:00",
+      "preOrderable": false
+    }
+  ],
+  "totalCount": "2500"
+}

@@ -17,7 +17,7 @@ from conftest import GOOD_SESSION, app_client, ndjson, op_body
 
 from dogear_proxy.http_client import HttpClient
 from dogear_proxy.ops.registry import lookup
-from dogear_proxy.retailers import digits_only
+from dogear_proxy.retailers import digits_only, isbn13
 from dogear_proxy.schemas import OpRequest
 from dogear_proxy.stream import run_op
 
@@ -431,7 +431,7 @@ async def test_kindle_items_and_request() -> None:
         "format": "ebook",
         "title": "Sample Title 4",
         "authors": "Sample Authors 3",
-        "ebookAsin": "B0TEST00004",
+        "ebookAsin": "B0TEST0004",
         "audiobookIsbn": None,
         "imageUrl": None,
     }
@@ -440,7 +440,7 @@ async def test_kindle_items_and_request() -> None:
     assert params == {
         "query": "",
         "libraryType": "BOOKS",
-        "sortType": "recency",
+        "sortType": "acquisition_desc",
         "resourceType": "EBOOK",
         "querySize": "50",
     }
@@ -539,7 +539,7 @@ async def test_kobo_items_both_formats_and_done_state() -> None:
         ("kobo_ebook", "ebook"),
         ("kobo_audiobook", "audiobook"),
     ]
-    assert lines[-1] == {"type": "done", "state": {"syncToken": "PAGE-TOKEN-2"}}
+    assert lines[-1] == {"type": "done", "state": {"syncToken": "PAGE-TOKEN-2", "incremental": False}}
 
 
 @respx.mock
@@ -548,14 +548,14 @@ async def test_kobo_real_page_2_skips_changed_product_metadata() -> None:
     lines = await run("kobo.library", "kobo", KOBO)
     assert scenario.page_titles[1] == []
     assert titles(lines) == scenario.page_titles[0]
-    assert lines[-1] == {"type": "done", "state": {"syncToken": "PAGE-TOKEN-2"}}
+    assert lines[-1] == {"type": "done", "state": {"syncToken": "PAGE-TOKEN-2", "incremental": False}}
 
 
 @respx.mock
 async def test_kobo_request_headers() -> None:
     route = respx.get(KOBO_URL).respond(200, json=[])
     lines = await run("kobo.library", "kobo", KOBO)
-    assert lines[-1] == {"type": "done", "state": {"syncToken": None}}
+    assert lines[-1] == {"type": "done", "state": {"syncToken": None, "incremental": False}}
     request = route.calls.last.request
     assert dict(request.url.params) == {"DownloadUrlFilter": "Generic", "PrioritizeRecentReads": "false"}
     assert request.headers["authorization"] == "Bearer FAKE-KOBO-ACCESS"
@@ -740,7 +740,7 @@ async def test_args_must_be_empty(retailer: str) -> None:
     op, provider, tokens = OPS[retailer]
     async with app_client() as client:
         resp = await client.post(
-            "/v1/op", json=op_body(op, args={"since": 1}, tokens={provider: tokens}), headers=SESSION
+            "/v1/op", json=op_body(op, args={"unexpectedArg": 1}, tokens={provider: tokens}), headers=SESSION
         )
     assert ndjson(resp)[0]["code"] == "bad_request"
 
@@ -767,7 +767,7 @@ async def test_kobo_resumes_from_cursor_with_long_sync_token() -> None:
     assert len(cursor) > 4096
     lines = await run("kobo.library", "kobo", KOBO, cursor=cursor)
     assert titles(lines) == ["Page2 Title 1", "Page2 Title 2", "Page2 Title 3"]
-    assert lines[-1] == {"type": "done", "state": {"syncToken": "PAGE-TOKEN-2"}}
+    assert lines[-1] == {"type": "done", "state": {"syncToken": "PAGE-TOKEN-2", "incremental": False}}
 
 
 @respx.mock
@@ -799,15 +799,175 @@ async def test_kindle_backoff_stops_instead_of_sleeping_past_the_budget() -> Non
     lines = await run("kindle.library", "amazon", AMAZON, time=time)
     assert route.call_count == 1
     assert time.sleeps == []
-    assert lines[-1] == {
-        "type": "error",
-        "code": "upstream_error",
-        "message": "Amazon is throttling requests",
-        "retryable": True,
-    }
+    # Lane rule M3: out of budget ends with done + more (resume from the last checkpoint), not an error.
+    assert lines[-1] == {"type": "done", "retryAfterMs": 1000, "state": {"more": True}}
 
 
 def test_digits_only_keeps_isbn10_check_x() -> None:
     assert digits_only("080442957X") == "080442957X"
     assert digits_only("0-8044-2957-x") == "080442957X"
     assert digits_only("X") is None
+
+
+def test_isbn13_converts_isbn10() -> None:
+    assert isbn13("123456789X") == "9781234567897"
+    assert isbn13("0804429570") == "9780804429573"
+    assert isbn13("080442957X") == "9780804429573"  # the ISBN-10 check character is replaced, not kept
+    assert isbn13("9781234567897") == "9781234567897"
+    assert isbn13("9798000000002") == "9798000000002"
+
+
+async def test_stream_pages_out_of_budget_ends_more_after_the_last_checkpoint() -> None:
+    from dogear_proxy.http_client import HttpClient
+    from dogear_proxy.ops.common import decode_cursor, stream_pages
+    from dogear_proxy.retailers import LibraryPage
+    from dogear_proxy.schemas import LibraryItem
+    from dogear_proxy.stream import CheckpointLine, OpContext, OutOfBudget, StreamLine
+
+    emitted: list[StreamLine] = []
+
+    async def emit(line: StreamLine) -> None:
+        emitted.append(line)
+
+    item = LibraryItem(
+        retailer="chirp",
+        format="audiobook",
+        title="T",
+        authors="A",
+        ebook_asin=None,
+        audiobook_isbn=None,
+        image_url=None,
+    )
+
+    async def fetch(page: int) -> LibraryPage[int]:
+        if page == 2:
+            raise OutOfBudget
+        return LibraryPage(items=[item], next=page + 1, more=True)
+
+    ctx = OpContext(locale="us", http=HttpClient(frozenset()), emit=emit, deadline=1e9)
+    done = await stream_pages(ctx, "chirp.library", (1, 0), fetch)
+    assert done.state == {"more": True}
+    assert isinstance(emitted[-1], CheckpointLine)
+    assert decode_cursor(emitted[-1].cursor, "chirp.library", "page") == (2, 1, {})
+
+
+@respx.mock
+@pytest.mark.parametrize("retailer", RETAILERS)
+async def test_library_done_state_is_a_done_state(retailer: str) -> None:
+    """Every library op ends with a typed `DoneState` that says whether the read was incremental."""
+    from dogear_proxy.contracts import DoneState
+
+    op, provider, tokens = OPS[retailer]
+    SETUPS[retailer]()
+    state = (await run(op, provider, tokens))[-1]["state"]
+    aliases = {field.alias for field in DoneState.model_fields.values()}
+    assert set(state) <= aliases
+    assert DoneState.model_validate(state).incremental is False
+
+
+# --- throttling on the paged Amazon reads ----------------------------------------------------------------------------
+
+
+@respx.mock
+async def test_kindle_library_checkpoint_carries_the_pace() -> None:
+    respx.get(KINDLE_URL).mock(
+        side_effect=[
+            httpx.Response(429),
+            httpx.Response(200, json=page("kindle", 1)),
+            httpx.Response(200, json=page("kindle", 2)),
+        ]
+    )
+    lines = await run("kindle.library", "amazon", AMAZON, time=FakeTime())
+    assert decode_cursor(checkpoints(lines)[0])["state"] == {"paceMs": 900}
+    assert lines[-1]["retryAfterMs"] == 810
+
+
+@respx.mock
+async def test_kindle_library_continuation_keeps_the_pace() -> None:
+    respx.get(KINDLE_URL).respond(200, json=page("kindle", 2))
+    cursor = encode_cursor({"op": "kindle.library", "token": ":TOKEN", "done": 3, "state": {"paceMs": 4000}})
+    lines = await run("kindle.library", "amazon", AMAZON, cursor=cursor, time=FakeTime())
+    assert lines[-1]["type"] == "done"
+    assert lines[-1]["retryAfterMs"] == 3600  # seeded at 4 s, eased back once
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    ("url", "op", "body"),
+    [
+        (AUDIBLE_URL, "audible.library", lambda: page("audible", 1)),
+        (
+            "https://api.audible.com/1.0/wishlist",
+            "audible.wishlist",
+            lambda: json.loads((FIXTURES / "audible" / "wishlist_page_1.json").read_text()),
+        ),
+    ],
+)
+async def test_audible_reads_back_off_on_throttling(url: str, op: str, body: Any) -> None:
+    route = respx.get(url).mock(
+        side_effect=[httpx.Response(429), httpx.Response(503), httpx.Response(200, json=body())]
+    )
+    time = FakeTime()
+    lines = await run(op, "amazon", AMAZON, time=time)
+    assert route.call_count == 3
+    assert time.sleeps == [1.0, 2.0]
+    assert lines[-1]["type"] == "done"
+    assert lines[-1]["retryAfterMs"] == 1800
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    ("url", "op"), [(AUDIBLE_URL, "audible.library"), ("https://api.audible.com/1.0/wishlist", "audible.wishlist")]
+)
+async def test_audible_reads_fail_after_4_throttled_attempts(url: str, op: str) -> None:
+    route = respx.get(url).respond(429, text="SENTINEL")
+    time = FakeTime()
+    lines = await run(op, "amazon", AMAZON, time=time)
+    assert route.call_count == 4
+    assert time.sleeps == [1.0, 2.0, 4.0]
+    assert lines[-1] == {"type": "error", "code": "upstream_error", "message": "Amazon is throttling requests",
+                         "retryable": True}  # fmt: skip
+    assert "SENTINEL" not in json.dumps(lines)
+
+
+# --- what counts as owned: parity with the source app -------------------------------------------------------------
+# The source app (tbr_deal_finder/retailer/{kindle,audible,kobo}.py `get_library`) counts every library entry as
+# owned, whatever its origin: Kindle Unlimited and Prime borrows, Audible Plus titles added to the library, and Kobo
+# previews or free entitlements. The proxy reports them the same way (the deals for such books are hidden, as in the
+# source); only Kobo's removed (returned) entitlements are not owned (`done.state.removed`).
+
+
+@respx.mock
+async def test_kindle_library_reports_borrows_as_owned_like_the_source() -> None:
+    body = copy.deepcopy(page("kindle", 2))
+    origins = ["KINDLE_UNLIMITED", "PRIME", "PURCHASE"]
+    for raw, origin in zip(body["itemsList"], origins, strict=False):
+        raw["originType"] = origin
+    respx.get(KINDLE_URL).respond(200, json=body)
+    lines = await run("kindle.library", "amazon", AMAZON)
+    assert titles(lines) == [raw["title"] for raw in body["itemsList"]]
+
+
+@respx.mock
+async def test_audible_library_reports_plus_catalog_titles_as_owned_like_the_source() -> None:
+    body = copy.deepcopy(page("audible", 1))
+    for raw in body["items"]:
+        raw["is_ayce"] = True
+        raw["origin_type"] = "AudibleDiscovery"
+    respx.get(AUDIBLE_URL).respond(200, json=body)
+    lines = await run("audible.library", "amazon", AMAZON)
+    assert titles(lines) == [raw["title"] for raw in body["items"]]
+
+
+@respx.mock
+async def test_kobo_library_reports_previews_as_owned_like_the_source() -> None:
+    body = copy.deepcopy(page("kobo", 1))
+    for entry in body:
+        entitlement = entry.get("NewEntitlement") or entry.get("ChangedEntitlement")
+        for part in entitlement.values():
+            if isinstance(part, dict) and "Accessibility" in part:
+                part["Accessibility"] = "Preview"
+                part["OriginCategory"] = "Free"
+    respx.get(KOBO_URL).respond(200, json=body, headers={"x-kobo-synctoken": "T"})
+    lines = await run("kobo.library", "kobo", KOBO)
+    assert len(titles(lines)) == 3

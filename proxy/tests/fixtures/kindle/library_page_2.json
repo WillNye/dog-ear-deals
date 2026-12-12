@@ -1,7 +1,7 @@
 {
   "itemsList": [
     {
-      "asin": "B0TEST00004",
+      "asin": "B0TEST0004",
       "webReaderUrl": "https://example.invalid/redacted",
       "productUrl": "https://example.invalid/cover.jpg",
       "title": "Sample Title 4",
@@ -14,7 +14,7 @@
       "mangaOrComicAsin": false
     },
     {
-      "asin": "B0TEST00005",
+      "asin": "B0TEST0005",
       "webReaderUrl": "https://example.invalid/redacted",
       "productUrl": "https://example.invalid/cover.jpg",
       "title": "Sample Title 5",
@@ -27,7 +27,7 @@
       "mangaOrComicAsin": false
     },
     {
-      "asin": "B0TEST00006",
+      "asin": "B0TEST0006",
       "webReaderUrl": "https://example.invalid/redacted",
       "productUrl": "https://example.invalid/cover.jpg",
       "title": "Sample Title 6",
@@ -42,5 +42,5 @@
   ],
   "libraryType": "BOOKS",
   "resourceType": "EBOOK",
-  "sortType": "RECENCY"
+  "sortType": "ACQUISITION_DESC"
 }

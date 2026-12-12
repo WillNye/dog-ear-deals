@@ -19,7 +19,7 @@
         },
         "archived": false,
         "playable": true,
-        "finishedAt": "2026-05-26T18:22:07Z",
+        "finishedAt": "2000-01-01T00:00:01Z",
         "currentOverallOffsetMs": 200
       },
       {
@@ -61,7 +61,7 @@
         },
         "archived": false,
         "playable": true,
-        "finishedAt": "2025-08-26T00:22:39Z",
+        "finishedAt": "2000-01-01T00:00:02Z",
         "currentOverallOffsetMs": 600
       }
     ]

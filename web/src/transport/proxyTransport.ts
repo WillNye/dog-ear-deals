@@ -1,4 +1,5 @@
 import type { ErrorLine, OpRequest, StreamLine } from "../schema/generated";
+import { MAX_REQUEST_BYTES, requestBytes } from "./batching";
 import { sha256Hex } from "./contentHash";
 import { parseNdjson } from "./ndjson";
 import { SessionError, type SessionManager } from "./session";
@@ -102,6 +103,9 @@ export class ProxyTransport implements Transport {
    * retryable `upstream_error`. (A 401 is still renewed and retried, since the
    * proxy rejected the request before running the op.)
    *
+   * A request whose body exceeds the proxy's limit in UTF-8 bytes (`MAX_REQUEST_BYTES`) is never sent: a
+   * non-retryable `bad_request` is yielded at once. Size batches with `fitBatches` so that never happens.
+   *
    * A 429 (reserved: the WAF now blocks with a plain 403 and the app sends no 429) yields a retryable `rate_limited` at once,
    * without resuming: resuming straight into a rate limit only extends it.
    *
@@ -135,6 +139,11 @@ export class ProxyTransport implements Transport {
           ...(cursor !== undefined ? { cursor } : {}),
           ...(tokens !== undefined ? { tokens } : {}),
         });
+        if (requestBytes(body) > MAX_REQUEST_BYTES) {
+          // The proxy would answer 413 (it counts UTF-8 bytes): never send a request that can't succeed.
+          yield errorLine("bad_request", false);
+          return;
+        }
         sent = true;
         const res = await doFetch(`${this.opts.proxyUrl}/v1/op`, {
           method: "POST",

@@ -9,7 +9,12 @@ dependencies = [
     "cryptography>=51.0.1",
     "fastapi>=0.167.0",
     "httpx>=0.29.0",
+    "levenshtein>=0.27.1,<0.28",
     "pydantic>=2.9",
+    # Pinned to the source app's version: later releases accept a ratio of exactly 0.8 at score_cutoff=0.8, which
+    # changes which authors match (tools/golden/vectors/is_matching_authors.json pins the source's behaviour).
+    "rapidfuzz==3.13.0",
+    "unidecode>=1.4,<1.5",
     "uvicorn[standard]>=0.56.0",
 ]
 

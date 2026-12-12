@@ -3,7 +3,7 @@
     "NewEntitlement": {
       "BookEntitlement": {
         "ActivePeriod": {
-          "From": "2025-08-15T15:27:30.0000000Z"
+          "From": "2000-01-01T00:00:01.0000000Z"
         },
         "IsRemoved": false,
         "Status": "Active",
@@ -12,27 +12,27 @@
         "RevisionId": "00000000-0000-4000-8000-000000000002",
         "IsHiddenFromArchive": false,
         "Id": "00000000-0000-4000-8000-000000000003",
-        "Created": "2025-08-15T15:27:30.0000000Z",
-        "LastModified": "2025-08-15T15:27:30.0000000Z",
+        "Created": "2000-01-01T00:00:01.0000000Z",
+        "LastModified": "2000-01-01T00:00:01.0000000Z",
         "IsLocked": false,
         "OriginCategory": "Purchased"
       },
       "ReadingState": {
         "EntitlementId": "00000000-0000-4000-8000-000000000003",
-        "Created": "2025-08-15T15:27:30.0000000Z",
-        "LastModified": "2025-08-15T15:27:30.0000000Z",
+        "Created": "2000-01-01T00:00:01.0000000Z",
+        "LastModified": "2000-01-01T00:00:01.0000000Z",
         "StatusInfo": {
-          "LastModified": "2025-08-15T15:27:30.0000000Z",
+          "LastModified": "2000-01-01T00:00:01.0000000Z",
           "Status": "ReadyToRead",
           "TimesStartedReading": 0
         },
         "Statistics": {
-          "LastModified": "2025-08-15T15:27:30.0000000Z"
+          "LastModified": "2000-01-01T00:00:01.0000000Z"
         },
         "CurrentBookmark": {
-          "LastModified": "2025-08-15T15:27:30.0000000Z"
+          "LastModified": "2000-01-01T00:00:01.0000000Z"
         },
-        "PriorityTimestamp": "2025-08-15T15:27:30.0000000Z"
+        "PriorityTimestamp": "2000-01-01T00:00:01.0000000Z"
       },
       "BookMetadata": {
         "CrossRevisionId": "00000000-0000-4000-8000-000000000001",
@@ -125,7 +125,7 @@
     "NewEntitlement": {
       "BookEntitlement": {
         "ActivePeriod": {
-          "From": "2025-08-15T15:26:55.0000000Z"
+          "From": "2000-01-01T00:00:02.0000000Z"
         },
         "IsRemoved": false,
         "Status": "Active",
@@ -134,27 +134,27 @@
         "RevisionId": "00000000-0000-4000-8000-000000000012",
         "IsHiddenFromArchive": false,
         "Id": "00000000-0000-4000-8000-000000000013",
-        "Created": "2025-08-15T15:26:55.0000000Z",
-        "LastModified": "2025-08-15T15:26:55.0000000Z",
+        "Created": "2000-01-01T00:00:02.0000000Z",
+        "LastModified": "2000-01-01T00:00:02.0000000Z",
         "IsLocked": false,
         "OriginCategory": "Purchased"
       },
       "ReadingState": {
         "EntitlementId": "00000000-0000-4000-8000-000000000013",
-        "Created": "2025-08-15T15:26:55.0000000Z",
-        "LastModified": "2025-08-15T15:26:55.0000000Z",
+        "Created": "2000-01-01T00:00:02.0000000Z",
+        "LastModified": "2000-01-01T00:00:02.0000000Z",
         "StatusInfo": {
-          "LastModified": "2025-08-15T15:26:55.0000000Z",
+          "LastModified": "2000-01-01T00:00:02.0000000Z",
           "Status": "ReadyToRead",
           "TimesStartedReading": 0
         },
         "Statistics": {
-          "LastModified": "2025-08-15T15:26:55.0000000Z"
+          "LastModified": "2000-01-01T00:00:02.0000000Z"
         },
         "CurrentBookmark": {
-          "LastModified": "2025-08-15T15:26:55.0000000Z"
+          "LastModified": "2000-01-01T00:00:02.0000000Z"
         },
-        "PriorityTimestamp": "2025-08-15T15:26:55.0000000Z"
+        "PriorityTimestamp": "2000-01-01T00:00:02.0000000Z"
       },
       "BookMetadata": {
         "CrossRevisionId": "00000000-0000-4000-8000-000000000011",
@@ -243,7 +243,7 @@
     "NewEntitlement": {
       "BookEntitlement": {
         "ActivePeriod": {
-          "From": "2025-08-15T15:27:23.0000000Z"
+          "From": "2000-01-01T00:00:03.0000000Z"
         },
         "IsRemoved": false,
         "Status": "Active",
@@ -252,27 +252,27 @@
         "RevisionId": "00000000-0000-4000-8000-000000000021",
         "IsHiddenFromArchive": false,
         "Id": "00000000-0000-4000-8000-000000000022",
-        "Created": "2025-08-15T15:27:23.0000000Z",
-        "LastModified": "2025-08-15T15:27:23.0000000Z",
+        "Created": "2000-01-01T00:00:03.0000000Z",
+        "LastModified": "2000-01-01T00:00:03.0000000Z",
         "IsLocked": false,
         "OriginCategory": "Purchased"
       },
       "ReadingState": {
         "EntitlementId": "00000000-0000-4000-8000-000000000022",
-        "Created": "2025-08-15T15:27:23.0000000Z",
-        "LastModified": "2025-08-15T15:27:23.0000000Z",
+        "Created": "2000-01-01T00:00:03.0000000Z",
+        "LastModified": "2000-01-01T00:00:03.0000000Z",
         "StatusInfo": {
-          "LastModified": "2025-08-15T15:27:23.0000000Z",
+          "LastModified": "2000-01-01T00:00:03.0000000Z",
           "Status": "ReadyToRead",
           "TimesStartedReading": 0
         },
         "Statistics": {
-          "LastModified": "2025-08-15T15:27:23.0000000Z"
+          "LastModified": "2000-01-01T00:00:03.0000000Z"
         },
         "CurrentBookmark": {
-          "LastModified": "2025-08-15T15:27:23.0000000Z"
+          "LastModified": "2000-01-01T00:00:03.0000000Z"
         },
-        "PriorityTimestamp": "2025-08-15T15:27:23.0000000Z"
+        "PriorityTimestamp": "2000-01-01T00:00:03.0000000Z"
       },
       "BookMetadata": {
         "CrossRevisionId": "00000000-0000-4000-8000-000000000020",

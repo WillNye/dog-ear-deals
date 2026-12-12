@@ -1,0 +1,3 @@
+#!/bin/bash
+# The Lambda Web Adapter layer's exec wrapper: run the function's handler script instead of the Python runtime.
+exec -- "${LAMBDA_TASK_ROOT}/${_HANDLER}"

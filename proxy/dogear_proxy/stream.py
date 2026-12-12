@@ -23,6 +23,12 @@ if TYPE_CHECKING:
 YIELD_MARGIN_S = 15.0
 """`OpContext.should_yield()` turns True when less than this much of the op's budget remains."""
 
+REQUEST_GRACE_S = 30.0
+"""No upstream request of an op runs past its budget plus this (`HttpClient.set_deadline`). The Lambda's timeout
+(360 s) leaves 60 s after the 300 s budget: a unit started just before the yield margin, even a chain of retries and a
+refresh, ends with time left to emit `done` and close the stream. Killed mid-request instead, a Kobo refresh could
+rotate the refresh token without the new one ever reaching the client."""
+
 CLEANUP_TIMEOUT_S = 5.0
 """How long cleanup waits for a cancelled handler to stop before closing its HttpClient regardless."""
 
@@ -94,6 +100,13 @@ class OpError(Exception):
         self.upstream_status = upstream_status
 
 
+class OutOfBudget(Exception):
+    """The op's budget can't cover the next step: a paced wait that would end past the deadline, or a retry started
+    while the op should yield. Never an error for the client: `run_batch` leaves the unit unfinished (the checkpoint
+    stops before it) and `stream_pages` stops after its last checkpoint; both end with `done` + `state.more`, and the
+    client resumes from that checkpoint."""
+
+
 @dataclass
 class OpContext:
     locale: Locale
@@ -140,6 +153,7 @@ async def run_op(
 
     http = http_factory(spec.hosts(req.locale))
     ctx = OpContext(locale=req.locale, http=http, emit=emit, deadline=clock() + budget_s, clock=clock, sleep=sleep)
+    http.set_deadline(ctx.deadline + REQUEST_GRACE_S, clock)
     task = asyncio.create_task(_run_handler(spec, args, tokens, ctx, req.cursor, queue))
     try:
         while True:

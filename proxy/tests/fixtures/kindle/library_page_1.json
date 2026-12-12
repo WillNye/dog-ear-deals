@@ -1,7 +1,7 @@
 {
   "itemsList": [
     {
-      "asin": "B0TEST00001",
+      "asin": "B0TEST0001",
       "webReaderUrl": "https://example.invalid/redacted",
       "productUrl": "https://example.invalid/cover.jpg",
       "title": "Sample Title 1",
@@ -10,11 +10,11 @@
         "Sample Authors 1"
       ],
       "resourceType": "EBOOK",
-      "originType": "KINDLE_UNLIMITED",
+      "originType": "PURCHASE",
       "mangaOrComicAsin": false
     },
     {
-      "asin": "B0TEST00002",
+      "asin": "B0TEST0002",
       "webReaderUrl": "https://example.invalid/redacted",
       "productUrl": "https://example.invalid/cover.jpg",
       "title": "Sample Title 2",
@@ -23,25 +23,25 @@
         "Sample Authors 2"
       ],
       "resourceType": "EBOOK",
-      "originType": "KINDLE_UNLIMITED",
+      "originType": "PURCHASE",
       "mangaOrComicAsin": false
     },
     {
-      "asin": "B0TEST00003",
+      "asin": "B0TEST0003",
       "webReaderUrl": "https://example.invalid/redacted",
       "productUrl": "https://example.invalid/cover.jpg",
       "title": "Sample Title 3",
       "percentageRead": 0,
       "authors": [
-        "Sample Authors 1"
+        "Sample Authors 2"
       ],
       "resourceType": "EBOOK",
-      "originType": "KINDLE_UNLIMITED",
+      "originType": "PURCHASE",
       "mangaOrComicAsin": false
     }
   ],
   "paginationToken": "50",
   "libraryType": "BOOKS",
   "resourceType": "EBOOK",
-  "sortType": "RECENCY"
+  "sortType": "ACQUISITION_DESC"
 }

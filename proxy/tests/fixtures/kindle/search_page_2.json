@@ -1,0 +1,73 @@
+{
+  "items": [
+    {
+      "authors": [
+        "Sample Authors 2",
+        "Sample Authors 3"
+      ],
+      "customerReviewSummary": {
+        "reviewCount": 31540,
+        "averageRating": 300.0
+      },
+      "title": "Sample Title 4",
+      "isKU": 1,
+      "asin": "B0TEST0004",
+      "iFile": "sample-image-4.jpg",
+      "handler": "ebook",
+      "additionalInfo": {
+        "programBadge": "KU",
+        "programBadgeV2": {
+          "badgeType": "KU",
+          "physicalId": "SAMPLE-ID-1",
+          "fileExtension": "svg",
+          "physicalIdDark": "SAMPLE-ID-1",
+          "darkFileExtension": "svg",
+          "altText": "Kindle+",
+          "scalingFactor": "1.0"
+        }
+      },
+      "rawReleaseDate": "2000-01-01T00:00",
+      "preOrderable": false
+    },
+    {
+      "authors": [
+        "Sample Authors 2"
+      ],
+      "customerReviewSummary": {
+        "reviewCount": 2101,
+        "averageRating": 400.0
+      },
+      "title": "Sample Title 5",
+      "isKU": 0,
+      "asin": "B0TEST0005",
+      "iFile": "sample-image-5.jpg",
+      "handler": "ebook",
+      "additionalInfo": {
+        "programBadge": "NONE"
+      },
+      "rawReleaseDate": "2000-01-01T00:00",
+      "preOrderable": false
+    },
+    {
+      "authors": [
+        "Sample Authors 2",
+        "Sample Authors 4"
+      ],
+      "customerReviewSummary": {
+        "reviewCount": 542,
+        "averageRating": 400.0
+      },
+      "title": "Sample Title 6",
+      "isKU": 0,
+      "asin": "B0TEST0006",
+      "iFile": "sample-image-6.jpg",
+      "handler": "ebook",
+      "additionalInfo": {
+        "programBadge": "NONE"
+      },
+      "rawReleaseDate": "2000-01-01T00:00",
+      "preOrderable": false
+    }
+  ],
+  "totalCount": "2500"
+}

@@ -80,6 +80,68 @@
       ],
       "type": "object"
     },
+    "AudibleLibraryArgs": {
+      "additionalProperties": false,
+      "description": "`since`: epoch milliseconds of the newest purchase already stored, for an incremental read.",
+      "properties": {
+        "since": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "type": "object"
+    },
+    "BookQuery": {
+      "additionalProperties": false,
+      "description": "One book to look up. `title` and `authors` are as the site stores them (raw, comma-joined authors); the\nproxy normalizes them the way the source app does before searching and matching.",
+      "properties": {
+        "authors": {
+          "maxLength": 500,
+          "type": "string"
+        },
+        "key": {
+          "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 300,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "title",
+        "authors"
+      ],
+      "type": "object"
+    },
+    "BooksArgs": {
+      "additionalProperties": false,
+      "description": "A batch of books to search for. Keys are unique within the batch.",
+      "properties": {
+        "books": {
+          "items": {
+            "$ref": "#/$defs/BookQuery"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "books"
+      ],
+      "type": "object"
+    },
     "CheckpointLine": {
       "properties": {
         "cursor": {
@@ -171,6 +233,44 @@
       ],
       "type": "object"
     },
+    "DoneState": {
+      "description": "`done.state` of the paged and batch ops (`done.retryAfterMs` sits beside it on the line). Absent fields are\nunknown or not applicable.\n\n- `more`: the op stopped early; resume from the last checkpoint.\n- `incremental`: whether a library op honored `since`/`syncToken` (every library op sends it on its final\n  `done`; Chirp and Libro.fm libraries are always full reads).\n- `syncToken`: Kobo's token for the next incremental sync (null: the next sync is a full one).\n- `newestAsin`: Kindle's next `since` (the newest purchase's ASIN).\n- `newestPurchaseMs`: Audible's next `since` (epoch ms of the newest purchase read, or the applied `since`).\n- `removed`: books the library sync reported as removed (Kobo: returned or refunded). They come only here,\n  never as `item` lines, and each call's `done` lists only the removals that call read. A client must collect\n  `removed` from every `done` of the continuation chain (each `more` resume) and apply the union; reading only\n  the final `done` loses the removals of earlier calls.\n- `onlyOnSale`: the wishlist is partial (Chirp: only books on sale).\n\nIn the exported schema every field is optional and only `syncToken` may be null, matching `wire()`.",
+      "properties": {
+        "incremental": {
+          "type": "boolean"
+        },
+        "more": {
+          "type": "boolean"
+        },
+        "newestAsin": {
+          "type": "string"
+        },
+        "newestPurchaseMs": {
+          "type": "integer"
+        },
+        "onlyOnSale": {
+          "type": "boolean"
+        },
+        "removed": {
+          "items": {
+            "$ref": "#/$defs/RemovedBook"
+          },
+          "type": "array"
+        },
+        "syncToken": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "type": "object"
+    },
     "ErrorLine": {
       "properties": {
         "code": {
@@ -256,6 +356,43 @@
       ],
       "type": "object"
     },
+    "KindleLibraryArgs": {
+      "additionalProperties": false,
+      "description": "`since`: the newest ASIN already stored (the library is read newest first, up to it).",
+      "properties": {
+        "since": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z0-9]{10}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "type": "object"
+    },
+    "KindlePriceArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "asins": {
+          "items": {
+            "pattern": "^[A-Z0-9]{10}$",
+            "type": "string"
+          },
+          "maxItems": 300,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "asins"
+      ],
+      "type": "object"
+    },
     "KoboActivatePollArgs": {
       "additionalProperties": false,
       "properties": {
@@ -306,6 +443,52 @@
           "default": null
         }
       },
+      "type": "object"
+    },
+    "KoboLibraryArgs": {
+      "additionalProperties": false,
+      "description": "`syncToken`: the `done.state.syncToken` of the last full or incremental sync.",
+      "properties": {
+        "syncToken": {
+          "anyOf": [
+            {
+              "maxLength": 16384,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "type": "object"
+    },
+    "KoboSearchArgs": {
+      "additionalProperties": false,
+      "description": "Kobo searches one format per call.",
+      "properties": {
+        "books": {
+          "items": {
+            "$ref": "#/$defs/BookQuery"
+          },
+          "maxItems": 50,
+          "minItems": 1,
+          "type": "array"
+        },
+        "format": {
+          "enum": [
+            "audiobook",
+            "ebook"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "books",
+        "format"
+      ],
       "type": "object"
     },
     "KoboTokens": {
@@ -362,7 +545,7 @@
     },
     "LibraryArgs": {
       "additionalProperties": false,
-      "description": "Library ops take no args (Plan 1 has no incremental `since`).",
+      "description": "Library ops without incremental args take none.",
       "properties": {},
       "type": "object"
     },
@@ -435,6 +618,24 @@
       ],
       "type": "object"
     },
+    "LibroPriceArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "isbns": {
+          "items": {
+            "pattern": "^(?:\\d{13}|\\d{9}[\\dX])$",
+            "type": "string"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "isbns"
+      ],
+      "type": "object"
+    },
     "LibroSignInArgs": {
       "additionalProperties": false,
       "properties": {
@@ -463,6 +664,84 @@
       },
       "required": [
         "accessToken"
+      ],
+      "type": "object"
+    },
+    "MatchOutcome": {
+      "description": "The result of looking up one `BookQuery` (`key` echoes it). `found` carries exactly one identifier and no\nreason; `not_found` and `skip` carry a reason:\n\n| Status | Reason | Meaning |\n|---|---|---|\n| unknown | `not_found` | no results |\n| unknown | `no_match` | results, none matched (also an empty normalized title) |\n| unknown | `not_for_sale` | Kindle borrow-only |\n| skip | `throttled` | gave up after backoff |\n| skip | `unavailable` | transient failure for this book |\n| skip | `no_offer` | matched but nothing priceable |\n| skip | `rejected` | Kindle session refused after refresh |\n\n(A match op reports the `unknown` rows with status `not_found`.)",
+      "properties": {
+        "audiobookIsbn": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ebookAsin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "imageUrl": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "key": {
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "not_found",
+                "no_match",
+                "not_for_sale",
+                "throttled",
+                "unavailable",
+                "no_offer",
+                "rejected"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "status": {
+          "enum": [
+            "found",
+            "not_found",
+            "skip"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "status",
+        "reason",
+        "ebookAsin",
+        "audiobookIsbn",
+        "imageUrl"
       ],
       "type": "object"
     },
@@ -529,6 +808,152 @@
       ],
       "type": "object"
     },
+    "PriceOutcome": {
+      "description": "The price of one book at one retailer (`key` echoes the request's key: a book key, ASIN or ISBN). Prices are\nintegers in minor units of `currency`, the ISO 4217 code of the currency the retailer charges, as charged.\n\n| Status | Reason | Meaning |\n|---|---|---|\n| unknown | `not_found` | no results |\n| unknown | `no_match` | results, none matched (also an empty normalized title) |\n| unknown | `not_for_sale` | Kindle borrow-only |\n| skip | `throttled` | gave up after backoff |\n| skip | `unavailable` | transient failure for this book |\n| skip | `no_offer` | matched but nothing priceable |\n| skip | `rejected` | Kindle session refused after refresh |\n\n`priced` carries no reason, a currency and a `currentPrice`; any other status carries a reason and no prices.\n`altPrice` is Audible's `ws4v_upsell_price` (the Whispersync upsell), Kindle's `0` when a Kindle Unlimited borrow\nexists, or Kobo's member price. Only Audible sets `plusCatalog`. Memberships are applied by the site, not here.",
+      "properties": {
+        "altPrice": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "currentPrice": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "format": {
+          "enum": [
+            "audiobook",
+            "ebook"
+          ],
+          "type": "string"
+        },
+        "imageUrl": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "key": {
+          "type": "string"
+        },
+        "listPrice": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "plusCatalog": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "productUrl": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "not_found",
+                "no_match",
+                "not_for_sale",
+                "throttled",
+                "unavailable",
+                "no_offer",
+                "rejected"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "retailer": {
+          "enum": [
+            "audible",
+            "kindle",
+            "chirp",
+            "librofm",
+            "kobo_ebook",
+            "kobo_audiobook"
+          ],
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "priced",
+            "unknown",
+            "skip"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "retailer",
+        "format",
+        "status",
+        "reason",
+        "currency",
+        "listPrice",
+        "currentPrice",
+        "altPrice",
+        "plusCatalog",
+        "productUrl",
+        "imageUrl"
+      ],
+      "type": "object"
+    },
     "ProgressLine": {
       "properties": {
         "done": {
@@ -578,6 +1003,34 @@
         "code",
         "codeVerifier",
         "serial"
+      ],
+      "type": "object"
+    },
+    "RemovedBook": {
+      "description": "A book a library sync reported as removed (Kobo: returned or refunded). `key` is the retailer it was removed\nfrom; `title` and `authors` are raw, like `LibraryItem`'s.",
+      "properties": {
+        "authors": {
+          "type": "string"
+        },
+        "key": {
+          "enum": [
+            "audible",
+            "kindle",
+            "chirp",
+            "librofm",
+            "kobo_ebook",
+            "kobo_audiobook"
+          ],
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "title",
+        "authors"
       ],
       "type": "object"
     },
@@ -694,6 +1147,80 @@
         "type",
         "code",
         "message"
+      ],
+      "type": "object"
+    },
+    "WishlistArgs": {
+      "additionalProperties": false,
+      "description": "Wishlist ops take no args.",
+      "properties": {},
+      "type": "object"
+    },
+    "WishlistItem": {
+      "description": "One wishlisted book from a wishlist op. Like `LibraryItem`, `title` and `authors` are raw (normalization is\nthe site's job) and `authors` is comma-joined. ISBNs are digits only.",
+      "properties": {
+        "audiobookIsbn": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "authors": {
+          "type": "string"
+        },
+        "ebookAsin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "format": {
+          "enum": [
+            "audiobook",
+            "ebook"
+          ],
+          "type": "string"
+        },
+        "imageUrl": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retailer": {
+          "enum": [
+            "audible",
+            "chirp",
+            "librofm",
+            "kobo_ebook",
+            "kobo_audiobook"
+          ],
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "retailer",
+        "format",
+        "title",
+        "authors",
+        "ebookAsin",
+        "audiobookIsbn",
+        "imageUrl"
       ],
       "type": "object"
     }

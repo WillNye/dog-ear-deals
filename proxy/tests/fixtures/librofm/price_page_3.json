@@ -1,0 +1,64 @@
+{
+  "data": {
+    "audiobook": {
+      "title": "Sample Title 3",
+      "isbn": 9780000000003,
+      "authors": [
+        "Sample Authors 3"
+      ],
+      "cover_url": "//example.invalid/cover.jpg",
+      "catalog_info": {
+        "bookseller_pick": false,
+        "new_release": false,
+        "coming_soon": false
+      },
+      "audiobook_info": {
+        "narrators": [
+          "Sample Narrators 6"
+        ],
+        "version_num": 1,
+        "tracks_updated_at": "2022-04-15T01:15:06.989Z",
+        "duration": 900,
+        "size_bytes": 1000,
+        "track_count": 1100,
+        "parts_count": 1200,
+        "pdf_extras": [],
+        "audio_language": "eng",
+        "audio_language_display": "English",
+        "ai_narrated": false
+      },
+      "id": 7,
+      "subtitle": null,
+      "publisher": "Sample Publisher 3",
+      "publication_date": "2000-01-01T00:00:00.000Z",
+      "created_at": "2017-07-11T01:57:57.229Z",
+      "updated_at": "2026-09-25T02:01:58.746Z",
+      "description": "Sample Description 3",
+      "genres": [
+        {
+          "id": 8,
+          "name": "Sample Name 5",
+          "html_name": "Sample Html_name 5"
+        }
+      ],
+      "lead": null,
+      "abridged": false,
+      "series": null,
+      "series_num": null,
+      "recommendations": []
+    },
+    "sample_url": "https://example.invalid/redacted",
+    "purchase_info": {
+      "publication_date": "Sample Text 3",
+      "bestseller_rank": null,
+      "best_genre_rank": null,
+      "price": "10.68",
+      "for_sale": true,
+      "requires_drm": false,
+      "bookseller_alc": false,
+      "publisher_alc": false,
+      "purchase_available": true,
+      "preorder_available": false
+    }
+  }
+}

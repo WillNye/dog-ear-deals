@@ -361,3 +361,14 @@ async def test_client_disconnect_cancels_op_and_closes_http(monkeypatch: pytest.
             break
         await asyncio.sleep(0.01)
     assert sorted(events) == ["handler-finished", "http-closed"]
+
+
+async def test_body_limit_counts_utf8_bytes_not_characters() -> None:
+    """A body of CJK text under 65,536 characters but over 65,536 UTF-8 bytes is refused: the client sizes batches by
+    encoded bytes (web/src/transport/batching.ts `fitBatches`)."""
+    payload = op_body(tokens={"amazon": {"pad": "語" * 30_000}})
+    body = json.dumps(payload, ensure_ascii=False).encode()
+    assert len(body.decode()) < 65_536 < len(body)
+    async with app_client() as client:
+        resp = await client.post("/v1/op", content=body, headers={**SESSION, "content-type": "application/json"})
+    assert resp.status_code == 413
