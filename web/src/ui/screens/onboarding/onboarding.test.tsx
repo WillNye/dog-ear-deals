@@ -6,6 +6,7 @@ import type {
   ConnectionView, DealCard, DealsPage, EngineApi, EngineEvent, JobSnapshot, RunGate, RunSummary, Settings,
 } from "../../../engine/api";
 import { ToastProvider } from "../../components";
+import { engineError } from "../../engine/errors";
 import { EngineProvider, useEngine } from "../../engine/provider";
 import { isSampleEngine, type SampleEngine } from "../../engine/sample";
 import { CriteriaSentence } from "./CriteriaSentence";
@@ -574,6 +575,16 @@ describe("criteria sentence bounds", () => {
     expect((screen.getByRole("button", { name: "Increase Price cap" }) as HTMLButtonElement).disabled).toBe(true);
     rerender(<CriteriaSentence criteria={inr(10)} region="in" onSave={onSave} />);
     expect((screen.getByRole("button", { name: "Decrease Price cap" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("shows its own words when the engine refuses the criteria, never the engine's message", async () => {
+    const onSave = vi.fn(() => Promise.reject(engineError("invalid_criteria", "Enter a discount of at least 5%")));
+    render(<CriteriaSentence criteria={inr(1500)} region="in" onSave={onSave} />);
+    fireEvent.click(screen.getByRole("button", { name: /Minimum discount/ }));
+    fireEvent.click(screen.getByRole("button", { name: "50%" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("Those values can’t be saved. Try a different discount or price.");
+    expect(document.body.textContent).not.toMatch(/invalid_criteria/);
   });
 });
 

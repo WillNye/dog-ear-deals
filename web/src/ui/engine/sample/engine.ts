@@ -14,6 +14,7 @@ import type {
   RetailerRunSummary, Run, RunGate, Settings, SignInError, SignInResult, SkipReason, StartResult,
   StorageInfo, StructuralChangePreview, StructuralSettingsPatch, TbrTotals,
 } from "../../../engine/api";
+import { engineError } from "../errors";
 import { defaultExportName, diffExports, parseExport } from "./csv";
 import { rebaseCriteria, validateCriteria } from "./money";
 import { initialPrice, lastPoint, newSeries, nextPrice, observe, pointAt, pointCount, profileFor } from "./prices";
@@ -743,7 +744,7 @@ export function createSampleEngine(opts: SampleEngineOptions = {}): SampleEngine
     async updateSettings(patch): Promise<Settings> {
       if (patch.criteria) {
         const errors = validateCriteria(patch.criteria, state.settings.region);
-        if (errors.length) throw Object.assign(new Error(errors.map((e) => e.message).join(" ")), { errors });
+        if (errors.length) throw engineError("invalid_criteria", errors.map((e) => e.message).join("; "));
         state.settings.criteria = clone(patch.criteria);
       }
       if (patch.memberships) state.settings.memberships = { ...state.settings.memberships, ...patch.memberships };
@@ -828,9 +829,9 @@ export function createSampleEngine(opts: SampleEngineOptions = {}): SampleEngine
     },
     async renameExport(exportId, displayName) {
       const e = state.exports.find((x) => x.id === exportId);
-      if (!e) throw new Error("That list no longer exists.");
+      if (!e) throw engineError("not_found");
       const name = displayName.trim();
-      if (name.length < 1 || name.length > 60) throw new Error("A list name needs 1 to 60 characters.");
+      if (name.length < 1 || name.length > 60) throw engineError("invalid_name", "A list name needs 1 to 60 characters.");
       e.displayName = name;
       changed(["exports", "wishlist"]);
       return exportView(e.id);
@@ -1008,9 +1009,9 @@ export function createSampleEngine(opts: SampleEngineOptions = {}): SampleEngine
     },
     async restoreBackup(file) {
       const read = await readBackup(file);
-      if (!read.ok) throw new Error(`Backup can't be restored: ${read.error}`);
+      if (!read.ok) throw engineError(read.error === "not_backup" || read.error === "newer_version" ? read.error : "corrupt");
       const sample = read.json.sample as SampleState | undefined;
-      if (!sample || sample.v !== 1 || !Array.isArray(sample.series)) throw new Error("This backup can't be opened in the sample app.");
+      if (!sample || sample.v !== 1 || !Array.isArray(sample.series)) throw engineError("corrupt", "not a sample-app backup");
       stopAll();
       state = clone(sample);
       disconnectAll(state);

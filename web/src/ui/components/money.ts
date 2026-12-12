@@ -4,8 +4,8 @@
  * formatMoney is the UI's stand-in for core's formatMoney, which is still a Plan 3 stub: Intl currency in the region's
  * locale with the currency's own decimals. When Plan 3 lands, swap the body for core's and keep the tests passing.
  */
-import { CURRENCY_DIGITS, REGION_INTL_LOCALE } from "../../core";
-import type { CurrencyCode, Money, Offer, RegionCode } from "../../engine/api";
+import { CURRENCY_DIGITS, MIN_DISCOUNT_BOUNDS, REGION_INTL_LOCALE } from "../../core";
+import type { CurrencyCode, DealCriteria, Money, Offer, RegionCode } from "../../engine/api";
 
 const formatters = new Map<string, Intl.NumberFormat>();
 
@@ -69,6 +69,22 @@ export const PRICE_CAPS: Readonly<Record<CurrencyCode, readonly number[]>> = {
   AUD: [8, 10, 12, 15, 20], NZD: [8, 10, 12, 15, 20], JPY: [500, 800, 1200, 1500, 2000],
   INR: [300, 600, 900, 1200, 1500], BRL: [20, 30, 40, 60, 80],
 };
+
+/** What's wrong with each criteria field, in the UI's words: both editors' bounds. Empty when both are fine. */
+export function criteriaFieldErrors(c: DealCriteria, region: RegionCode | null): Partial<Record<"maxPrice" | "minDiscountPct", string>> {
+  const out: Partial<Record<"maxPrice" | "minDiscountPct", string>> = {};
+  const { min, max } = MIN_DISCOUNT_BOUNDS;
+  if (!Number.isInteger(c.minDiscountPct) || c.minDiscountPct < min || c.minDiscountPct > max) {
+    out.minDiscountPct = `Pick a discount between ${min}% and ${max}%.`;
+  }
+  const b = PRICE_CAP_BOUNDS[c.maxPrice.currency];
+  const major = majorUnits(c.maxPrice);
+  if (!Number.isFinite(major) || major < b.min || major > b.max) {
+    const at = (v: number) => formatMoney(fromMajor(v, c.maxPrice.currency), region, { whole: true });
+    out.maxPrice = `Pick a price from ${at(b.min)} to ${at(b.max)}.`;
+  }
+  return out;
+}
 
 // ---- discounts ------------------------------------------------------------------------------------------------------
 

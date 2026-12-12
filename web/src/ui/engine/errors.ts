@@ -11,8 +11,11 @@ export type EngineErrorCode =
 
 const CODED = /^([a-z][a-z0-9_]*)(?::\s*([\s\S]*))?$/;
 
-/** An error shaped like the engine's: name "EngineError", message "code" or "code: detail". */
-export function engineError(code: EngineErrorCode, detail?: string): Error {
+/**
+ * An error shaped like the engine's: name "EngineError", message "code" or "code: detail". The sample engine may use
+ * a code of its own (an over-long list name), which the UI treats like any unknown code.
+ */
+export function engineError(code: EngineErrorCode | (string & {}), detail?: string): Error {
   const e = new Error(detail ? `${code}: ${detail}` : code);
   e.name = "EngineError";
   return e;

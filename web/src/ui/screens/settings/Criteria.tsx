@@ -3,8 +3,9 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { MIN_DISCOUNT_BOUNDS, REGION_CURRENCY } from "../../../core";
 import type { DealCriteria, Settings } from "../../../engine/api";
 import {
-  Chip, cx, Stepper, useToast, formatMoney, fromMajor, majorUnits, PRICE_CAP_BOUNDS, PRICE_CAPS, plural,
+  Chip, criteriaFieldErrors, cx, Stepper, useToast, formatMoney, fromMajor, majorUnits, PRICE_CAP_BOUNDS, PRICE_CAPS, plural,
 } from "../../components";
+import { engineErrorCode } from "../../engine/errors";
 import { useEngine } from "../../engine/provider";
 import { useSettingsData } from "./context";
 import c from "./Criteria.module.css";
@@ -54,15 +55,14 @@ const criteriaKey = (c: DealCriteria) => `${c.minDiscountPct}|${c.maxPrice.amoun
 
 type FieldErrors = Partial<Record<"maxPrice" | "minDiscountPct", string>>;
 
-/** The engine rejects invalid criteria with field errors (`errors: {field, message}[]`); anything else has none. */
-function fieldErrors(e: unknown): FieldErrors | null {
-  const list = (e as { errors?: unknown } | null)?.errors;
-  if (!Array.isArray(list)) return null;
-  const out: FieldErrors = {};
-  for (const item of list as { field?: unknown; message?: unknown }[]) {
-    if ((item.field === "maxPrice" || item.field === "minDiscountPct") && typeof item.message === "string") out[item.field] = item.message;
-  }
-  return Object.keys(out).length ? out : null;
+/**
+ * Field errors for a save the engine refused. The engine says only that the criteria were invalid
+ * ("invalid_criteria: <detail>"); which field, and the words, come from the UI's own check. A refusal the UI's check
+ * can't place gives no fields (the hint asks for a different value). Any other failure is null: Try again.
+ */
+function fieldErrors(e: unknown, criteria: DealCriteria, region: Settings["region"]): FieldErrors | null {
+  if (engineErrorCode(e) !== "invalid_criteria") return null;
+  return criteriaFieldErrors(criteria, region);
 }
 
 function CriteriaEditor({ saved }: { saved: Settings }) {
@@ -135,7 +135,7 @@ function CriteriaEditor({ saved }: { saved: Settings }) {
           });
         },
         (e: unknown) => {
-          const fields = fieldErrors(e);
+          const fields = fieldErrors(e, criteria, region);
           setFailed({ criteria, fields });
           if (!fields) {
             toast.show({
@@ -183,7 +183,7 @@ function CriteriaEditor({ saved }: { saved: Settings }) {
     hint = "Saving…";
     hintIcon = <LoaderCircle aria-hidden="true" style={{ color: "var(--muted)" }} />;
   } else if (retrying && failed.fields) {
-    hint = "Not saved. Fix the highlighted value.";
+    hint = fieldPrice || fieldPct ? "Not saved. Fix the highlighted value." : "Not saved. Try a different discount or price.";
     hintIcon = <TriangleAlert aria-hidden="true" className={c.hintBad} />;
   } else if (retrying) {
     hintIcon = <TriangleAlert aria-hidden="true" className={c.hintBad} />;

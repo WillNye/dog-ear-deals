@@ -375,8 +375,8 @@ describe("onboarding and sign-in", () => {
 
   it("rejects invalid deal criteria", async () => {
     const { e } = await make();
-    await expect(e.updateSettings({ criteria: { maxPrice: { amount: 0, currency: "USD" }, minDiscountPct: 30 } })).rejects.toThrow(/above \$0\.00/);
-    await expect(e.updateSettings({ criteria: { maxPrice: { amount: 800, currency: "USD" }, minDiscountPct: 99 } })).rejects.toThrow(/between 5% and 95%/);
+    await expect(e.updateSettings({ criteria: { maxPrice: { amount: 0, currency: "USD" }, minDiscountPct: 30 } })).rejects.toThrow(/^invalid_criteria: .*above \$0\.00/);
+    await expect(e.updateSettings({ criteria: { maxPrice: { amount: 800, currency: "USD" }, minDiscountPct: 99 } })).rejects.toThrow(/^invalid_criteria: .*between 5% and 95%/);
   });
 
   it("signs in to Amazon with the 'Page not found' address", async () => {

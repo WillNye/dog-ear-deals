@@ -3,6 +3,8 @@ import { useEffect } from "react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EngineApi } from "../../../engine/api";
+import { criteriaFieldErrors } from "../../components";
+import { engineError } from "../../engine/errors";
 import { EngineProvider } from "../../engine/provider";
 import { createSampleEngine, isSampleEngine, type SampleEngine } from "../../engine/sample";
 import { AppRoutes } from "../../routes";
@@ -307,15 +309,23 @@ describe("Deal criteria", () => {
     expect(await screen.findByText("Saved. Changes save as you go.")).toBeTruthy();
   });
 
-  it("shows the engine's validation message under its field", async () => {
-    vi.spyOn(engine, "updateSettings").mockRejectedValue(
-      Object.assign(new Error("invalid"), { errors: [{ field: "minDiscountPct", message: "Pick a discount between 5% and 95%." }] }),
-    );
+  it("reads the engine's refusal by its code, and never shows the engine's message", async () => {
+    vi.spyOn(engine, "updateSettings").mockRejectedValue(engineError("invalid_criteria", "Pick a discount between 5% and 95%."));
     renderAt("/settings/criteria");
     fireEvent.click(await screen.findByRole("button", { name: "50%" }));
-    expect(await screen.findByText("Pick a discount between 5% and 95%.", {}, { timeout: 2000 })).toBeTruthy();
-    expect(screen.getByText("Not saved. Fix the highlighted value.")).toBeTruthy();
+    expect(await screen.findByText("Not saved. Try a different discount or price.", {}, { timeout: 2000 })).toBeTruthy();
     expect(screen.queryByText("We couldn't save your criteria.")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/invalid_criteria|between 5% and 95%/);
+  });
+
+  it("maps a refused value to its field, in the UI's own words", () => {
+    expect(criteriaFieldErrors({ minDiscountPct: 2, maxPrice: { amount: 800, currency: "USD" } }, "us")).toEqual({
+      minDiscountPct: "Pick a discount between 5% and 95%.",
+    });
+    expect(criteriaFieldErrors({ minDiscountPct: 30, maxPrice: { amount: 0, currency: "USD" } }, "us")).toEqual({
+      maxPrice: "Pick a price from $1 to $500.",
+    });
+    expect(criteriaFieldErrors({ minDiscountPct: 30, maxPrice: { amount: 800, currency: "USD" } }, "us")).toEqual({});
   });
 
   it("undoes a save from the toast, with one save each way", async () => {

@@ -2,16 +2,24 @@ import { ChevronDown, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { MIN_DISCOUNT_BOUNDS } from "../../../core";
 import type { DealCriteria, RegionCode } from "../../../engine/api";
-import { PRICE_CAP_BOUNDS, PRICE_CAPS, Stepper, cx, formatMoney, fromMajor, majorUnits } from "../../components";
+import { PRICE_CAP_BOUNDS, PRICE_CAPS, Stepper, criteriaFieldErrors, cx, formatMoney, fromMajor, majorUnits } from "../../components";
+import { engineErrorCode } from "../../engine/errors";
 import styles from "./Criteria.module.css";
 import { criteriaText } from "./format";
 
 const QUICK_PCT = [20, 30, 40, 50, 70];
 
+/** Why a save failed, in the UI's words: the engine's code says what kind; its message is never shown. */
+function saveError(e: unknown, tried: DealCriteria, region: RegionCode): string {
+  if (engineErrorCode(e) !== "invalid_criteria") return "That didn’t save. Try again.";
+  const fields = Object.values(criteriaFieldErrors(tried, region));
+  return fields.length ? fields.join(" ") : "Those values can’t be saved. Try a different discount or price.";
+}
+
 export interface CriteriaSentenceProps {
   criteria: DealCriteria;
   region: RegionCode;
-  /** Saves the new criteria; reject with an Error whose message is shown inline. */
+  /** Saves the new criteria. A rejection shows the UI's own words for it, never the error's message. */
   onSave: (next: DealCriteria) => Promise<unknown>;
   /** lg: the criteria card on the summary; sm: a compact sentence. */
   size?: "lg" | "sm";
@@ -36,7 +44,7 @@ export function CriteriaSentence({ criteria, region, onSave, size = "lg", classN
       setDraft(null);
     } catch (e) {
       setDraft(null);
-      setError(e instanceof Error && e.message ? e.message : "That didn’t save. Try again.");
+      setError(saveError(e, next, region));
     }
   };
   const toggle = (which: "pct" | "price") => setOpen((o) => (o === which ? null : which));
