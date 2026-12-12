@@ -8,10 +8,13 @@ import { HeaderRunPill } from "../../shell/HeaderRunPill";
 import { RunStatusProvider, RunsScreen } from ".";
 import { fakeRunEngine, snap } from "./testEngine";
 
-/** Renders under the run status provider and waits until it is listening to the engine (after the engine start). */
+/**
+ * Renders under the run status provider and waits until it is listening to the engine (after the engine start). The
+ * start itself listens too (for a fatal error), so the run feed is the second listener.
+ */
 async function renderLive(engine: EngineApi, listeners: Map<number, unknown>, children = <HeaderRunPill />) {
   const r = renderWith(engine, children);
-  await waitFor(() => expect(listeners.size).toBeGreaterThan(0));
+  await waitFor(() => expect(listeners.size).toBeGreaterThan(1));
   return r;
 }
 
@@ -168,9 +171,10 @@ describe("RunStatusProvider and the run panel", () => {
     expect(init).toHaveBeenCalledTimes(1);
     expect(engine.status).not.toHaveBeenCalled();
     expect(engine.getRunGate).not.toHaveBeenCalled();
-    expect(engine.subscribe).not.toHaveBeenCalled();
+    // Only the start itself listens before init (for a fatal error), which the contract allows.
+    expect(engine.subscribe).toHaveBeenCalledTimes(1);
     await act(async () => started());
-    await waitFor(() => expect(listeners.size).toBe(1));
+    await waitFor(() => expect(listeners.size).toBe(2));
     expect(engine.status).toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: "Ready to check" })).toBeTruthy();
   });
@@ -198,15 +202,6 @@ describe("RunStatusProvider and the run panel", () => {
     expect(within(dialog).getByText("Your deals are still here.")).toBeTruthy();
     expect(await within(dialog).findByText("8 active")).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "See my deals" })).toBeTruthy();
-  });
-
-  it("forwards page visibility to the engine", async () => {
-    const { engine, listeners } = fakeRunEngine();
-    await renderLive(engine, listeners);
-    act(() => {
-      document.dispatchEvent(new Event("visibilitychange"));
-    });
-    await waitFor(() => expect(engine.setVisible).toHaveBeenCalled());
   });
 });
 

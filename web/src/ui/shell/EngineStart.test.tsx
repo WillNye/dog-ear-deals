@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { StrictMode, useEffect, type ReactNode } from "react";
 import { MemoryRouter, Route, Routes, useNavigate, type NavigateFunction } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { EngineApi, EngineStatus } from "../../engine/api";
+import type { EngineApi, EngineEvent, EngineListener, EngineStatus, JobSnapshot } from "../../engine/api";
 import { EngineProvider, useEngine } from "../engine/provider";
 import { createSampleEngine } from "../engine/sample";
 import { START_TIMEOUT_MS } from "../engine/start";
@@ -198,5 +198,77 @@ describe("engine start", () => {
       { timeout: 2000 },
     );
     second.sample.dispose();
+  });
+});
+
+/** An engine that has started, with events the test can send. */
+function liveEngine() {
+  const listeners = new Map<number, EngineListener>();
+  let n = 0;
+  const raw = {
+    init: vi.fn(async () => STATUS),
+    status: vi.fn(async () => STATUS),
+    getSettings: vi.fn(async () => ({})),
+    setVisible: vi.fn(async () => {}),
+    subscribe: vi.fn(async (l: EngineListener) => {
+      listeners.set(++n, l);
+      return n;
+    }),
+    unsubscribe: vi.fn(async (id: number) => void listeners.delete(id)),
+  };
+  const emit = (e: EngineEvent) => listeners.forEach((l) => l(e));
+  return { engine: raw as unknown as EngineApi, raw, emit };
+}
+
+const job = (status: JobSnapshot["status"]): JobSnapshot => ({
+  id: "j1", kind: "check", runId: 1, startedAt: Date.now(), status, retailers: [], warnings: [], dealsFound: 0, summary: null,
+});
+
+describe("while the engine runs", () => {
+  it.each([["/setup", "Setup"], ["/deals", "Deals"]])(
+    "on %s: forwards visibility from the start, keeps the screen awake and warns before closing during a check",
+    async (url, name) => {
+      const release = vi.fn(async () => {});
+      const request = vi.fn(async () => ({ release }));
+      Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request } });
+      try {
+        const { engine, raw, emit } = liveEngine();
+        renderShell(engine, url);
+        await screen.findByRole("heading", { name });
+        // Said once at start, not only on a change (a tab opened in the background starts hidden).
+        await waitFor(() => expect(raw.setVisible).toHaveBeenCalledWith(true));
+        act(() => document.dispatchEvent(new Event("visibilitychange")));
+        await waitFor(() => expect(raw.setVisible).toHaveBeenCalledTimes(2));
+
+        const idle = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(idle);
+        expect(idle.defaultPrevented).toBe(false);
+
+        act(() => emit({ type: "job", job: job("running") }));
+        await waitFor(() => expect(request).toHaveBeenCalledWith("screen"));
+        const busy = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(busy);
+        expect(busy.defaultPrevented).toBe(true);
+
+        act(() => emit({ type: "job", job: job("succeeded") }));
+        await waitFor(() => expect(release).toHaveBeenCalled());
+        const after = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(after);
+        expect(after.defaultPrevented).toBe(false);
+      } finally {
+        Reflect.deleteProperty(navigator, "wakeLock");
+      }
+    },
+  );
+
+  it("shows the couldn't-start card when the engine reports a fatal error after starting", async () => {
+    const { engine, emit } = liveEngine();
+    renderShell(engine, "/deals");
+    await screen.findByRole("heading", { name: "Deals" });
+    act(() => emit({ type: "fatal", message: "db_lost" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Dog-Ear Deals couldn’t start.");
+    expect(screen.queryByRole("heading", { name: "Deals" })).toBeNull();
+    act(() => nav!("/setup"));
+    expect(screen.getByRole("alert").textContent).toContain("Dog-Ear Deals couldn’t start.");
   });
 });

@@ -4,6 +4,7 @@ import { Button } from "../components/Button/Button";
 import { ErrorCard } from "../components/ErrorCard/ErrorCard";
 import { Skeleton } from "../components/Skeleton/Skeleton";
 import { useEngineStart } from "../engine/start";
+import { EngineLifecycle } from "./EngineLifecycle";
 
 /** Starting is usually instant: the skeleton shows only if it takes longer than this, so it never flickers. */
 const SPLASH_DELAY_MS = 300;
@@ -41,9 +42,18 @@ export interface EngineStartProps {
  * Starts the engine once (engine.init) before rendering `children`: a delayed skeleton while it opens, and an error
  * card with Reload if it can't (or hasn't answered after 20 s; a late start still opens the app). A reload resumes an
  * interrupted check or a Kobo code still waiting. Only what it wraps waits: the frame around it stays mounted.
+ * Once started it also keeps the engine told about the page (EngineLifecycle), in every frame; a fatal error from
+ * the engine later on brings the same error card back.
  */
 export function EngineStart({ children }: EngineStartProps) {
   const start = useEngineStart();
-  if (start.status === "ready") return <>{children}</>;
+  if (start.status === "ready") {
+    return (
+      <>
+        <EngineLifecycle />
+        {children}
+      </>
+    );
+  }
   return start.status === "failed" ? <StartFailed /> : <Splash />;
 }

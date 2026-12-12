@@ -5,6 +5,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { EngineApi } from "../../engine/api";
 import { getTurnstileToken } from "./challenge";
+import { ask } from "./events";
 import { useEngine } from "./provider";
 
 export type EngineStartState =
@@ -27,16 +28,27 @@ const STARTING: EngineStartState = { status: "starting" };
 /**
  * Starts `engine` (once; later calls get the same start). If init hasn't answered after START_TIMEOUT_MS the start
  * counts as failed (the Reload card); if it then succeeds after all, the start becomes ready and the app opens.
+ * A `fatal` event (the database failed, at start or later) fails the start for good.
  */
 export function startEngine(engine: EngineApi): Start {
   const existing = starts.get(engine);
   if (existing) return existing;
   const start: Start = { state: STARTING, listeners: new Set() };
   starts.set(engine, start);
+  let fatal = false;
   const set = (state: EngineStartState) => {
+    if (fatal) return;
     start.state = state;
     start.listeners.forEach((l) => l());
   };
+  // Subscribing is allowed before init. The subscription lasts as long as the engine.
+  void ask(() =>
+    engine.subscribe((e) => {
+      if (e.type !== "fatal") return;
+      set({ status: "failed", message: e.message });
+      fatal = true;
+    }),
+  ).catch(() => {});
   const timer = setTimeout(() => {
     if (start.state.status === "starting") set({ status: "failed", message: "timeout" });
   }, START_TIMEOUT_MS);

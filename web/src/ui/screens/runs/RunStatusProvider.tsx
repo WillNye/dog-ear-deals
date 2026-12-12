@@ -10,38 +10,11 @@ import { LiveRegion, RunPanel } from "./RunPanel";
 import { retailersDone } from "../../engine/checks";
 import { announcementsFor, dealsSoFar, INITIAL_JOB_STATE, jobReducer, pillStatus, type JobAction } from "./runState";
 
-/** Holds a Screen Wake Lock while `on` and the page is visible (phones suspend a locked page and pause the check). */
-function useWakeLock(on: boolean) {
-  useEffect(() => {
-    const wl = (navigator as Navigator & { wakeLock?: { request(t: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock;
-    if (!on || !wl) return;
-    let sentinel: { release(): Promise<void> } | null = null;
-    let gone = false;
-    const request = () => {
-      if (document.visibilityState !== "visible") return;
-      wl.request("screen")
-        .then((s) => {
-          if (gone) void s.release().catch(() => {});
-          else sentinel = s;
-        })
-        .catch(() => {});
-    };
-    request();
-    document.addEventListener("visibilitychange", request);
-    return () => {
-      gone = true;
-      document.removeEventListener("visibilitychange", request);
-      void sentinel?.release().catch(() => {});
-    };
-  }, [on]);
-}
-
 /**
  * Feeds the header run pill from the engine and owns the run panel (a sheet on phone, a dialog on desktop).
  * Mounted by the app shell around the whole frame, so it mounts before the engine has started: nothing here calls
  * the engine until useEngineStart() reports "ready" (the pill shows "Ready to check" and isn't clickable until then).
- * It also forwards page visibility to the engine, keeps the screen awake during a check, and warns before the tab is
- * closed mid-check.
+ * (Page visibility, the wake lock and the warning before closing mid-check belong to every frame: shell/EngineLifecycle.)
  */
 export function RunStatusProvider({ children }: { children: ReactNode }) {
   const started = useEngineStart().status === "ready";
@@ -73,18 +46,6 @@ export function RunStatusProvider({ children }: { children: ReactNode }) {
     },
     [],
   );
-
-  const running = isJobActive(jobs.job);
-  useWakeLock(running && jobs.job?.kind === "check");
-  useEffect(() => {
-    if (!running) return;
-    const warn = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [running]);
 
   // Tick the cooldown countdown, and refetch the gate once it runs out.
   const cooling = gate?.state === "cooldown" && !!gate.nextCheckAt;
@@ -282,15 +243,6 @@ function RunFeed({ dispatch, setGate, setPaused, gateTick, refreshGate, open, se
       refreshGate();
     }
   });
-
-  // Forward page visibility (the engine stops starting new work while hidden).
-  useEffect(() => {
-    const onVis = () => void Promise.resolve()
-      .then(() => engine.setVisible(document.visibilityState === "visible"))
-      .catch(() => {});
-    document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
-  }, [engine]);
 
   return null;
 }
