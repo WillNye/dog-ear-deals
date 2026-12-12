@@ -8,17 +8,17 @@ import type {
 } from "../../../engine/api";
 import {
   BookCard, BookCollection, Button, EmptyState, ErrorCard, FilterMenu, FormatChip, SearchField, Segmented, Skeleton,
-  buttonClass, encodeBookKey, formatCount, useCollectionParams, useIsDesktop, type RenderMode,
+  buttonClass, encodeBookKey, formatCount, plural, useCollectionParams, useIsDesktop, type RenderMode, useNow,
 } from "../../components";
-import { useEngineRefresh } from "../../engine/events";
+import { ask, useEngineRefresh } from "../../engine/events";
 import { useEngine } from "../../engine/provider";
 import { PageHeader } from "../../shell/PageHeader";
 import styles from "./books.module.css";
-import { bookPrice, books, shortDate } from "./format";
+import { bookPrice, shortDate } from "./format";
 import { CHIRP_NOTE, OriginChips } from "./OriginChips";
 import { ConnectLink, SourceCard, SYNC_NOTE, SyncNowButton } from "./SourceCard";
 import { blockerOf, sourceLabel, sourceStatus } from "./status";
-import { ask, useNow, useRunningJob } from "./useEngineFeed";
+import { useRunningJob } from "./useEngineFeed";
 import { laneOf, useSync } from "./useSync";
 import { useRestoredRefresh } from "./useRestoredRefresh";
 import { useScrollFade } from "./useScrollFade";
@@ -106,7 +106,7 @@ export function WishlistScreen() {
   const restored = useRestoredRefresh(!isDesktop, `wishlist:${JSON.stringify([q, format, origin, show, sort])}`);
   const job = useRunningJob();
   const sync = useSync(job);
-  const now = useNow();
+  const now = useNow(60_000);
 
   // Counts, origins and sources: refreshed on their own topics.
   const [meta, setMeta] = useState<Meta | null>(null);
@@ -252,7 +252,7 @@ export function WishlistScreen() {
           </Button>
         }
       >
-        {tbr ? `None of your ${books(tbr)} are on sale today.` : "Nothing on your list is on sale today."}
+        {tbr ? `None of your ${plural(tbr, "book")} are on sale today.` : "Nothing on your list is on sale today."}
       </EmptyState>
     );
   } else if (!filtered && show === "muted") {
@@ -301,7 +301,7 @@ export function WishlistScreen() {
         lede={
           tbr !== undefined && tbr > 0 ? (
             <>
-              <b>{books(tbr)}</b> on your TBR. We watch every one, in every format you read.
+              <b>{plural(tbr, "book")}</b> on your TBR. We watch every one, in every format you read.
             </>
           ) : undefined
         }
@@ -320,7 +320,7 @@ export function WishlistScreen() {
           className={styles.search}
           value={text}
           onValueChange={setText}
-          placeholder={tbr ? `Search ${books(tbr)}` : "Search your wishlist"}
+          placeholder={tbr ? `Search ${plural(tbr, "book")}` : "Search your wishlist"}
           label="Search your wishlist"
         />
         <div className={styles.filters}>

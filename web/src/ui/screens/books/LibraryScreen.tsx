@@ -6,16 +6,16 @@ import type {
 } from "../../../engine/api";
 import {
   BookCard, BookCollection, Button, Card, EmptyState, ErrorCard, FilterMenu, SearchField, Segmented, Skeleton, cx,
-  encodeBookKey, formatCount, useCollectionParams, useIsDesktop, type RenderMode,
+  encodeBookKey, formatCount, plural, useCollectionParams, useIsDesktop, type RenderMode, useNow,
 } from "../../components";
-import { useEngineRefresh } from "../../engine/events";
+import { ask, useEngineRefresh } from "../../engine/events";
 import { useEngine } from "../../engine/provider";
 import { PageHeader } from "../../shell/PageHeader";
 import styles from "./books.module.css";
-import { books, callNumber, shortDate } from "./format";
+import { callNumber, shortDate } from "./format";
 import { ConnectLink, SourceCard, SyncNowButton, type SourceStatus } from "./SourceCard";
 import { blockerOf, sourceStatus, type Blocker } from "./status";
-import { ask, useNow, useRunningJob } from "./useEngineFeed";
+import { useRunningJob } from "./useEngineFeed";
 import { useRestoredRefresh } from "./useRestoredRefresh";
 import { useScrollFade } from "./useScrollFade";
 import { useSearchText } from "./useSearchText";
@@ -67,7 +67,7 @@ export function LibraryScreen() {
   const metaRevision = useEngineRefresh(META_TOPICS, { jobEnd: true });
   const job = useRunningJob();
   const sync = useSync(job);
-  const now = useNow();
+  const now = useNow(60_000);
 
   const [meta, setMeta] = useState<Meta | null>(null);
   const [metaFailed, setMetaFailed] = useState(false);
@@ -252,7 +252,7 @@ export function LibraryScreen() {
           onValueChange={setText}
           placeholder={(() => {
             const n = selected ? selected.count : meta ? allCount : 0;
-            return n > 0 ? `Search ${books(n)}` : "Search your library";
+            return n > 0 ? `Search ${plural(n, "book")}` : "Search your library";
           })()}
           label="Search your library"
         />
@@ -274,7 +274,7 @@ export function LibraryScreen() {
       {!isDesktop && total !== 0 && (
         <h2 className={styles.groupHead}>
           {SORTS.find((s) => s.value === sort)!.label}
-          {total !== null && <em>{books(total)}</em>}
+          {total !== null && <em>{plural(total, "book")}</em>}
         </h2>
       )}
 
@@ -358,7 +358,7 @@ function Summary({
       <div className={styles.lcountWrap}>
         <Card className={styles.lcount}>
           <div className={styles.lcountN}>
-            <b>{books(allCount)}</b>
+            <b>{plural(allCount, "book")}</b>
             <span>
               Owned across {stores.length} {stores.length === 1 ? "store" : "stores"}
             </span>
@@ -418,7 +418,7 @@ function Summary({
           ? `${label} isn't one of your stores right now.`
           : `Sync now to read your ${label} library. No price check, and no wait.`;
   } else {
-    big = books(count);
+    big = plural(count, "book");
     sub = `Owned on ${label}`;
     word = false;
   }

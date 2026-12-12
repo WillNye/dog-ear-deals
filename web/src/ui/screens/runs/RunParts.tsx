@@ -3,8 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { PROVIDER_LABEL, RETAILER_LABEL, RETAILER_PROVIDER } from "../../../core";
 import type { JobSnapshot, RetailerProgress, RunWarning } from "../../../engine/api";
-import { cx, formatCount } from "../../components";
-import { plural } from "./format";
+import { cx, formatCount, plural } from "../../components";
 import styles from "./Runs.module.css";
 
 /** A run status pill: Completed · 2 warnings · Cancelled · Failed · Running. */

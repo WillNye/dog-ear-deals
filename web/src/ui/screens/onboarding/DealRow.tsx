@@ -1,9 +1,9 @@
 import { ArrowUpRight } from "lucide-react";
 import { RETAILER_LABEL } from "../../../core";
 import type { DealCard, RegionCode } from "../../../engine/api";
-import { Badge, BookCard, LinkButton } from "../../components";
+import { Badge, BookCard, LinkButton, formatMoney } from "../../components";
 import styles from "./Check.module.css";
-import { formatMoney, priceParts } from "./format";
+import { priceParts } from "./format";
 
 /** A deal as it lands during the first check: folded new, "on Kindle · also: Kobo $2.99", and View. */
 export function DealRow({ deal, region, fresh }: { deal: DealCard; region: RegionCode; fresh?: boolean }) {

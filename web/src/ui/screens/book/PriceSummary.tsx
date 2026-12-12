@@ -1,10 +1,10 @@
 import { useId, type ReactNode } from "react";
 import { REGION_CURRENCY, RETAILER_LABEL } from "../../../core/codes";
 import type { BookDetail, RegionCode } from "../../../engine/api";
-import { cx } from "../../components";
+import { cx, formatMoney, shownDiscount } from "../../components";
 import { shortDate } from "./history";
-import { formatDisplayPrice, formatMoney } from "./money";
-import { RANGE_LABEL, TYPICAL_DAYS, formatIsOwned, listPrice, lowestSeenAt, shownDiscount, typicalPrice } from "./prices";
+import { formatDisplayPrice } from "./money";
+import { RANGE_LABEL, TYPICAL_DAYS, formatIsOwned, listPrice, lowestSeenAt, typicalPrice } from "./prices";
 import styles from "./PriceSummary.module.css";
 
 export interface PriceSummaryProps {

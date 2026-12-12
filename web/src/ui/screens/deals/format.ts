@@ -1,31 +1,10 @@
 /**
- * Deals screen formatting: money, converted prices, dates and times, and deal ids.
- * The core versions (formatMoney, formatDisplayPrice) are still Plan 3 stubs on this branch, so these are local
- * copies of the same rules. Swap to the core exports once Plan 3 lands.
+ * Deals screen formatting: converted prices, dates and times, and deal ids. Money itself, and the discount rule, are
+ * the shared ones (ui/components/money.ts).
  */
-import { CURRENCY_DIGITS, REGION_INTL_LOCALE, RETAILER_LABEL } from "../../../core";
-import type { BookKey, ConcreteFormat, DisplayPrice, Money, Offer, RegionCode, RetailerCode } from "../../../engine/api";
-import { decodeBookKey, encodeBookKey, type BookPrice } from "../../components";
-
-const moneyFormats = new Map<string, Intl.NumberFormat>();
-
-/** "$4.99", "£6.30", "¥1,200": Intl in the region's locale, with the currency's own decimals. */
-export function formatMoney(m: Money, region: RegionCode): string {
-  const locale = REGION_INTL_LOCALE[region] ?? "en-US";
-  const digits = CURRENCY_DIGITS[m.currency] ?? 2;
-  const id = `${locale}|${m.currency}`;
-  let f = moneyFormats.get(id);
-  if (!f) {
-    f = new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency: m.currency,
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
-    });
-    moneyFormats.set(id, f);
-  }
-  return f.format(m.amount / 10 ** digits);
-}
+import { REGION_INTL_LOCALE, RETAILER_LABEL } from "../../../core";
+import type { BookKey, ConcreteFormat, DisplayPrice, Offer, RegionCode, RetailerCode } from "../../../engine/api";
+import { decodeBookKey, encodeBookKey, formatMoney, shownDiscount, type BookPrice } from "../../components";
 
 export interface PriceText {
   /** What to show: the region-currency value, or the charged price when it can't be converted. */
@@ -54,21 +33,6 @@ export function priceText(p: DisplayPrice, region: RegionCode): PriceText {
 export function shortPrice(p: DisplayPrice, region: RegionCode): string {
   const t = priceText(p, region);
   return t.original ? `≈ ${t.amount}` : t.amount;
-}
-
-/**
- * The discount to show, or null. Shown only when the list price is known (a positive amount above the price, in the
- * charged currency) and the engine reports a discount: a missing or zero list price never shows a stamp, a struck
- * price, a "−%" or "List".
- */
-export function shownDiscount(o: Offer): number | null {
-  if (!listKnown(o)) return null;
-  return o.discountPct > 0 && o.list.charged.amount > o.price.charged.amount ? o.discountPct : null;
-}
-
-/** True when the store gave a real list price for this offer. */
-export function listKnown(o: Offer): boolean {
-  return o.list.charged.amount > 0 && o.list.charged.currency === o.price.charged.currency;
 }
 
 /** True when one of these offers was found by that run (the contract's Latest: non-heartbeat rows with its id). */

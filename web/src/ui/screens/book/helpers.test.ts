@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildChart, xTicks, yTicks } from "./history";
-import { formatDisplayPrice, formatMoneyShort } from "./money";
-import { joinNames, listPrice, lowestSeenAt, ownedGroups, pointDiscount, priceRows, reasonText, shownDiscount, typicalPrice } from "./prices";
+import { formatMoney, shownDiscount } from "../../components";
+import { formatDisplayPrice } from "./money";
+import { joinNames, listPrice, lowestSeenAt, ownedGroups, pointDiscount, priceRows, reasonText, typicalPrice } from "./prices";
 import { DAY, NOW, connections, converted, detail, offer, point, price, settings } from "./testData";
 
 describe("money", () => {
@@ -11,8 +12,8 @@ describe("money", () => {
   });
 
   it("drops the cents from whole rule amounts", () => {
-    expect(formatMoneyShort({ amount: 800, currency: "USD" }, "us")).toBe("$8");
-    expect(formatMoneyShort({ amount: 750, currency: "USD" }, "us")).toBe("$7.50");
+    expect(formatMoney({ amount: 800, currency: "USD" }, "us", { whole: true })).toBe("$8");
+    expect(formatMoney({ amount: 750, currency: "USD" }, "us", { whole: true })).toBe("$7.50");
   });
 });
 

@@ -2,7 +2,7 @@ import { Check } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { EXPORT_KIND_LABEL } from "../../../core";
 import type { EngineApi, ExportView, OriginView, ProviderCode, RunGate, Settings, WishlistRow } from "../../../engine/api";
-import { Button, Cover, Skeleton, cx } from "../../components";
+import { Button, Cover, Skeleton, cx, formatCount } from "../../components";
 import { useEngine } from "../../engine/provider";
 import { CriteriaSentence } from "./CriteriaSentence";
 import { STORE_LABEL, STORE_RETAILERS, needsConnectStep, storesOf, type StoreId } from "./flow";
@@ -126,7 +126,7 @@ function SummaryCard({ summary }: { summary: Summary }) {
             </div>
           )}
           <p className={styles.bign}>
-            <b className="tnum">{summary.tbr.toLocaleString("en")}</b>
+            <b className="tnum">{formatCount(summary.tbr)}</b>
             <span>{summary.tbr === 1 ? "book to watch" : "books to watch"}</span>
           </p>
         </div>
@@ -142,13 +142,13 @@ function SummaryCard({ summary }: { summary: Summary }) {
               {summary.sources.map((r) => (
                 <tr key={r.key}>
                   <th scope="row">{r.label}</th>
-                  <td className="tnum">{r.count.toLocaleString("en")}</td>
+                  <td className="tnum">{formatCount(r.count)}</td>
                 </tr>
               ))}
               {summary.overlap > 0 && (
                 <tr className={styles.dup}>
                   <th scope="row">On more than one list</th>
-                  <td className="tnum">−{summary.overlap.toLocaleString("en")}</td>
+                  <td className="tnum">−{formatCount(summary.overlap)}</td>
                 </tr>
               )}
             </tbody>

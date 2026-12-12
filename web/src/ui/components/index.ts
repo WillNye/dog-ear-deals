@@ -14,7 +14,10 @@ export * from "./collection";
 export { Cover, type CoverProps } from "./Cover/Cover";
 export { COVER_PALETTES, coverPaletteIndex } from "./Cover/coverPalette";
 export { cx } from "./cx";
-export { formatCount } from "./formatCount";
+export { formatCount, plural } from "./format";
+export {
+  PRICE_CAPS, formatMoney, fromMajor, listKnown, majorUnits, shownDiscount,
+} from "./money";
 export { DueDateCard, type DueDateCardProps, type DueDateLine } from "./DueDateCard/DueDateCard";
 export { EmptyState, type EmptyStateProps } from "./EmptyState/EmptyState";
 export { SleepyPage } from "./EmptyState/SleepyPage";
@@ -37,3 +40,4 @@ export { Toast, ToastProvider } from "./Toast/Toast";
 export { useToast, type ToastApi, type ToastOptions } from "./Toast/toastContext";
 export { NavTypeContext, useAppNavigationType } from "./navigationType";
 export { DESKTOP_QUERY, useIsDesktop, useMediaQuery } from "./useMediaQuery";
+export { useNow } from "./useNow";

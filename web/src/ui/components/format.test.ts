@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import type { CurrencyCode, Offer } from "../../engine/api";
+import { formatCount, plural } from "./format";
+import { formatMoney, fromMajor, listKnown, majorUnits, shownDiscount } from "./money";
+
+describe("counts", () => {
+  it("writes counts with grouping, and a noun that agrees", () => {
+    expect(formatCount(1240)).toBe("1,240");
+    expect(plural(1, "book")).toBe("1 book");
+    expect(plural(1240, "book")).toBe("1,240 books");
+    expect(plural(0, "deal")).toBe("0 deals");
+    expect(plural(2, "library", "libraries")).toBe("2 libraries");
+  });
+});
+
+describe("money", () => {
+  it("formats minor units in the region's locale with the currency's decimals", () => {
+    expect(formatMoney({ amount: 499, currency: "USD" }, "us")).toBe("$4.99");
+    expect(formatMoney({ amount: 630, currency: "GBP" }, "uk")).toBe("£6.30");
+    expect(formatMoney({ amount: 1099, currency: "CAD" }, "us")).toBe("CA$10.99");
+    expect(formatMoney({ amount: 1200, currency: "JPY" }, "jp")).toMatch(/1,200/);
+    expect(formatMoney({ amount: 800, currency: "USD" }, "us")).toBe("$8.00");
+  });
+
+  it("falls back to en-US without a region", () => {
+    expect(formatMoney({ amount: 499, currency: "USD" }, null)).toBe("$4.99");
+  });
+
+  it("drops the decimals of whole amounts when asked", () => {
+    expect(formatMoney({ amount: 800, currency: "USD" }, "us", { whole: true })).toBe("$8");
+    expect(formatMoney({ amount: 750, currency: "USD" }, "us", { whole: true })).toBe("$7.50");
+    expect(formatMoney({ amount: 150_000, currency: "INR" }, "in", { whole: true })).toBe("₹1,500");
+  });
+
+  it("converts between major and minor units", () => {
+    expect(majorUnits({ amount: 799, currency: "USD" })).toBe(7.99);
+    expect(majorUnits({ amount: 1200, currency: "JPY" })).toBe(1200);
+    expect(fromMajor(8, "USD")).toEqual({ amount: 800, currency: "USD" });
+    expect(fromMajor(1200, "JPY")).toEqual({ amount: 1200, currency: "JPY" });
+  });
+});
+
+describe("discounts", () => {
+  const offer = (price: number, list: number, discountPct = list > price ? Math.round((1 - price / list) * 100) : 0, listCurrency: CurrencyCode = "USD"): Offer =>
+    ({
+      price: { charged: { amount: price, currency: "USD" } },
+      list: { charged: { amount: list, currency: listCurrency } },
+      discountPct,
+    }) as unknown as Offer;
+
+  it("shows a discount only against a real list price above the price", () => {
+    expect(shownDiscount(offer(499, 1499))).toBe(67);
+    expect(shownDiscount(offer(499, 0, 60))).toBeNull();
+    expect(shownDiscount(offer(1499, 1499))).toBeNull();
+    expect(shownDiscount(offer(499, 1799, 72, "CAD"))).toBeNull();
+    expect(listKnown(offer(1499, 1499))).toBe(true);
+    expect(listKnown(offer(499, 0))).toBe(false);
+  });
+});

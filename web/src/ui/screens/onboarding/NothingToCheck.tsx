@@ -2,7 +2,7 @@ import { Inbox, Store } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { PROVIDER_LABEL, RETAILER_LABEL } from "../../../core";
 import type { ProviderCode, RunGate } from "../../../engine/api";
-import { Button, Skeleton } from "../../components";
+import { Button, Skeleton, plural } from "../../components";
 import { listJoin } from "./format";
 import { Frame, Hl } from "./Frame";
 import { useEngineQuery, useSetup } from "./hooks";
@@ -56,7 +56,7 @@ export function NothingToCheck({ gate, step, back }: { gate: RunGate; step?: num
     );
   }
 
-  const listLine = tbr > 0 ? `Your list is ready, with ${tbr.toLocaleString("en")} ${tbr === 1 ? "book" : "books"}. ` : "";
+  const listLine = tbr > 0 ? `Your list is ready, with ${plural(tbr, "book")}. ` : "";
 
   if (tracked.length === 0) {
     return (

@@ -1,8 +1,8 @@
 import type { DealCard, JobSnapshot, RetailerProgress, RunGate } from "../../../engine/api";
-import type { RunStatus } from "../../components";
+import { RunStatus, plural } from "../../components";
 import { isJobActive } from "../../engine/events";
 import { RETAILER_LABEL } from "../../../core";
-import { countdown, plural } from "./format";
+import { countdown } from "./format";
 
 /**
  * What the app knows about network jobs, folded from engine events. Deal events may arrive before the job snapshot

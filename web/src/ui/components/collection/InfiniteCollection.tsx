@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useAppNavigationType } from "../navigationType";
 import { Button } from "../Button/Button";
 import { ErrorCard } from "../ErrorCard/ErrorCard";
+import { formatCount } from "../format";
 import { Skeleton } from "../Skeleton/Skeleton";
 import styles from "./BookCollection.module.css";
 import { readSnapshot, writeSnapshot } from "./collectionCache";
@@ -347,7 +348,7 @@ export function InfiniteCollection<T>({
         </div>
       )}
       {!hasMore && data.total !== null && data.total > pageSize && (
-        <p className={styles.end}>That's all {data.total.toLocaleString("en")}</p>
+        <p className={styles.end}>That's all {formatCount(data.total)}</p>
       )}
     </div>
   );

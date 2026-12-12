@@ -1,8 +1,7 @@
-import { formatCount } from "../../components/formatCount";
 import type { CurrencyCode, Money } from "../../../engine/api";
-import { fromMajor } from "../onboarding/format";
+import { fromMajor } from "../../components";
 
-// Money formatting comes from setup (screens/onboarding/format), so both editors write prices the same way.
+// Money formatting is the shared formatMoney (ui/components/money.ts), so both criteria editors write prices the same way.
 
 /** Short, unambiguous symbol for summaries: "prices in US$". */
 export const CURRENCY_TAG: Readonly<Record<CurrencyCode, string>> = {
@@ -80,8 +79,4 @@ export function formatBytes(bytes: number): string {
     i++;
   }
   return `${v >= 100 ? Math.round(v) : v.toFixed(1).replace(/\.0$/, "")} ${units[i]}`;
-}
-
-export function plural(n: number, one: string, many = `${one}s`): string {
-  return `${formatCount(n)} ${n === 1 ? one : many}`;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EngineApi, EngineListener } from "../../../engine/api";
-import { decodeBookKey, encodeBookKey } from "../../components";
-import { countdown, dealId, formatMoney, listKnown, shownDiscount, storeName, offerPrice, parseDealId, priceText, timeAgo } from "./format";
+import { decodeBookKey, encodeBookKey, formatMoney, listKnown, shownDiscount } from "../../components";
+import { countdown, dealId, storeName, offerPrice, parseDealId, priceText, timeAgo } from "./format";
 import { isJustNow, JUST_NOW_MS, liveDealsFor } from "./liveDeals";
 import { filtersKey, maxPriceSteps, parseFilters, toDealsQuery } from "./params";
 import { lowestSteps, plottedCurrency } from "./Sparkline";

@@ -1,23 +1,9 @@
-import { CURRENCY_DIGITS, REGION_INTL_LOCALE } from "../../../core";
-import type { DisplayPrice, Money, RegionCode } from "../../../engine/api";
-import { formatCount, type BookPrice } from "../../components";
+import type { DisplayPrice, RegionCode } from "../../../engine/api";
+import { formatMoney, type BookPrice } from "../../components";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-
-/** "1 book", "1,240 books". */
-export function books(n: number): string {
-  return `${formatCount(n)} ${n === 1 ? "book" : "books"}`;
-}
-
-/** Integer minor units to a currency string in the region's locale: "$4.99", "CA$10.99", "¥800". */
-export function formatMoney(m: Money, region: RegionCode | null): string {
-  const locale = region ? REGION_INTL_LOCALE[region] : "en-US";
-  return new Intl.NumberFormat(locale, { style: "currency", currency: m.currency }).format(
-    m.amount / 10 ** CURRENCY_DIGITS[m.currency],
-  );
-}
 
 /** A deal price for BookCard: "≈ £6.30 ($7.99)" when converted, else "$4.99"; plus the "72% off" stamp. */
 export function bookPrice(p: DisplayPrice, discountPct: number, region: RegionCode | null): BookPrice {

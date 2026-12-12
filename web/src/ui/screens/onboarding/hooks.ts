@@ -43,16 +43,6 @@ export function useEngineQuery<T>(load: (engine: EngineApi) => Promise<T>, topic
   return { data: state.data, error: state.error, loading: state.doneKey !== key, reload };
 }
 
-/** The current time, ticking every `ms` while mounted. */
-export function useNow(ms = 1000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), ms);
-    return () => clearInterval(t);
-  }, [ms]);
-  return now;
-}
-
 /** Saving setup progress and leaving setup. */
 export function useSetup() {
   const engine = useEngine();

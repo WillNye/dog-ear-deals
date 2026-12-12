@@ -2,9 +2,9 @@ import { ArrowUpRight, CircleCheck, CircleX, EyeOff, TriangleAlert } from "lucid
 import { useId } from "react";
 import { RETAILER_LABEL } from "../../../core/codes";
 import type { DealCriteria, RegionCode } from "../../../engine/api";
-import { DueDateCard, Stamp, cx } from "../../components";
+import { DueDateCard, Stamp, cx, shownDiscount } from "../../components";
 import { formatDisplayPrice, spokenDisplayPrice } from "./money";
-import { isDealReason, isGoodReason, reasonText, ruleParts, shownDiscount, storeName, type PriceRow } from "./prices";
+import { isDealReason, isGoodReason, reasonText, ruleParts, storeName, type PriceRow } from "./prices";
 import styles from "./CurrentPrices.module.css";
 
 export interface CurrentPricesProps {

@@ -8,16 +8,19 @@ import {
   DueDateCard,
   ErrorCard,
   FormatChip,
+  formatMoney,
+  listKnown,
   LinkButton,
   Perforation,
   Sheet,
   Skeleton,
   Stamp,
+  shownDiscount,
   type DueDateLine,
 } from "../../components";
 import { useEngine } from "../../engine/provider";
 import styles from "./DealSheet.module.css";
-import { checkedAt, formatMoney, foundInRun, listKnown, priceText, shortDate, shownDiscount, storeName, type DealRef } from "./format";
+import { checkedAt, foundInRun, priceText, shortDate, storeName, type DealRef } from "./format";
 import { Sparkline } from "./Sparkline";
 import { useAsync } from "./useAsync";
 

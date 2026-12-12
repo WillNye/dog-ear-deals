@@ -4,11 +4,11 @@ import {
   CartesianGrid, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis, useActiveTooltipDataPoints, useIsTooltipActive,
   usePlotArea, useXAxisScale, useYAxisScale,
 } from "recharts";
-import { CURRENCY_DIGITS, REGION_CURRENCY, RETAILER_LABEL } from "../../../core/codes";
+import { REGION_CURRENCY, RETAILER_LABEL } from "../../../core/codes";
 import type { BookDetail, CurrencyCode, DisplayPrice, HistoryRange, RegionCode, RetailerCode } from "../../../engine/api";
-import { Segmented, cx } from "../../components";
+import { Segmented, cx, formatMoney, fromMajor, majorUnits } from "../../components";
 import { buildChart, isSameDay, longDate, shortDate, xTicks, yTicks, type ChartModel, type ChartRow } from "./history";
-import { formatDisplayPrice, formatMoneyShort, toMajor } from "./money";
+import { formatDisplayPrice } from "./money";
 import { RANGE_LABEL, joinNames, listPrice, pointDiscount, storeName } from "./prices";
 import styles from "./PriceHistory.module.css";
 
@@ -231,13 +231,13 @@ function Chart({
   const onActive = useCallback((at: number | null) => setActiveAt(at), []);
   const compact = width > 0 && width < 520;
   const height = compact ? 196 : 262;
-  const listMajor = list ? toMajor(model.charged ? list.charged : list.display) : null;
+  const listMajor = list ? majorUnits(model.charged ? list.charged : list.display) : null;
 
   let max = listMajor ?? 0;
   for (const row of model.rows) for (const r of model.series) max = Math.max(max, row.values[r] ?? 0);
   const yt = yTicks(max * 1.04, compact ? 4 : 5);
   const xt = xTicks(model.start, model.end, compact ? 4 : 7);
-  const money = (v: number) => formatMoneyShort({ amount: Math.round(v * 10 ** CURRENCY_DIGITS[currency]), currency }, region);
+  const money = (v: number) => formatMoney(fromMajor(v, currency), region, { whole: true });
 
   const activeRow = (activeAt !== null && model.rows.find((r) => r.at === activeAt)) || model.rows[model.rows.length - 1];
   const isToday = activeAt === null || activeRow.at === model.end;

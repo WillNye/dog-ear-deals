@@ -1,14 +1,8 @@
-// Date, time and count formatting shared by Runs and Your lists. Pure functions: pass `now` in.
-import { formatCount } from "../../components";
+// Date and time formatting shared by Runs and Your lists. Pure functions: pass `now` in.
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAY_MS = 86_400_000;
 
-
-/** "1 deal" / "2 deals". */
-export function plural(n: number, one: string, many = `${one}s`): string {
-  return `${formatCount(n)} ${n === 1 ? one : many}`;
-}
 
 /** "2 Dec 2026". */
 export function dayMonthYear(t: number): string {

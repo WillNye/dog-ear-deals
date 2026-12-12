@@ -2,10 +2,9 @@ import { Check, CircleDollarSign, Globe, History, PlugZap, StoreIcon, X } from "
 import { useId } from "react";
 import { PROVIDER_LABEL, REGION_CURRENCY, REGION_LABEL, REGIONS } from "../../../core";
 import type { ProviderCode, RegionCode } from "../../../engine/api";
-import { cx } from "../../components";
+import { cx, formatMoney } from "../../components";
 import { useSettingsData } from "./context";
 import { effective, updateDraft, useDraft } from "./draft";
-import { formatMoney } from "../onboarding/format";
 import { CURRENCY_NAME } from "./format";
 import r from "./Region.module.css";
 import s from "./Settings.module.css";

@@ -9,12 +9,14 @@ import {
   ErrorCard,
   FilterMenu,
   formatCount,
+  formatMoney,
   SearchField,
   Segmented,
   Skeleton,
   useAppNavigationType,
   useCollectionParams,
   useIsDesktop,
+  useNow,
   useOpenBook,
   useToast,
   type PageRequest,
@@ -32,7 +34,7 @@ import { DealSheet } from "./DealSheet";
 import { DealsEmpty } from "./DealsEmpty";
 import styles from "./DealsScreen.module.css";
 import { createDealsSource, dealsCacheKey } from "./dealsSource";
-import { dealId, formatMoney, foundInRun, parseDealId } from "./format";
+import { dealId, foundInRun, parseDealId } from "./format";
 import { DEAL_TOPICS, DEALS_REFRESH_MS, isJustNow, useJustNow } from "./liveDeals";
 import {
   CLEAR_FILTERS,
@@ -65,16 +67,6 @@ interface Counts {
 interface DealSheetState {
   /** Set when this screen pushed the history entry, so closing goes Back instead of adding another entry. */
   dealSheet?: boolean;
-}
-
-/** A clock that ticks every `ms`, for "2 h ago" and countdowns. */
-function useNow(ms: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), ms);
-    return () => clearInterval(t);
-  }, [ms]);
-  return now;
 }
 
 /**

@@ -2,7 +2,7 @@ import { Loader2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import type { DealCard, JobSnapshot, RunGate, Settings } from "../../../engine/api";
-import { Button, Skeleton, Stamp, cx, useIsDesktop } from "../../components";
+import { Button, Skeleton, Stamp, cx, useIsDesktop, formatCount, useNow } from "../../components";
 import { useEngine } from "../../engine/provider";
 import { useEngineEvents } from "../../engine/events";
 import styles from "./Check.module.css";
@@ -12,7 +12,7 @@ import { DealRow } from "./DealRow";
 import { formatClock } from "./format";
 import { Frame, Hl } from "./Frame";
 import { Announcer, useAnnounce } from "./announce";
-import { useEngineQuery, useNow } from "./hooks";
+import { useEngineQuery } from "./hooks";
 import { dealKey, PHASE_LABEL, segments, storeProgress, type StoreProgress } from "./progress";
 
 type View =
@@ -300,7 +300,7 @@ function Running({
               <span>
                 {books > 0 && (
                   <>
-                    <b className="tnum">{books.toLocaleString("en")}</b> books ·{" "}
+                    <b className="tnum">{formatCount(books)}</b> books ·{" "}
                   </>
                 )}
                 {stores.length} {stores.length === 1 ? "store" : "stores"}
@@ -382,8 +382,8 @@ function StoreRow({ p, hatched }: { p: StoreProgress; hatched: boolean }) {
       <div className={cx(styles.rc, "tnum")}>
         {p.total ? (
           <>
-            <b>{Math.min(p.done, p.total).toLocaleString("en")}</b>
-            <small>/{p.total.toLocaleString("en")}</small>
+            <b>{formatCount(Math.min(p.done, p.total))}</b>
+            <small>/{formatCount(p.total)}</small>
           </>
         ) : null}
       </div>

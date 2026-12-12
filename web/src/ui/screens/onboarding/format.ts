@@ -1,19 +1,7 @@
 /** Formatting and region detection for setup screens. Pure functions; Intl only. */
-import { CURRENCY_DIGITS, REGION_CURRENCY, REGION_INTL_LOCALE, REGION_LABEL } from "../../../core";
-import type { CurrencyCode, DealCriteria, DisplayPrice, Money, RegionCode } from "../../../engine/api";
-
-const scale = (c: CurrencyCode) => 10 ** CURRENCY_DIGITS[c];
-
-/** "$4.99", "£8", "¥1,200". Whole amounts drop the decimals when `whole` is set. */
-export function formatMoney(m: Money, region: RegionCode, opts: { whole?: boolean } = {}): string {
-  const major = m.amount / scale(m.currency);
-  const isWhole = Number.isInteger(major);
-  return new Intl.NumberFormat(REGION_INTL_LOCALE[region], {
-    style: "currency",
-    currency: m.currency,
-    ...(opts.whole && isWhole ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}),
-  }).format(major);
-}
+import { REGION_CURRENCY, REGION_INTL_LOCALE, REGION_LABEL } from "../../../core";
+import type { CurrencyCode, DealCriteria, DisplayPrice, RegionCode } from "../../../engine/api";
+import { formatMoney } from "../../components";
 
 /** The bare currency symbol as the region writes it: "$", "£", "€", "R$". */
 export function currencySymbol(currency: CurrencyCode, region: RegionCode): string {
@@ -32,19 +20,6 @@ export function priceParts(p: DisplayPrice, region: RegionCode): { amount: strin
 /** "Show me deals at least 30% off and under $8." values. */
 export function criteriaText(c: DealCriteria, region: RegionCode): { pct: string; price: string } {
   return { pct: `${c.minDiscountPct}%`, price: formatMoney(c.maxPrice, region, { whole: true }) };
-}
-
-/** Quick price-cap choices per currency, in major units. */
-export const PRICE_CAPS: Readonly<Record<CurrencyCode, readonly number[]>> = {
-  USD: [5, 8, 10, 15, 20], EUR: [5, 8, 10, 15, 20], GBP: [5, 8, 10, 15, 20], CAD: [5, 10, 12, 15, 20],
-  AUD: [8, 10, 12, 15, 20], NZD: [8, 10, 12, 15, 20], JPY: [500, 800, 1200, 1500, 2000],
-  INR: [300, 600, 900, 1200, 1500], BRL: [20, 30, 40, 60, 80],
-};
-export function majorUnits(m: Money): number {
-  return m.amount / scale(m.currency);
-}
-export function fromMajor(major: number, currency: CurrencyCode): Money {
-  return { amount: Math.round(major * scale(currency)), currency };
 }
 
 // ---- time ----------------------------------------------------------------------------------------------------------
@@ -152,9 +127,6 @@ export function browserRegion(): { region: RegionCode; detected: boolean } {
   return detectRegion(langs.filter(Boolean), tz);
 }
 
-export function plural(n: number, one: string, many = `${one}s`): string {
-  return `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
-}
 export function listJoin(items: readonly string[]): string {
   if (items.length <= 1) return items.join("");
   return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;

@@ -51,19 +51,3 @@ export function useEngineQuery<T>(fetcher: (engine: EngineApi) => Promise<T>, to
   if (state.key !== key) return { data: undefined, error: null, loading: true, reload };
   return { data: state.data, error: state.error, loading: state.loading, reload };
 }
-
-/** The current time, refreshed every `everyMs` while `active`. Keeps Date.now() out of render. */
-export function useNow(everyMs: number, active = true): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
-    const tick = () => setNow(Date.now());
-    const first = setTimeout(tick, 0);
-    const id = setInterval(tick, everyMs);
-    return () => {
-      clearTimeout(first);
-      clearInterval(id);
-    };
-  }, [everyMs, active]);
-  return now;
-}

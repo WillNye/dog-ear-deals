@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CurrencyCode, HistoryPoint, Money, RegionCode, RetailerCode } from "../../../engine/api";
-import { formatMoney, shortDate } from "./format";
+import { formatMoney } from "../../components";
+import { shortDate } from "./format";
 import styles from "./DealSheet.module.css";
 
 export interface SparkSeries {

@@ -1,11 +1,11 @@
 import { ArrowUpRight, Check, Clipboard, Clock, Plus, Smartphone, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ConnectionView } from "../../../engine/api";
-import { Button, ErrorCard, Sheet, cx } from "../../components";
+import { Button, ErrorCard, Sheet, cx, useNow } from "../../components";
 import { useEngine } from "../../engine/provider";
 import { readShareInbox } from "../../../lab/shareInbox";
 import styles from "./Connect.module.css";
-import { FLAG, useDevice, useNow } from "./hooks";
+import { FLAG, useDevice } from "./hooks";
 import { signInFailure } from "./PasswordSheet";
 import { isStandalone, manualInstallSteps, platform, useInstall } from "./install";
 import shared from "./Onboarding.module.css";

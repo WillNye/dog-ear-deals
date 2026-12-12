@@ -18,6 +18,7 @@ import {
   FormatChip,
   LinkButton,
   Perforation,
+  plural,
   ProgressBar,
   RunPill,
   SearchField,
@@ -528,7 +529,7 @@ function CollectionDemo() {
   return (
     <div className={`${styles.column} ${styles.wide}`}>
       <h2 className={styles.columnTitle}>
-        BookCollection · {total === null ? "…" : `${total.toLocaleString("en")} books`}
+        BookCollection · {total === null ? "…" : plural(total, "book")}
       </h2>
       <p style={{ color: "var(--muted)", marginBottom: 18 }}>
         Phone: infinite virtualized scroll. Desktop: pages, size and layout in the URL.

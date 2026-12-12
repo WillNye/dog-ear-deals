@@ -2,12 +2,11 @@ import { ArrowUpRight, Clock, Copy, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { KOBO_POLL_TIMEOUT_MS } from "../../../core";
 import type { ConnectionView } from "../../../engine/api";
-import { Button, ErrorCard, LinkButton, ProgressBar, Sheet, Skeleton, useToast } from "../../components";
+import { Button, ErrorCard, LinkButton, ProgressBar, Sheet, Skeleton, useToast, useNow } from "../../components";
 import { useEngine } from "../../engine/provider";
 import { useEngineEvents } from "../../engine/events";
 import styles from "./Connect.module.css";
 import { formatClock } from "./format";
-import { useNow } from "./hooks";
 import { signInFailure } from "./PasswordSheet";
 
 type Code = { code: string; activationUrl: string; expiresAt: number };

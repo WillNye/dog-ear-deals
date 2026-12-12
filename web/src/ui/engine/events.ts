@@ -6,8 +6,11 @@ import { useEffect, useRef, useState } from "react";
 import type { DataTopic, EngineEvent, JobSnapshot } from "../../engine/api";
 import { useEngine } from "./provider";
 
-/** Calls an engine method so that a synchronous throw becomes a rejected promise. */
-function call<T>(fn: () => Promise<T>): Promise<T> {
+/**
+ * Calls an engine method so that a synchronous throw (or a missing method on a stub engine) becomes a rejected
+ * promise, which screens show as their error state instead of crashing.
+ */
+export function ask<T>(fn: () => Promise<T>): Promise<T> {
   return Promise.resolve().then(fn);
 }
 
@@ -28,10 +31,10 @@ export function useEngineEvents(listener: (e: EngineEvent) => void): void {
   useEffect(() => {
     let live = true;
     let id: number | null = null;
-    call(() => engine.subscribe((e) => ref.current(e))).then(
+    ask(() => engine.subscribe((e) => ref.current(e))).then(
       (n) => {
         if (live) id = n;
-        else void call(() => engine.unsubscribe(n)).catch(() => {});
+        else void ask(() => engine.unsubscribe(n)).catch(() => {});
       },
       () => {
         // No events from this engine: screens still load once and on their own retries.
@@ -39,7 +42,7 @@ export function useEngineEvents(listener: (e: EngineEvent) => void): void {
     );
     return () => {
       live = false;
-      if (id !== null) void call(() => engine.unsubscribe(id!)).catch(() => {});
+      if (id !== null) void ask(() => engine.unsubscribe(id!)).catch(() => {});
     };
   }, [engine]);
 }

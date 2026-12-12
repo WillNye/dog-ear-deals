@@ -3,11 +3,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { REGION_LABEL, RETAILER_LABEL, RETAILERS } from "../../../core";
 import type { Memberships, RetailerCode, Settings, StructuralChangePreview, StructuralSettingsPatch } from "../../../engine/api";
-import { Button, Sheet, useToast } from "../../components";
+import { Button, Sheet, useToast, formatMoney } from "../../components";
 import { useEngine } from "../../engine/provider";
 import { clearDraft, describeChanges, effective, markUnsaved, normalize, openQuestions, turnedOff, useDraft } from "./draft";
 import { JobNotice, useActiveJob, type ActiveJob } from "./JobGuard";
-import { formatMoney } from "../onboarding/format";
 import s from "./Settings.module.css";
 import { retailerList } from "./storeInfo";
 

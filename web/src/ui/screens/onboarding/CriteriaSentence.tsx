@@ -2,9 +2,9 @@ import { ChevronDown, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { MIN_DISCOUNT_BOUNDS } from "../../../core";
 import type { DealCriteria, RegionCode } from "../../../engine/api";
-import { Stepper, cx } from "../../components";
+import { Stepper, cx, PRICE_CAPS, formatMoney, fromMajor, majorUnits } from "../../components";
 import styles from "./Criteria.module.css";
-import { PRICE_CAPS, criteriaText, formatMoney, fromMajor, majorUnits } from "./format";
+import { criteriaText } from "./format";
 
 const QUICK_PCT = [20, 30, 40, 50, 70];
 

@@ -2,7 +2,7 @@ import { Check, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { ConnectionView, EngineApi, ExportView, RunGate, Settings } from "../../../engine/api";
-import { Button, cx, useToast } from "../../components";
+import { Button, cx, useToast, plural } from "../../components";
 import styles from "./Checklist.module.css";
 import { PROVIDER_LABEL, STORE_LABEL, importQueue, storesOf, trackedProviders } from "./flow";
 import { currencySymbol, listJoin, regionCurrency, regionName } from "./format";
@@ -49,9 +49,9 @@ function rows(d: Data): Row[] {
   const wantsImport = importQueue(s.onboarding.sourcesPicked).length > 0;
 
   let tbrSub: string;
-  if (d.exports.length === 1 && firstExport) tbrSub = `${firstExport.onTbr.toLocaleString("en")} books from ${firstExport.displayName}`;
-  else if (d.exports.length > 1) tbrSub = `${d.tbr.toLocaleString("en")} books from ${d.exports.length} lists`;
-  else if (d.tbr > 0) tbrSub = `${d.tbr.toLocaleString("en")} books from your wishlists`;
+  if (d.exports.length === 1 && firstExport) tbrSub = `${plural(firstExport.onTbr, "book")} from ${firstExport.displayName}`;
+  else if (d.exports.length > 1) tbrSub = `${plural(d.tbr, "book")} from ${d.exports.length} lists`;
+  else if (d.tbr > 0) tbrSub = `${plural(d.tbr, "book")} from your wishlists`;
   else tbrSub = "Add a StoryGraph, Goodreads or Hardcover export";
 
   let connectSub: string;

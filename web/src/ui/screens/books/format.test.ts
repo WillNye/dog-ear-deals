@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RetailerReadiness, SyncStatus } from "../../../engine/api";
-import { ago, bookPrice, callNumber, formatMoney } from "./format";
+import { formatMoney } from "../../components";
+import { ago, bookPrice, callNumber } from "./format";
 import { sourceLabel, sourceStatus } from "./status";
 
 const HOUR = 3_600_000;

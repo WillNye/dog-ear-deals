@@ -3,7 +3,7 @@ import type {
   BookDetail, ConcreteFormat, ConnectionView, DealCriteria, DisplayPrice, HistoryRange, Minor, Offer, RegionCode,
   RetailerCode, Settings,
 } from "../../../engine/api";
-import { formatMoneyShort } from "./money";
+import { formatMoney, listKnown, shownDiscount } from "../../components";
 
 /** Why a retailer row does or doesn't count as a deal. */
 export type RowReason =
@@ -36,20 +36,6 @@ export function formatNoun(f: ConcreteFormat): string {
 /** "Audiobook" / "Ebook", for the format switch (the mockup spells it "Ebook"). */
 export function formatTitle(f: ConcreteFormat): string {
   return f === "ebook" ? "Ebook" : FORMAT_LABEL[f];
-}
-
-/** True when the store gave a real list price for this offer: positive, in the price's own currency. */
-export function listKnown(o: Offer): boolean {
-  return o.list.charged.amount > 0 && o.list.charged.currency === o.price.charged.currency;
-}
-
-/**
- * The discount to show, or null: only with a known list price above the price (the Deals rule, so a missing or zero
- * list price never shows a stamp, a struck price or a "−%").
- */
-export function shownDiscount(o: Offer): number | null {
-  if (!listKnown(o)) return null;
-  return o.discountPct > 0 && o.list.charged.amount > o.price.charged.amount ? o.discountPct : null;
 }
 
 /** The same rule for one history point (list and price are always in the same charged currency there). */
@@ -121,7 +107,7 @@ export function reasonText(row: PriceRow, criteria: DealCriteria, region: Region
     case "qualifies":
       return "Qualifies";
     case "aboveMax":
-      return `Above your ${formatMoneyShort(criteria.maxPrice, region)} limit`;
+      return `Above your ${formatMoney(criteria.maxPrice, region, { whole: true })} limit`;
     case "belowDiscount":
       return `Only ${r.pct}% off · you want ${criteria.minDiscountPct}%+`;
     case "noDiscount":
@@ -160,7 +146,7 @@ export function formatIsOwned(detail: BookDetail): boolean {
 
 /** "Under $8 · 30%+ off" (phone) and "under $8 and 30%+ off" (desktop) both read from these parts. */
 export function ruleParts(criteria: DealCriteria, region: RegionCode): { max: string; pct: string } {
-  return { max: formatMoneyShort(criteria.maxPrice, region), pct: `${criteria.minDiscountPct}%+ off` };
+  return { max: formatMoney(criteria.maxPrice, region, { whole: true }), pct: `${criteria.minDiscountPct}%+ off` };
 }
 
 /** Owned formats grouped for the note: [{ format: "ebook", retailers: ["kindle"] }]. */

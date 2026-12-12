@@ -3,7 +3,7 @@ import { Check, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { Chip } from "../Chip/Chip";
 import { cx } from "../cx";
-import { formatCount } from "../formatCount";
+import { formatCount } from "../format";
 import styles from "./FilterMenu.module.css";
 
 export interface FilterOption {

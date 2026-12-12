@@ -1,6 +1,6 @@
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { cx } from "../cx";
-import { formatCount } from "../formatCount";
+import { formatCount } from "../format";
 import styles from "./Segmented.module.css";
 
 export interface SegmentedOption<V extends string = string> {

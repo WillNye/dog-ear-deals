@@ -3,12 +3,12 @@ import { useId, useRef, useState, type ChangeEvent, type ReactNode } from "react
 import { PROVIDER_LABEL } from "../../../core";
 import { useNavigate } from "react-router-dom";
 import type { BackupError, BackupPreview, EngineApi, ProviderCode } from "../../../engine/api";
-import { Button, cx, ErrorCard, formatCount, Sheet, useIsDesktop, useToast } from "../../components";
+import { Button, cx, ErrorCard, formatCount, Sheet, useIsDesktop, useToast, plural } from "../../components";
 import { useEngine } from "../../engine/provider";
 import d from "./Data.module.css";
 import { clearDraft } from "./draft";
 import { JobNotice, useActiveJob, type ActiveJob } from "./JobGuard";
-import { formatBytes, formatDate, formatDay, formatTime, plural } from "./format";
+import { formatBytes, formatDate, formatDay, formatTime } from "./format";
 import s from "./Settings.module.css";
 import { setLastBackup, useLastBackup, usePersistence } from "./storage";
 import { Group, GroupLabel, Note, RowButton, SectionHeader } from "./ui";

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { PROVIDER_LABEL, PROVIDER_RETAILERS } from "../../../core";
 import type { ConnectionView, LibraryRetailerSummary, ProviderCode } from "../../../engine/api";
-import { Button, Skeleton, Stamp, cx, useToast } from "../../components";
+import { Button, Skeleton, Stamp, cx, useToast, formatCount } from "../../components";
 import { AmazonSheet } from "./AmazonSheet";
 import styles from "./Connect.module.css";
 import { PROVIDER_SUB, trackedProviders } from "./flow";
@@ -254,7 +254,7 @@ function ProviderCard({
           <p className={styles.cnm}>
             {owned > 0 ? (
               <>
-                <b className="tnum">{owned.toLocaleString("en")}</b> {owned === 1 ? "book" : "books"} you own{" "}
+                <b className="tnum">{formatCount(owned)}</b> {owned === 1 ? "book" : "books"} you own{" "}
                 {owned === 1 ? "is" : "are"} hidden from deals.
               </>
             ) : (

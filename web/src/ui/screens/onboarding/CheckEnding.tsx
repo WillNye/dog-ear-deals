@@ -2,16 +2,18 @@ import { CalendarClock, Info, Lightbulb, Lock } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import type { CurrencyCode, DealCard, JobSnapshot, Money, RetailerCode, RunGate, Settings } from "../../../engine/api";
-import { Button, Cover, ErrorCard, Sheet, Skeleton, cx } from "../../components";
+import {
+  Button, Cover, ErrorCard, Sheet, Skeleton, cx, formatMoney, fromMajor, majorUnits, formatCount, useNow,
+} from "../../components";
 import { useEngine } from "../../engine/provider";
 import styles from "./Check.module.css";
 import { CriteriaSentence } from "./CriteriaSentence";
 import { StatusIcon } from "./StatusIcon";
 import { STORE_RETAILERS, storeOf, type StoreId } from "./flow";
-import { formatClock, formatDuration, formatMoney, formatNextCheck, fromMajor, listJoin, majorUnits } from "./format";
+import { formatClock, formatDuration, formatNextCheck, listJoin } from "./format";
 import { Frame, Hl } from "./Frame";
 import { useAnnounce } from "./announce";
-import { useDevice, useEngineQuery, useNow, useSetup } from "./hooks";
+import { useDevice, useEngineQuery, useSetup } from "./hooks";
 import { InstallNudgeCard } from "./InstallNudge";
 import { NothingToCheck } from "./NothingToCheck";
 import { Cta } from "./parts";
@@ -202,7 +204,7 @@ function JobEnding({ job, settings, liveDeals, onRetry }: Extract<CheckEndingPro
     <p key={b.store} className={styles.soft}>
       <Info aria-hidden="true" />
       <span>
-        {b.label} was busy, so {b.notChecked.toLocaleString("en")} {b.notChecked === 1 ? "book wasn’t" : "books weren’t"} checked. We’ll try
+        {b.label} was busy, so {formatCount(b.notChecked)} {b.notChecked === 1 ? "book wasn’t" : "books weren’t"} checked. We’ll try
         again next time.
       </span>
     </p>
@@ -220,7 +222,7 @@ function JobEnding({ job, settings, liveDeals, onRetry }: Extract<CheckEndingPro
         topRight={doneChip}
         title={
           <>
-            <span className="tnum">{page.total.toLocaleString("en")}</span> {page.total === 1 ? "deal" : "deals"} on your <Hl>TBR</Hl>.
+            <span className="tnum">{formatCount(page.total)}</span> {page.total === 1 ? "deal" : "deals"} on your <Hl>TBR</Hl>.
           </>
         }
         lede={
@@ -234,7 +236,7 @@ function JobEnding({ job, settings, liveDeals, onRetry }: Extract<CheckEndingPro
         }
         actions={
           <Cta arrow onClick={() => navigate("/deals")}>
-            See my {page.total.toLocaleString("en")} {page.total === 1 ? "deal" : "deals"}
+            See my {formatCount(page.total)} {page.total === 1 ? "deal" : "deals"}
           </Cta>
         }
         note={nextIn}
@@ -283,7 +285,7 @@ function JobEnding({ job, settings, liveDeals, onRetry }: Extract<CheckEndingPro
       <dl className={styles.stats}>
         <div>
           <dt>books checked</dt>
-          <dd className="tnum">{(job.summary?.tbrCount ?? 0).toLocaleString("en")}</dd>
+          <dd className="tnum">{formatCount(job.summary?.tbrCount ?? 0)}</dd>
         </div>
         <div>
           <dt>stores checked</dt>
@@ -294,7 +296,7 @@ function JobEnding({ job, settings, liveDeals, onRetry }: Extract<CheckEndingPro
         </div>
         <div>
           <dt>owned, hidden</dt>
-          <dd className="tnum">{owned.toLocaleString("en")}</dd>
+          <dd className="tnum">{formatCount(owned)}</dd>
         </div>
       </dl>
       {failCard}

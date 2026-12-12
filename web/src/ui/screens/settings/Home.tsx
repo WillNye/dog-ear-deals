@@ -1,13 +1,12 @@
 import { BookMarked, Database, Globe, History, Info, Palette, Percent, Store } from "lucide-react";
 import { EXPORT_KIND_LABEL, PROVIDER_LABEL, REGION_CURRENCY, REGION_LABEL } from "../../../core";
 import type { ConnectionView, ExportView, Run, Settings } from "../../../engine/api";
-import { Cover, Segmented, useIsDesktop } from "../../components";
+import { Cover, Segmented, useIsDesktop, formatMoney, plural } from "../../components";
 import { PageHeader } from "../../shell/PageHeader";
 import { useThemePref, type ThemePref } from "../../theme";
 import { useSettingsData } from "./context";
 import { isDirty, useDraft } from "./draft";
-import { formatMoney } from "../onboarding/format";
-import { CURRENCY_NAME, CURRENCY_TAG, formatDay, formatWhen, plural } from "./format";
+import { CURRENCY_NAME, CURRENCY_TAG, formatDay, formatWhen } from "./format";
 import s from "./Settings.module.css";
 import { usePersistence, useLastBackup } from "./storage";
 import { sellsIn } from "./storeInfo";

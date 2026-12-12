@@ -2,12 +2,14 @@ import { ChevronDown, CircleCheck, Info, LoaderCircle, TriangleAlert } from "luc
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { MIN_DISCOUNT_BOUNDS, REGION_CURRENCY } from "../../../core";
 import type { DealCriteria, Settings } from "../../../engine/api";
-import { Chip, cx, Stepper, useToast } from "../../components";
+import {
+  Chip, cx, Stepper, useToast, formatMoney, fromMajor, majorUnits, PRICE_CAPS, plural,
+} from "../../components";
 import { useEngine } from "../../engine/provider";
 import { useSettingsData } from "./context";
 import c from "./Criteria.module.css";
-import { currencySymbol, formatMoney, fromMajor, majorUnits, PRICE_CAPS } from "../onboarding/format";
-import { CURRENCY_TAG, parsePriceInput, plural, priceBounds } from "./format";
+import { currencySymbol } from "../onboarding/format";
+import { CURRENCY_TAG, parsePriceInput, priceBounds } from "./format";
 import s from "./Settings.module.css";
 import { LoadError, LoadingGroups, Note, SectionHeader } from "./ui";
 import { useEngineQuery } from "./useEngineData";
