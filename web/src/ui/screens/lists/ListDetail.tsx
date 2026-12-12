@@ -10,7 +10,7 @@ import { EditListSheet } from "./EditListSheet";
 import { AppMark } from "./ListParts";
 import { Crumb } from "./ListsPage";
 import styles from "./Lists.module.css";
-import { RemovalText, RemoveListSheet } from "./RemoveListSheet";
+import { RemovalText, removedMessage, RemoveListSheet } from "./RemoveListSheet";
 
 /** /settings/lists/:id: one list's details. Rename, update with a newer file, remove, and its books in Wishlist. */
 export function ListDetail() {
@@ -161,7 +161,15 @@ export function ListDetail() {
       <div className={styles.tear} aria-hidden="true" />
       <section className={styles.dangerCard} aria-labelledby="remove-h">
         <h2 id="remove-h">Remove list</h2>
-        {preview.data ? <RemovalText preview={preview.data} /> : <Skeleton variant="line" count={1} label="Counting its books" />}
+        {preview.data ? (
+          <RemovalText preview={preview.data} list={list} />
+        ) : preview.error ? (
+          <p className={styles.consequence}>
+            <b>Its books leave your TBR unless they’re on another list.</b>
+          </p>
+        ) : (
+          <Skeleton variant="line" count={1} label="Counting its books" />
+        )}
         <Button variant="danger" block icon={<Trash2 aria-hidden="true" />} onClick={() => setSheet("remove")}>
           Remove list…
         </Button>
@@ -183,8 +191,9 @@ export function ListDetail() {
           onOpenChange={(o) => !o && setSheet(null)}
           list={list}
           onRemoved={(l, p) => {
-            toast.show({ message: p && p.leaveTbr > 0 ? `Removed ${l.displayName} · ${formatCount(p.leaveTbr)} left your TBR` : `Removed ${l.displayName}` });
-            navigate("/settings/lists", { replace: true });
+            toast.show({ message: removedMessage(l, p) });
+            // The list page puts focus on its heading (this page and the button are gone).
+            navigate("/settings/lists", { replace: true, state: { focus: "heading" } });
           }}
         />
       )}

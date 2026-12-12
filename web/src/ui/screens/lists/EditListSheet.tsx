@@ -6,7 +6,7 @@ import { Button, ErrorCard, formatCount, Perforation, Sheet, Stamp } from "../..
 import { useEngine } from "../../engine/provider";
 import { dayMonthYear } from "../runs/format";
 import { appOf, exportOrigin, parseErrorText, wishlistHref } from "./apps";
-import { addListFromFile, filesFrom } from "./importFlow";
+import { addListFromFile, checkFile, filesFrom } from "./importFlow";
 import styles from "./Lists.module.css";
 
 export interface UpdateOutcome {
@@ -107,10 +107,6 @@ export function EditListSheet({ open, onOpenChange, list, others, now, onAdded, 
       setNameError("Give the list a name.");
       return;
     }
-    if (trimmed.length > 60) {
-      setNameError("Keep the name under 60 characters.");
-      return;
-    }
     setSaving(true);
     setNameError(null);
     try {
@@ -127,8 +123,13 @@ export function EditListSheet({ open, onOpenChange, list, others, now, onAdded, 
   const update = async (files: File[]) => {
     const file = files[0];
     if (!file) return;
-    setReading(file.name);
     setFileError(null);
+    const refused = checkFile(file);
+    if (refused) {
+      setFileError(refused);
+      return;
+    }
+    setReading(file.name);
     try {
       const r = await engine.updateExport(list.id, file);
       if (r.ok) {
@@ -161,6 +162,8 @@ export function EditListSheet({ open, onOpenChange, list, others, now, onAdded, 
         onAdded(r.list);
         onOpenChange(false);
       } else setFileError({ title: r.title, body: r.body });
+    } catch {
+      setFileError(parseErrorText("unknown"));
     } finally {
       setReading(null);
     }
@@ -170,7 +173,7 @@ export function EditListSheet({ open, onOpenChange, list, others, now, onAdded, 
     <input
       ref={input}
       type="file"
-      accept=".csv,text/csv,text/plain"
+      accept=".csv,text/csv"
       className="visually-hidden"
       tabIndex={-1}
       aria-hidden="true"

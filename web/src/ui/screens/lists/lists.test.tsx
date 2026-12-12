@@ -5,7 +5,9 @@ import type { EngineApi } from "../../../engine/api";
 import { ToastProvider } from "../../components";
 import { EngineProvider } from "../../engine/provider";
 import { createSampleEngine, sampleExportFile, type SampleEngine, type SampleFileName } from "../../engine/sample";
+import type { ExportView } from "../../../engine/api";
 import { ListsScreen } from ".";
+import { RemovalText } from "./RemoveListSheet";
 
 let engines: SampleEngine[] = [];
 afterEach(() => {
@@ -107,6 +109,36 @@ describe("Your lists", () => {
     expect(await screen.findByRole("article", { name: /^My StoryGraph/, hidden: true })).toBeTruthy();
   });
 
+  it("asks for a name before renaming", async () => {
+    const engine = sample();
+    const rename = vi.spyOn(engine, "renameExport");
+    renderLists(engine);
+    await waitFor(() => expect(cards()).toHaveLength(3));
+    fireEvent.click(screen.getByRole("button", { name: "Edit StoryGraph" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit StoryGraph" });
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "   " } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Rename" }));
+    expect(await within(dialog).findByText("Give the list a name.")).toBeTruthy();
+    expect(rename).not.toHaveBeenCalled();
+  });
+
+  it("refuses files that aren't a .csv, or are too big, before reading them", async () => {
+    const engine = sample();
+    const preview = vi.spyOn(engine, "previewExport");
+    renderLists(engine);
+    await waitFor(() => expect(cards()).toHaveLength(3));
+    fireEvent.click(screen.getByRole("button", { name: "Add another file" }));
+    await screen.findByRole("dialog", { name: "Add a list" });
+    pick(screen.getByTestId("add-list-file"), new File(["%PDF"], "shelf.pdf", { type: "application/pdf" }));
+    expect(await screen.findByText("That isn’t a .csv file")).toBeTruthy();
+    const big = new File(["Title,Author\n"], "huge.csv", { type: "text/csv" });
+    Object.defineProperty(big, "size", { value: 21 * 1024 * 1024 });
+    pick(screen.getByTestId("add-list-file"), big);
+    expect(await screen.findByText("That file is too big")).toBeTruthy();
+    expect(preview).not.toHaveBeenCalled();
+    expect(cards()).toHaveLength(3);
+  });
+
   it("updates a list with a newer file and shows the diff slip", async () => {
     renderLists(sample());
     await waitFor(() => expect(cards()).toHaveLength(3));
@@ -119,6 +151,10 @@ describe("Your lists", () => {
     expect(within(slip).getByText("137")).toBeTruthy();
     expect(slip.textContent).toContain("marked read, removed");
     expect(slip.textContent).toMatch(/was 142 → now 149 to-read/);
+    // Only that card changed.
+    await waitFor(() => expect(within(screen.getByRole("article", { name: /^StoryGraph/, hidden: true })).getByText("149")).toBeTruthy());
+    expect(within(screen.getByRole("article", { name: /^Goodreads ?:/, hidden: true })).getByText("87")).toBeTruthy();
+    expect(within(screen.getByRole("article", { name: /^Goodreads · book club/, hidden: true })).getByText("23")).toBeTruthy();
     fireEvent.click(within(slip).getByRole("button", { name: "See in Wishlist" }));
     expect(screen.getByTestId("where").textContent).toMatch(/^\/wishlist\?origin=export:\d+$/);
   });
@@ -143,6 +179,26 @@ describe("Your lists", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove list" }));
     await waitFor(() => expect(cards()).toHaveLength(2));
     expect(await screen.findByText("Removed Goodreads · 75 books left your TBR")).toBeTruthy();
+    // Focus moves to the next card (the removed card's trash button is gone).
+    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^Goodreads · book club/));
+  });
+
+  it("moves focus to Add another file after removing the last card", async () => {
+    renderLists(sample());
+    await waitFor(() => expect(cards()).toHaveLength(3));
+    fireEvent.click(screen.getByRole("button", { name: "Remove StoryGraph" }));
+    const dialog = await screen.findByRole("dialog", { name: "Remove StoryGraph?" });
+    await within(dialog).findByText(/books leave your TBR/);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove list" }));
+    await waitFor(() => expect(cards()).toHaveLength(2));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add another file" })));
+  });
+
+  it("explains books that are on the list but owned, so the count matches the card", () => {
+    const list = { id: 9, displayName: "Goodreads", toReadRows: 92 } as ExportView;
+    render(<RemovalText list={list} preview={{ exportId: 9, leaveTbr: 75, stayViaOtherList: 12 }} />);
+    expect(document.body.textContent).toContain("87 books leave your TBR unless they’re on another list. 12 are, so 75 go.");
+    expect(document.body.textContent).toContain("The other 5 on this list are books you already own, so they aren’t on your TBR.");
   });
 
   it("shows the empty state and starts the add sheet on the picked app", async () => {
@@ -185,6 +241,11 @@ describe("Your lists", () => {
     expect(zone.textContent).toContain("Drop to add a list");
     fireEvent.drop(zone, { dataTransfer });
     await waitFor(() => expect(cards()).toHaveLength(4));
+    // Anything but a .csv is refused with a clear message.
+    const photo = new File(["x"], "photo.png", { type: "image/png" });
+    fireEvent.drop(zone, { dataTransfer: { types: ["Files"], files: [photo], dropEffect: "none" } });
+    expect(await screen.findByText("Couldn’t add photo.png. That isn’t a .csv file.")).toBeTruthy();
+    expect(cards()).toHaveLength(4);
     // Desktop also shows the TBR tally.
     expect(await screen.findByText("Where they come from")).toBeTruthy();
   });
@@ -202,6 +263,8 @@ describe("List details", () => {
     const dialog = await screen.findByRole("dialog", { name: "Remove Goodreads?" });
     fireEvent.click(await within(dialog).findByRole("button", { name: "Remove list" }));
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/settings/lists"));
+    // The details page is gone: focus lands on the Your lists heading.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Your lists", level: 1 })));
   });
 
   it("says so when the list is gone", async () => {

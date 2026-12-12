@@ -70,7 +70,7 @@ export function AddListSheet({ open, onOpenChange, lists, initialKind, onAdded }
         disabled={busy !== null}
         onClick={() => input.current?.click()}
       >
-        {busy ? `Reading ${busy}…` : error ? "Choose another file" : "Choose file"}
+        {busy ? "Reading your file…" : error ? "Choose another file" : "Choose file"}
       </Button>
       <p className={styles.shnote}>
         <Lock aria-hidden="true" />
@@ -79,7 +79,7 @@ export function AddListSheet({ open, onOpenChange, lists, initialKind, onAdded }
       <input
         ref={input}
         type="file"
-        accept=".csv,text/csv,text/plain"
+        accept=".csv,text/csv"
         className="visually-hidden"
         tabIndex={-1}
         aria-hidden="true"

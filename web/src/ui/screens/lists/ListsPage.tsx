@@ -1,5 +1,5 @@
 import { ChevronLeft, Lock, Plus, Upload } from "lucide-react";
-import { useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import type { EngineApi, ExportRemovalPreview, ExportView, LibraryExportKind } from "../../../engine/api";
 import { Button, Cover, cx, EmptyState, ErrorCard, formatCount, Skeleton, useIsDesktop, useToast } from "../../components";
@@ -13,7 +13,7 @@ import { EditListSheet } from "./EditListSheet";
 import { addListFromFile } from "./importFlow";
 import { AppMark, ListCard } from "./ListParts";
 import styles from "./Lists.module.css";
-import { RemoveListSheet } from "./RemoveListSheet";
+import { removedMessage, RemoveListSheet } from "./RemoveListSheet";
 import { Tally } from "./Tally";
 
 export async function fetchLists(e: EngineApi) {
@@ -37,6 +37,21 @@ export function Crumb({ to, label }: { to: string; label: string }) {
       {label}
     </Link>
   );
+}
+
+/** Arriving from a removed list's page: focus the heading, so keyboard and screen-reader users keep their place. */
+function useFocusHeadingOnArrival(ready: boolean) {
+  const state = useLocation().state as { focus?: string } | null;
+  const done = useRef(false);
+  const wanted = state?.focus === "heading";
+  useEffect(() => {
+    if (!wanted || !ready || done.current) return;
+    done.current = true;
+    const h = document.querySelector<HTMLElement>("main h1") ?? document.querySelector<HTMLElement>("h1");
+    if (!h) return;
+    h.tabIndex = -1;
+    h.focus();
+  }, [wanted, ready]);
 }
 
 function useCrumb() {
@@ -112,18 +127,31 @@ export function ListsPage() {
       for (const file of files) {
         const r = await addListFromFile(engine, file).catch(() => ({ ok: false as const, title: "We couldn’t read that file", body: "" }));
         if (r.ok) added(r.list);
-        else toast.show({ message: `${file.name}: ${r.title}`, tone: "warn", duration: 7000 });
+        else toast.show({ message: `Couldn’t add ${file.name}. ${r.title}.`, tone: "warn", duration: 7000 });
       }
     } finally {
       setDropBusy(false);
     }
   }
 
+  // After a removal the trash button that opened the sheet is gone: focus moves to the next card, or to Add
+  // another file when it was the last one (Add your first list when none are left).
+  const focusAfter = useRef<{ removed: number; next: number | null } | null>(null);
   const onRemoved = (list: ExportView, preview: ExportRemovalPreview | undefined) => {
-    toast.show({
-      message: preview && preview.leaveTbr > 0 ? `Removed ${list.displayName} · ${plural(preview.leaveTbr, "book")} left your TBR` : `Removed ${list.displayName}`,
-    });
+    toast.show({ message: removedMessage(list, preview) });
+    const i = lists.findIndex((l) => l.id === list.id);
+    focusAfter.current = { removed: list.id, next: lists[i + 1]?.id ?? null };
   };
+  useEffect(() => {
+    const f = focusAfter.current;
+    if (!f || !q.data || q.data.lists.some((l) => l.id === f.removed)) return;
+    focusAfter.current = null;
+    const el =
+      (f.next !== null && document.querySelector<HTMLElement>(`[data-list="${f.next}"] h2 a`)) ||
+      document.querySelector<HTMLElement>("[data-focus-add]");
+    el?.focus();
+  }, [q.data]);
+  useFocusHeadingOnArrival(!q.loading);
 
   const sheets = (
     <>
@@ -171,7 +199,7 @@ export function ListsPage() {
       <>
         {header()}
         <div className={styles.loading}>
-          <Skeleton variant="card" count={desktop ? 3 : 3} label="Loading your lists" />
+          <Skeleton variant="card" count={3} label="Loading your lists" />
         </div>
       </>
     );
@@ -200,8 +228,8 @@ export function ListsPage() {
     <p className={styles.dfoot}>
       <Lock aria-hidden="true" />
       <span>
-        <b>{desktop ? "Read in this browser, never uploaded or kept." : "Read on your phone, never uploaded or kept."}</b>{" "}
-        Removing or updating a list only touches that list’s books.
+        <b>{desktop ? "Read in this browser, never uploaded or kept." : "Read on your phone, never uploaded or kept."}</b>
+        {lists.length > 0 && " Removing or updating a list only touches that list’s books."}
       </span>
     </p>
   );
@@ -222,13 +250,13 @@ export function ListsPage() {
                   <AppMark kind={a.kind} size="sm" />
                   <span className={styles.appText}>
                     <b>{a.name}</b>
-                    <span>{a.kind === "custom" ? "Title + Author" : a.shelf}</span>
+                    <span>{a.shelf}</span>
                   </span>
                 </button>
               ))}
             </div>
             <div className={styles.firstCta}>
-              <Button variant="primary" size="lg" block icon={<Plus aria-hidden="true" />} onClick={() => openAdd()}>
+              <Button variant="primary" size="lg" block icon={<Plus aria-hidden="true" />} onClick={() => openAdd()} data-focus-add>
                 Add your first list
               </Button>
             </div>
@@ -264,7 +292,7 @@ export function ListsPage() {
         )}
       </ul>
       {!desktop && (
-        <button type="button" className={styles.addrow} onClick={() => openAdd()}>
+        <button type="button" className={styles.addrow} onClick={() => openAdd()} data-focus-add>
           <Plus aria-hidden="true" />
           Add another file
         </button>
@@ -327,7 +355,7 @@ function DropTile({ dragging, busy, onChoose, tall }: { dragging: boolean; busy:
       <b>{busy ? "Reading your file…" : dragging ? "Drop to add a list" : "Drop an export here"}</b>
       <span>{dragging ? "Each file becomes its own list." : "StoryGraph, Goodreads, Hardcover or any spreadsheet with Title and Author columns."}</span>
       {!dragging && (
-        <Button size="sm" variant="line" icon={<Plus aria-hidden="true" />} onClick={onChoose} disabled={busy}>
+        <Button size="sm" variant="line" icon={<Plus aria-hidden="true" />} onClick={onChoose} disabled={busy} data-focus-add={tall ? undefined : true}>
           {tall ? "Choose file" : "Add another file"}
         </Button>
       )}

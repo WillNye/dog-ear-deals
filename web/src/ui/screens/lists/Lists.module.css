@@ -945,6 +945,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  position: relative;
   min-height: 36px;
   padding: 0 12px;
   border-radius: var(--r-btn-sm);
@@ -953,6 +954,13 @@
   font: 700 13.5px/1 var(--ui);
   color: var(--text);
   text-decoration: none;
+}
+
+/* A 44px hit area around the 36px-tall link. */
+.extLink::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
 }
 
 .extLink:hover {
@@ -1171,6 +1179,7 @@
 .rt b {
   display: block;
   font: 700 14.5px/1.25 var(--ui);
+  overflow-wrap: anywhere;
 }
 
 .rt span {
