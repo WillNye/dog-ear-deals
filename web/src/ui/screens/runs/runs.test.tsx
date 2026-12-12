@@ -1,0 +1,247 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+import type { DealCard, EngineApi, Run, RunGate } from "../../../engine/api";
+import { ToastProvider } from "../../components";
+import { EngineProvider } from "../../engine/provider";
+import { HeaderRunPill } from "../../shell/HeaderRunPill";
+import { RunStatusProvider, RunsScreen } from ".";
+import { fakeRunEngine, snap } from "./testEngine";
+
+/** Renders under the run status provider and waits until it is listening to the engine (after the engine start). */
+async function renderLive(engine: EngineApi, listeners: Map<number, unknown>, children = <HeaderRunPill />) {
+  const r = renderWith(engine, children);
+  await waitFor(() => expect(listeners.size).toBeGreaterThan(0));
+  return r;
+}
+
+function renderWith(engine: EngineApi, children = <HeaderRunPill />) {
+  return render(
+    <MemoryRouter>
+      <EngineProvider engine={engine}>
+        <ToastProvider>
+          <RunStatusProvider>{children}</RunStatusProvider>
+        </ToastProvider>
+      </EngineProvider>
+    </MemoryRouter>,
+  );
+}
+
+const gate = (over: Partial<RunGate>): RunGate => ({ state: "ready", nextCheckAt: null, lastSucceededAt: null, retailers: [], ...over });
+
+describe("RunStatusProvider and the run panel", () => {
+  it("shows the cooldown on the pill and in the panel", async () => {
+    const at = Date.now() + (3 * 60 + 12) * 60_000 + 20_000;
+    const { engine } = fakeRunEngine({ getRunGate: vi.fn(async () => gate({ state: "cooldown", nextCheckAt: at })) });
+    renderWith(engine);
+    const pill = await screen.findByRole("button", { name: /Next check in 3h 1[23]m/ });
+    fireEvent.click(pill);
+    expect(await screen.findByRole("dialog", { name: /Next check available in 3h 1[23]m/ })).toBeTruthy();
+  });
+
+  it("starts a check, skipping a store the user chose to skip", async () => {
+    const { engine } = fakeRunEngine({
+      getRunGate: vi.fn(async () =>
+        gate({
+          retailers: [
+            { retailer: "kobo_ebook", provider: "kobo", tracked: true, status: "expired" },
+            { retailer: "kobo_audiobook", provider: "kobo", tracked: true, status: "expired" },
+            { retailer: "audible", provider: "amazon", tracked: true, status: "ready" },
+          ],
+        }),
+      ),
+    });
+    renderWith(engine);
+    fireEvent.click(await screen.findByRole("button", { name: "Ready to check" }));
+    const dialog = await screen.findByRole("dialog", { name: "Check for deals" });
+    expect(within(dialog).getByText("Kobo needs signing in")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Skip this time" }));
+    expect(within(dialog).getByText("Kobo will be skipped this time.")).toBeTruthy();
+    const start = within(dialog).getAllByRole("button", { name: "Check for deals" }).at(-1)!;
+    fireEvent.click(start);
+    await waitFor(() => expect(engine.startCheck).toHaveBeenCalledWith({ skip: ["kobo_ebook", "kobo_audiobook"] }));
+  });
+
+  it("streams progress per store, counts deals that arrive before their snapshot, and cancels", async () => {
+    const { engine, emit, listeners } = fakeRunEngine();
+    await renderLive(engine, listeners);
+    act(() => emit({ type: "job", job: snap() }));
+    const pill = await screen.findByRole("button", { name: "Checking… 1 of 4 retailers" });
+    fireEvent.click(pill);
+    const dialog = await screen.findByRole("dialog", { name: "Checking for deals" });
+    expect(within(dialog).getByText("2 deals so far")).toBeTruthy();
+    // A deal event before the snapshot that counts it still moves the headline.
+    act(() => {
+      for (const t of ["A", "B", "C"]) emit({ type: "deal", jobId: "j1", deal: { title: t, authors: "X", format: "ebook" } as DealCard });
+    });
+    expect(within(dialog).getByText("3 deals so far")).toBeTruthy();
+    expect(within(dialog).getByText(/3 new/)).toBeTruthy();
+    const rows = within(dialog).getByRole("list", { name: "Retailers" });
+    expect(within(rows).getByText("Kindle is busy, so we're going slower to avoid errors.")).toBeTruthy();
+    expect(rows.textContent).toContain("Prices · 84 of 142 books");
+    expect(rows.textContent).toContain("Library · 1,240 books so far…");
+    expect(rows.textContent).toContain("Starts after Kobo eBooks");
+    expect(within(dialog).getByText(/Keep this screen open\./)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel check" }));
+    expect(engine.cancelJob).toHaveBeenCalled();
+    act(() => emit({ type: "job", job: snap({ status: "cancelling" }) }));
+    expect((within(dialog).getByRole("button", { name: "Cancelling…" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("shows a resumed run", async () => {
+    const { engine } = fakeRunEngine({
+      status: vi.fn(async () => ({ ready: true, driver: "memory" as const, schemaVersion: 1, proxyDisabled: false, job: snap({ status: "resuming" }), error: null })),
+    });
+    renderWith(engine);
+    fireEvent.click(await screen.findByRole("button", { name: /Checking/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Picking up where we left off" });
+    expect(within(dialog).getByText(/carried on from where it stopped/)).toBeTruthy();
+  });
+
+  it("shows the finished result with warnings, then the idle panel once closed", async () => {
+    const { engine, emit, listeners } = fakeRunEngine();
+    await renderLive(engine, listeners);
+    act(() => emit({ type: "job", job: snap() }));
+    act(() =>
+      emit({
+        type: "job",
+        job: snap({
+          status: "succeeded",
+          dealsFound: 7,
+          warnings: [{ code: "expired", message: "Sign-in expired, so Kobo was skipped.", retailer: "kobo_ebook", at: 0 }],
+          summary: { retailers: {}, warnings: [], durationMs: 252_000, proxyCalls: 286, dealsFound: 7, tbrCount: 252 },
+        }),
+      }),
+    );
+    // A toast says so while the panel is closed.
+    expect(await screen.findByText("Check finished · 7 deals")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Ready to check" }));
+    const dialog = await screen.findByRole("dialog", { name: "Check finished, with warnings" });
+    expect(within(dialog).getByText("7 deals found")).toBeTruthy();
+    expect(within(dialog).getByRole("link", { name: "Reconnect Kobo" }).getAttribute("href")).toBe("/settings/stores");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ready to check" }));
+    expect(await screen.findByRole("dialog", { name: "Check for deals" })).toBeTruthy();
+  });
+
+  it("asks the engine nothing until it has started", async () => {
+    let started: () => void = () => {};
+    const init = vi.fn(() => new Promise((r) => (started = () => r({ ready: true, driver: "memory", schemaVersion: 1, proxyDisabled: false, job: null, error: null }))));
+    const { engine, listeners } = fakeRunEngine({ init } as Partial<EngineApi>);
+    renderWith(engine);
+    expect(screen.getByText("Ready to check")).toBeTruthy();
+    await act(async () => {});
+    expect(init).toHaveBeenCalledTimes(1);
+    expect(engine.status).not.toHaveBeenCalled();
+    expect(engine.getRunGate).not.toHaveBeenCalled();
+    expect(engine.subscribe).not.toHaveBeenCalled();
+    await act(async () => started());
+    await waitFor(() => expect(listeners.size).toBe(1));
+    expect(engine.status).toHaveBeenCalled();
+    expect(await screen.findByRole("button", { name: "Ready to check" })).toBeTruthy();
+  });
+
+  it("offers Retry for a store that didn't answer, in the Deals banner's words", async () => {
+    const { engine, emit, listeners } = fakeRunEngine();
+    await renderLive(engine, listeners);
+    act(() => emit({ type: "job", job: snap() }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Checking/ }));
+    const retailers = snap().retailers.map((r) => ({ ...r, phase: r.retailer === "kobo_ebook" ? ("failed" as const) : ("done" as const) }));
+    act(() => emit({ type: "job", job: snap({ status: "succeeded", retailers }) }));
+    const dialog = await screen.findByRole("dialog", { name: "Check finished" });
+    expect(within(dialog).getByText(/didn’t answer this time\./)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Retry / }));
+    await waitFor(() => expect(engine.startCheck).toHaveBeenCalledWith({ skip: ["audible", "kindle", "kobo_audiobook"] }));
+  });
+
+  it("shows Closed for the month when checks are paused", async () => {
+    const { engine, emit, listeners } = fakeRunEngine({ getRunGate: vi.fn(async () => gate({ state: "paused", lastSucceededAt: Date.now() - 60_000 })) });
+    await renderLive(engine, listeners);
+    act(() => emit({ type: "proxy", disabled: true }));
+    fireEvent.click(await screen.findByRole("button", { name: "Checks paused" }));
+    const dialog = await screen.findByRole("dialog", { name: "Closed for the month" });
+    expect(within(dialog).getByText("Checks are paused for the rest of the month to keep this free.")).toBeTruthy();
+    expect(within(dialog).getByText("Your deals are still here.")).toBeTruthy();
+    expect(await within(dialog).findByText("8 active")).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "See my deals" })).toBeTruthy();
+  });
+
+  it("forwards page visibility to the engine", async () => {
+    const { engine, listeners } = fakeRunEngine();
+    await renderLive(engine, listeners);
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() => expect(engine.setVisible).toHaveBeenCalled());
+  });
+});
+
+const run = (over: Partial<Omit<Run, "resume">>): Omit<Run, "resume"> => ({
+  id: 1,
+  startedAt: Date.now() - 3_600_000,
+  updatedAt: Date.now(),
+  finishedAt: Date.now() - 3_348_000,
+  status: "succeeded",
+  error: null,
+  summary: { retailers: {}, warnings: [], durationMs: 252_000, proxyCalls: 286, dealsFound: 7, tbrCount: 252 },
+  ...over,
+});
+
+describe("Runs page", () => {
+  it("lists past checks with their summary and warnings", async () => {
+    const items = [
+      run({
+        id: 3,
+        summary: {
+          retailers: {},
+          warnings: [{ code: "kindle_busy", message: "Kindle was busy; 18 books not checked", retailer: "kindle", at: 0 }],
+          durationMs: 252_000,
+          proxyCalls: 286,
+          dealsFound: 7,
+          tbrCount: 252,
+        },
+      }),
+      run({ id: 2, status: "cancelled", summary: null }),
+      run({ id: 1, status: "failed", error: "Couldn't reach the relay", summary: null }),
+      run({ id: 0, status: "failed", error: "TypeError: proxy token rejected (403)", summary: null }),
+    ];
+    const { engine } = fakeRunEngine({ runs: vi.fn(async () => ({ items, total: 4, offset: 0 })) });
+    renderWith(engine, <RunsScreen />);
+    expect(await screen.findByRole("heading", { name: "Runs", level: 1 })).toBeTruthy();
+    const cards = await screen.findAllByRole("article");
+    expect(cards).toHaveLength(4);
+    expect(within(cards[0]).getByText("4m 12s")).toBeTruthy();
+    expect(within(cards[0]).getByText("7 deals")).toBeTruthy();
+    expect(within(cards[0]).getByText("286")).toBeTruthy();
+    expect(within(cards[0]).getByText("Kindle was busy; 18 books not checked")).toBeTruthy();
+    const toggle = within(cards[0]).getByRole("button", { name: "Hide warnings" });
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(within(cards[1]).getByText("You cancelled it")).toBeTruthy();
+    // Raw engine errors never show: connection trouble gets one sentence, anything technical a plain one.
+    expect(within(cards[2]).getByText("We couldn’t reach the stores. Check your connection, then try again.")).toBeTruthy();
+    expect(cards[3].textContent).not.toMatch(/proxy|token|TypeError|403/);
+    expect(within(cards[3]).getByText(/It stopped before the end\./)).toBeTruthy();
+    expect(within(cards[2]).getByText("Failed")).toBeTruthy();
+  });
+
+  it("has an empty state", async () => {
+    const { engine } = fakeRunEngine();
+    renderWith(engine, <RunsScreen />);
+    expect(await screen.findByRole("heading", { name: "No checks yet" })).toBeTruthy();
+  });
+
+  it("has an error state with Try again", async () => {
+    const runs = vi.fn().mockRejectedValueOnce(new Error("db")).mockResolvedValue({ items: [run({})], total: 1, offset: 0 });
+    const { engine } = fakeRunEngine({ runs });
+    renderWith(engine, <RunsScreen />);
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findAllByRole("article")).toHaveLength(1);
+  });
+
+  it("shows loading skeletons first", () => {
+    const { engine } = fakeRunEngine({ runs: vi.fn(() => new Promise<never>(() => {})) });
+    renderWith(engine, <RunsScreen />);
+    expect(screen.getByRole("status", { name: /Loading your checks/ })).toBeTruthy();
+  });
+});

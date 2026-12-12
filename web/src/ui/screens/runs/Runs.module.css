@@ -1,0 +1,964 @@
+/* Run panel (sheet / dialog) and the Runs history page. Ported from folded-screens-settings.html (05, 06, 07). */
+
+/* ---------- panel: found strip ---------- */
+.found {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: 20px;
+  --fc: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 24px 10px 12px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+}
+
+.foundIcon {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+
+.foundText {
+  flex: 1;
+  min-width: 0;
+}
+
+.foundText b {
+  display: block;
+  font: 800 20px/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.foundText span {
+  display: block;
+  font: 500 12px/1.3 var(--ui);
+  color: var(--muted);
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.segs {
+  display: flex;
+  gap: 3px;
+  flex: none;
+}
+
+.segs i {
+  display: block;
+  width: 10px;
+  height: 22px;
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.segs i[data-s="done"] {
+  background: var(--text);
+}
+
+.segs i[data-s="live"] {
+  background: var(--accent);
+}
+
+.segs i[data-s="off"] {
+  background: var(--hair);
+}
+
+/* ---------- panel: notes ---------- */
+.note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 12px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: var(--paper);
+  font: 500 13px/1.4 var(--ui);
+  color: var(--muted);
+}
+
+.note svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--text);
+  margin-top: 1px;
+}
+
+.note b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.noteOk {
+  background: var(--mint);
+  color: var(--mint-text);
+}
+
+.noteOk svg,
+.noteOk b {
+  color: var(--mint-text);
+}
+
+/* ---------- panel: retailer rows ---------- */
+.legend {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 2px 8px;
+  font: 700 11px/1 var(--ui);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.legend em {
+  font-style: normal;
+  letter-spacing: 0;
+  text-transform: none;
+  font-weight: 600;
+  color: var(--faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rlist {
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--paper);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rr {
+  display: flex;
+  gap: 11px;
+  padding: 9px 12px 10px;
+  align-items: flex-start;
+}
+
+.rr + .rr {
+  border-top: 1px solid var(--hair);
+}
+
+.ri {
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border-radius: 50%;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ri svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+
+.ri[data-s="done"] {
+  background: var(--text);
+  color: var(--paper);
+}
+
+.ri[data-s="live"] {
+  border: 2.5px solid var(--hair);
+  border-top-color: var(--accent);
+  border-right-color: var(--accent);
+  animation: spin 900ms linear infinite;
+}
+
+.ri[data-s="wait"] {
+  border: 1.5px dashed var(--faint);
+}
+
+.ri[data-s="skipped"] {
+  background: var(--sunk);
+  color: var(--faint);
+}
+
+.ri[data-s="failed"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.rb {
+  flex: 1;
+  min-width: 0;
+}
+
+.rl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rl b {
+  font: 700 14.5px/1.2 var(--ui);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dn {
+  font: 700 12px/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-text);
+  white-space: nowrap;
+}
+
+.dn[data-zero] {
+  color: var(--faint);
+  font-weight: 600;
+}
+
+.ph {
+  font: 500 12px/1.3 var(--ui);
+  color: var(--muted);
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ph b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.rrMuted .rl b {
+  color: var(--muted);
+}
+
+.trk {
+  display: grid;
+  grid-template-columns: repeat(var(--steps, 4), 1fr);
+  gap: 3px;
+  margin-top: 7px;
+}
+
+.trk i {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--hair);
+}
+
+.trk i[data-s="done"] {
+  background: var(--text);
+}
+
+.trk i[data-s="live"] {
+  background: linear-gradient(90deg, var(--accent) 0 var(--p, 50%), var(--accent-soft) var(--p, 50%));
+}
+
+.trk i[data-s="busy"] {
+  background: linear-gradient(90deg, var(--accent-soft) 0 25%, var(--accent) 25% 55%, var(--accent-soft) 55%) 0 0 / 200% 100%;
+  animation: slide 1.4s linear infinite;
+}
+
+@keyframes slide {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.wn {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin-top: 7px;
+  font: 500 12px/1.35 var(--ui);
+  color: var(--accent-text);
+}
+
+.wn svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  margin-top: 1px;
+}
+
+/* ---------- panel: before a run ---------- */
+.pre {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: 20px;
+  --fc: var(--accent);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 26px 14px 14px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+}
+
+.pre + .pre {
+  margin-top: 10px;
+}
+
+.preText {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+.preText b {
+  display: block;
+  font: 700 14px/1.2 var(--ui);
+}
+
+.preText span {
+  display: block;
+  font: 500 12.5px/1.35 var(--ui);
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.preSkipped {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 6px 0 14px;
+  border-radius: 12px;
+  background: var(--paper);
+  font: 500 13px/1.3 var(--ui);
+  color: var(--muted);
+}
+
+.preSkipped + .pre,
+.pre + .preSkipped,
+.preSkipped + .preSkipped {
+  margin-top: 10px;
+}
+
+.onSurface {
+  background: var(--surface);
+}
+
+/* ---------- panel: idle / cooldown ---------- */
+.lastRun {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--paper);
+  color: inherit;
+  text-decoration: none;
+  min-height: 56px;
+}
+
+.lastRun:hover {
+  background: var(--sunk);
+}
+
+.lastRun > svg.lastRunIcon {
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+  margin-left: 0;
+}
+
+.lastRun > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--faint);
+  margin-left: auto;
+  flex: none;
+}
+
+.lastRunText {
+  min-width: 0;
+}
+
+.lastRunText small {
+  display: block;
+  font: 700 10px/1 var(--ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.lastRunText b {
+  display: block;
+  font: 700 15px/1.2 var(--type);
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lastRunText span {
+  display: block;
+  font: 500 12.5px/1.3 var(--ui);
+  color: var(--muted);
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cool {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: var(--sunk);
+}
+
+.cool svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: var(--ok);
+}
+
+.cool b {
+  display: block;
+  font: 700 15px/1.2 var(--ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.cool span {
+  display: block;
+  font: 500 12.5px/1.35 var(--ui);
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+/* A finished check that left stores out: the Deals banner's words, with Retry {store}. */
+.retry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  font: 500 14px/1.4 var(--ui);
+  color: var(--text);
+}
+
+.retry p {
+  flex: 1 1 220px;
+  margin: 0;
+}
+
+.retry b {
+  font-weight: 700;
+}
+
+.inlineError {
+  margin-top: 12px;
+  font: 600 13px/1.4 var(--ui);
+  color: var(--accent-text);
+}
+
+.actions {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 10px;
+}
+
+.footStack {
+  flex: 1;
+  min-width: 0;
+}
+
+.actions > * {
+  flex: 1;
+}
+
+.warnings {
+  margin-top: 14px;
+}
+
+.flushList {
+  padding: 0;
+}
+
+/* ---------- paused: "Closed for the month" library sign ---------- */
+.signRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.sign {
+  position: relative;
+  width: 184px;
+  height: 142px;
+  flex: none;
+}
+
+.string {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 184px;
+  height: 40px;
+  overflow: visible;
+}
+
+.nail {
+  position: absolute;
+  left: 87px;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #a6acc2;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.plateWrap {
+  position: absolute;
+  left: 14px;
+  top: 30px;
+  transform: rotate(-3deg);
+  transform-origin: 50% 0;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.2)) drop-shadow(0 10px 16px rgba(0, 0, 0, 0.18));
+  animation: swing 1.6s var(--ease-spring) both;
+}
+
+@keyframes swing {
+  from {
+    transform: rotate(-9deg);
+  }
+}
+
+.plate {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: 16px;
+  --fc: #e2dccf;
+  width: 156px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: #f7f5f0;
+  color: #1b2440;
+}
+
+.plate span {
+  display: block;
+}
+
+.plateKicker {
+  font: 700 8.5px/1 var(--ui);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #596079;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(194, 65, 12, 0.5);
+}
+
+.plateBig {
+  font: 800 28px/1 var(--disp);
+  letter-spacing: -0.045em;
+  margin-top: 7px;
+}
+
+.plateSub {
+  font: 700 13px/1 var(--ui);
+  margin-top: 2px;
+}
+
+.plateBack {
+  font: 700 12px/1 var(--type);
+  color: #c2410c;
+  margin-top: 8px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.sleepy {
+  width: 84px;
+  height: 74px;
+  margin-top: 44px;
+}
+
+.pausedTitle {
+  font: 800 25px/1.12 var(--disp);
+  letter-spacing: -0.035em;
+  margin-top: 12px;
+}
+
+.pausedLede {
+  font: 700 17px/1.35 var(--ui);
+  color: var(--accent-text);
+  margin-top: 8px;
+}
+
+.pausedBody {
+  font: 500 14px/1.5 var(--ui);
+  color: var(--muted);
+  margin-top: 10px;
+}
+
+.pinfo {
+  margin: 16px 0 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--sunk);
+}
+
+.pinfo div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 14px;
+  font: 500 13.5px/1.3 var(--ui);
+  color: var(--muted);
+}
+
+.pinfo div + div {
+  border-top: 1px solid var(--hair);
+}
+
+.pinfo dd {
+  margin: 0;
+  color: var(--text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ---------- Runs page ---------- */
+.crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--tap);
+  margin: -6px 0 -10px -6px;
+  font: 600 14.5px/1 var(--ui);
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+.crumb svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 2.4;
+}
+
+.runs {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 760px;
+}
+
+.runWrap {
+  filter: var(--card-shadow);
+}
+
+.runc {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: 18px;
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+.latest {
+  --fc: var(--accent);
+}
+
+.rh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 26px 10px 14px;
+  border-bottom: 1px solid rgba(194, 65, 12, 0.45);
+}
+
+.rh h2,
+.rh h3 {
+  min-width: 0;
+  font: 700 15px/1.1 var(--type);
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.rh small {
+  display: block;
+  font: 600 11.5px/1.3 var(--ui);
+  letter-spacing: 0;
+  color: var(--muted);
+  margin-top: 5px;
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 14px;
+  padding: 8px 0 11px;
+}
+
+.kv div {
+  padding-left: 12px;
+  border-left: 1px solid var(--hair);
+  min-width: 0;
+}
+
+.kv div:first-child {
+  padding-left: 0;
+  border-left: none;
+}
+
+.kv dd {
+  margin: 0 12px 0 0;
+  font: 700 16px/26px var(--type);
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--rule-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kv dt {
+  font: 700 9px/1 var(--ui);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.kv div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+.acc {
+  color: var(--accent-text);
+}
+
+.wtog {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px 0 14px;
+  border: 0;
+  font: 600 13px/1 var(--ui);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  background: linear-gradient(90deg, var(--hair) 0 5px, transparent 5px 9px) 0 0 / 9px 1px repeat-x;
+}
+
+.wtog:focus-visible {
+  outline-offset: -3px;
+}
+
+.wtog .wc {
+  color: var(--accent-text);
+  width: 16px;
+  height: 16px;
+}
+
+.wtog .chv {
+  margin-left: auto;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+  transition: transform 160ms ease-out;
+}
+
+.wtog[aria-expanded="true"] .chv {
+  transform: rotate(180deg);
+}
+
+.wlist {
+  padding: 0 12px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+}
+
+.wi {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.wr {
+  font: 700 12.5px/1.4 var(--ui);
+  flex: none;
+  width: 66px;
+  overflow-wrap: anywhere;
+}
+
+.wi p {
+  font: 500 12.5px/1.4 var(--ui);
+  color: var(--muted);
+  min-width: 0;
+}
+
+.wi a {
+  color: var(--accent-text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+
+.none {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  font: 500 12.5px/1 var(--ui);
+  color: var(--faint);
+  background: linear-gradient(90deg, var(--hair) 0 5px, transparent 5px 9px) 0 0 / 9px 1px repeat-x;
+}
+
+.none svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ok);
+}
+
+.openPanel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: linear-gradient(90deg, var(--hair) 0 5px, transparent 5px 9px) 0 0 / 9px 1px repeat-x;
+  font: 600 13px/1 var(--ui);
+  color: var(--accent-text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.openPanel:focus-visible {
+  outline-offset: -3px;
+}
+
+.openPanel svg {
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+}
+
+.more {
+  margin-top: 16px;
+}
+
+/* status pills: the folded pill, flap colour = state */
+.st {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: 9px;
+  --fc: var(--flap);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 26px;
+  padding: 0 13px 0 9px;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  font: 600 12px/1 var(--ui);
+  white-space: nowrap;
+}
+
+.st i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.st[data-s="ok"] {
+  --fc: var(--ok);
+}
+
+.st[data-s="ok"] i {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px var(--ok-wash);
+}
+
+.st[data-s="warn"] {
+  --fc: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+.st[data-s="warn"] i {
+  background: var(--accent);
+}
+
+.st[data-s="off"] i {
+  box-shadow: inset 0 0 0 1.5px var(--faint);
+}
+
+.st[data-s="fail"] {
+  --fc: var(--ember);
+  background: var(--accent-soft);
+  box-shadow: none;
+  color: var(--accent-text);
+}
+
+.st[data-s="fail"] i {
+  border-radius: 2px;
+  background: var(--accent-text);
+  transform: rotate(45deg);
+}
+
+.st[data-s="live"] {
+  --fc: var(--accent);
+}
+
+.st[data-s="live"] i {
+  border: 2px solid var(--hair);
+  border-top-color: var(--accent);
+  animation: spin 900ms linear infinite;
+}
+
+@media (min-width: 900px) {
+  .crumb {
+    display: none;
+  }
+
+  .runs {
+    gap: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ri[data-s="live"],
+  .st[data-s="live"] i,
+  .trk i[data-s="busy"],
+  .plateWrap {
+    animation: none;
+  }
+}
