@@ -1,6 +1,7 @@
 /**
  * Web Share Target inbox. The service worker answers the manifest's `POST ./share-target` itself (it never reaches
- * GitHub Pages), keeps the shared text in Cache Storage, and redirects to the lab, which reads it once.
+ * GitHub Pages), keeps the shared text in Cache Storage, and redirects to the Amazon sign-in in setup
+ * (`#/setup/connect?connect=amazon&share=1`), which reads it once. The lab reads the same inbox.
  */
 
 export const SHARE_INBOX_CACHE = "dogear-share-inbox";
@@ -25,7 +26,10 @@ function field(form: FormData, name: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-/** Stores `{ shared, at }` (shared = url || text || title) and answers a 303 to `./#/lab?share=1`. */
+/** Where a share lands: the Amazon sign-in sheet, told to read the inbox once. */
+export const SHARE_REDIRECT = "./#/setup/connect?connect=amazon&share=1";
+
+/** Stores `{ shared, at }` (shared = url || text || title) and answers a 303 to SHARE_REDIRECT. */
 export async function handleShareTarget(
   request: Request,
   cacheStorage: CacheStorage,
@@ -37,14 +41,14 @@ export async function handleShareTarget(
     const form = await request.formData();
     shared = (field(form, "url") || field(form, "text") || field(form, "title")).slice(0, MAX_SHARED_CHARS);
   } catch {
-    // Not form data: store nothing useful; the lab will say no address arrived.
+    // Not form data: store nothing useful; the sign-in sheet then waits for Continue or a paste as usual.
   }
   const cache = await cacheStorage.open(SHARE_INBOX_CACHE);
   await cache.put(
     shareInboxKey(scope),
     new Response(JSON.stringify({ shared, at: now }), { headers: { "content-type": "application/json" } }),
   );
-  return Response.redirect(new URL("./#/lab?share=1", scope).href, 303);
+  return Response.redirect(new URL(SHARE_REDIRECT, scope).href, 303);
 }
 
 /** The app's scope as seen from the page (Vite's base, e.g. `/dog-ear-deals/`). */

@@ -1,5 +1,5 @@
 import { CircleAlert, Clock, Info } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { PROVIDER_LABEL, PROVIDER_RETAILERS } from "../../../core";
 import type { ConnectionView, LibraryRetailerSummary, ProviderCode } from "../../../engine/api";
@@ -52,6 +52,20 @@ export function ConnectStep() {
     if ((location.state as { sheet?: boolean } | null)?.sheet) navigate(-1);
     else setParams({}, { replace: true });
   };
+
+  // The share sheet's address is read once: after that, `share=1` leaves the URL so a reload doesn't read it again.
+  const dropShareFlag = useCallback(
+    () =>
+      setParams(
+        (p) => {
+          const next = new URLSearchParams(p);
+          next.delete("share");
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
 
   // An Amazon sign-in under 15 minutes old reopens straight on "tap Continue", even after a reload.
   const resumed = useRef(false);
@@ -149,6 +163,8 @@ export function ConnectStep() {
         connection={byProvider.get("amazon")}
         onConnected={() => connected("amazon")}
         onLater={() => later("amazon")}
+        fromShare={params.get("share") === "1"}
+        onSharedRead={dropShareFlag}
       />
       <PasswordSheet
         provider="librofm"

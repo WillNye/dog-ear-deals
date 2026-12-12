@@ -281,6 +281,36 @@ describe("connect", () => {
     expect(screen.getByText(/Sign-in stays open for/)).toBeTruthy();
   });
 
+  it("finishes Amazon from the share sheet: share=1 reads the shared address once, then drops the flag", async () => {
+    // The service worker kept the shared "Page not found" address and sent the app here.
+    const { handleShareTarget } = await import("../../../lab/shareInbox");
+    const entries = new Map<string, Response>();
+    const cache = {
+      match: vi.fn(async (k: string) => entries.get(k)?.clone()),
+      put: async (k: string, r: Response) => void entries.set(k, r),
+      delete: async (k: string) => entries.delete(k),
+    };
+    vi.stubGlobal("caches", { open: async () => cache, delete: async () => true });
+    try {
+      await prime(async (e) => {
+        await e.saveStructuralSettings({ trackedRetailers: ["audible"] });
+        await e.amazonBegin();
+      });
+      const scope = new URL(import.meta.env.BASE_URL, location.origin).href;
+      const form = new FormData();
+      form.set("url", "https://www.amazon.com/ap/maplanding?openid.oa2.authorization_code=ANxyz");
+      await handleShareTarget(new Request(scope + "share-target", { method: "POST", body: form }), caches, scope, Date.now());
+
+      renderAt("/setup/connect?connect=amazon&share=1");
+      await waitFor(() => expect(where()).toBe("/setup/connect"), SLOW);
+      expect(await screen.findByText("Amazon connected")).toBeTruthy();
+      expect(cache.match).toHaveBeenCalledTimes(1);
+      expect(entries.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }, 10_000);
+
   it("offers a new Kobo code once the old one expires", async () => {
     const koboBegin = vi.fn(async () => ({ ok: true as const, code: "AB12CD", activationUrl: "https://www.kobo.com/activate", expiresAt: Date.now() - 1 }));
     const engine = fakeEngine({

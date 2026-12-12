@@ -54,13 +54,21 @@ export interface AmazonSheetProps {
   connection: ConnectionView | undefined;
   onConnected: () => void;
   onLater: () => void;
+  /**
+   * Opened by the share sheet (`share=1`): the service worker kept the shared address in the inbox. The sheet reads
+   * it once, straight away, and calls onSharedRead so the flag can leave the URL (a reload must not read it again).
+   */
+  fromShare?: boolean;
+  onSharedRead?: () => void;
 }
 
 /**
  * Amazon sign-in: three illustrated steps, then the clipboard Continue with a paste fallback. On Android the
  * installed app takes the address from the share sheet instead.
  */
-export function AmazonSheet({ open, onOpenChange, connection, onConnected, onLater }: AmazonSheetProps) {
+export function AmazonSheet({
+  open, onOpenChange, connection, onConnected, onLater, fromShare = false, onSharedRead,
+}: AmazonSheetProps) {
   const engine = useEngine();
   const now = useNow(1000);
   const device = useDevice();
@@ -151,6 +159,22 @@ export function AmazonSheet({ open, onOpenChange, connection, onConnected, onLat
   useEffect(() => {
     completeRef.current = complete;
   });
+  // Sent here by the share sheet: read what was shared, once.
+  const sharedRead = useRef(false);
+  const onSharedReadRef = useRef(onSharedRead);
+  useEffect(() => {
+    onSharedReadRef.current = onSharedRead;
+  });
+  useEffect(() => {
+    if (!open || !fromShare || sharedRead.current) return;
+    sharedRead.current = true;
+    onSharedReadRef.current?.();
+    void readShareInbox()
+      .then((text) => {
+        if (text) void completeRef.current(text);
+      })
+      .catch(() => {});
+  }, [open, fromShare]);
   useEffect(() => {
     if (!open || stage !== "return" || !android || !isStandalone()) return;
     const check = () => {
