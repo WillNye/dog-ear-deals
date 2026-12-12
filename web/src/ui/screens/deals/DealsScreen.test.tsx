@@ -1,0 +1,346 @@
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { configure } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BookDetail, DealsPage, DealsQuery } from "../../../engine/api";
+import { createSampleEngine } from "../../engine/sample";
+import { DealsScreen } from "./DealsScreen";
+import { clearCollectionCache, encodeBookKey } from "../../components";
+import { dealId } from "./format";
+import { card, fakeEngine, lastUrl, money, offer, renderWith } from "./testing";
+
+// The screen loads settings, counts and the list in parallel; give the first paint a little longer than 1 s.
+configure({ asyncUtilTimeout: 3000 });
+
+function sample(preset: "onboarded" | "fresh" = "onboarded") {
+  return createSampleEngine({ storage: null, preset, reset: true, speed: 50 });
+}
+
+/** The deal card's title heading (the cover repeats the title as art). */
+const findCard = (name: string, timeout = 1500) => screen.findByRole("heading", { level: 3, name }, { timeout });
+const titles = () => screen.queryAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+
+function stubDesktop() {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("min-width: 900px"),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
+// The phone list saves a scroll snapshot per URL when it unmounts (after each test); every test here uses /deals.
+beforeEach(() => clearCollectionCache());
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe("DealsScreen with the sample engine", () => {
+  it("shows New in last check by default, with both counts, and switches to All active in the URL", async () => {
+    const engine = sample();
+    renderWith(<DealsScreen />, engine);
+    expect(await findCard("The Lighthouse Cartographer")).toBeTruthy();
+    const modes = screen.getByRole("radiogroup", { name: "Show deals" });
+    await waitFor(() => expect(within(modes).getByRole("radio", { name: /New in last check 4/ })).toBeTruthy());
+    expect(within(modes).getByRole("radio", { name: /All active 8/ })).toBeTruthy();
+    expect(titles()).toHaveLength(4);
+
+    fireEvent.click(within(modes).getByRole("radio", { name: /All active/ }));
+    await waitFor(() => expect(titles()).toHaveLength(8));
+    expect(lastUrl()).toBe("/deals?mode=all");
+    engine.sample.dispose();
+  });
+
+  it("shows a converted price as ≈ display (charged)", async () => {
+    const engine = sample();
+    renderWith(<DealsScreen />, engine, "/deals?mode=all");
+    const title = await findCard("The Quiet Orchard");
+    const article = title.closest("article")!;
+    expect(article.textContent).toMatch(/≈ \$7\.\d\d\(CA\$10\.99\)/);
+    engine.sample.dispose();
+  });
+
+  it("opens the deal sheet: ticket, BEST row, sparkline, View deal and Mute; Esc closes it", async () => {
+    const engine = sample();
+    renderWith(<DealsScreen />, engine, "/deals?mode=all");
+    fireEvent.click(await screen.findByRole("button", { name: "The Lighthouse Cartographer" }));
+    const dialog = await screen.findByRole("dialog", { name: "The Lighthouse Cartographer" });
+    expect(lastUrl()).toContain("deal=");
+    expect(within(dialog).getByText("Best at")).toBeTruthy();
+    const rows = await within(dialog).findByRole("list", { name: "Current prices" });
+    const best = within(rows).getAllByRole("listitem")[0];
+    expect(best.textContent).toContain("Libro.fm");
+    expect(best.textContent).toContain("Best");
+    expect(within(rows).getAllByRole("listitem").length).toBeGreaterThan(1);
+    expect(await within(dialog).findByRole("img", { name: /Price history, last 90 days/ })).toBeTruthy();
+    const view = within(dialog).getByRole("link", { name: /View deal on Libro\.fm/ });
+    expect(view.getAttribute("href")).toMatch(/^https:/);
+    expect(view.getAttribute("target")).toBe("_blank");
+    expect(within(dialog).getByRole("button", { name: "Mute this book" })).toBeTruthy();
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(lastUrl()).toBe("/deals?mode=all");
+    engine.sample.dispose();
+  });
+
+  it("Book details opens the shared book route over Deals", async () => {
+    const engine = sample();
+    renderWith(<DealsScreen />, engine, "/deals?mode=all");
+    fireEvent.click(await screen.findByRole("button", { name: "Salt & Static" }));
+    const dialog = await screen.findByRole("dialog", { name: "Salt & Static" });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Book details/ }));
+    expect(lastUrl()).toBe(`/book/${encodeBookKey({ title: "Salt & Static", authors: "J. R. Whitlock" })}`);
+    engine.sample.dispose();
+  });
+
+  it("refetches when criteria change (the engine only says 'settings')", async () => {
+    const engine = sample();
+    renderWith(<DealsScreen />, engine, "/deals?mode=all");
+    await waitFor(() => expect(titles()).toHaveLength(8));
+    const settings = await engine.getSettings();
+    await act(() => engine.updateSettings({ criteria: { ...settings.criteria, minDiscountPct: 85 } }));
+    await waitFor(() => expect(titles().length).toBeLessThan(8), { timeout: 3000 });
+    expect(titles()).toContain("Ninety Days of Rain");
+    engine.sample.dispose();
+  });
+
+  it("mutes from the card: the card becomes a muted row with Undo", async () => {
+    const engine = sample();
+    const spy = vi.spyOn(engine, "setMuted");
+    renderWith(<DealsScreen />, engine, "/deals?mode=all");
+    fireEvent.click(await screen.findByRole("button", { name: "Mute Salt & Static" }));
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ title: "Salt & Static" }), true);
+    expect(await screen.findByText(/is muted/)).toBeTruthy();
+    expect(await screen.findByText(/Muted “Salt & Static”/)).toBeTruthy();
+    engine.sample.dispose();
+  });
+
+  it("says why when there's nothing on the TBR, and shows the setup card while setup is unfinished", async () => {
+    const engine = sample("fresh");
+    renderWith(<DealsScreen />, engine);
+    expect(await screen.findByRole("heading", { name: "Nothing on your TBR yet." })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Add books/ }).getAttribute("href")).toBe("/settings/lists");
+    expect(await screen.findByRole("heading", { name: "Finish setting up" })).toBeTruthy();
+    // Not both at once: the install nudge waits until setup is done.
+    expect(screen.queryByRole("complementary", { name: "Add to your home screen" })).toBeNull();
+    engine.sample.dispose();
+  });
+});
+
+describe("DealsScreen states", () => {
+  it("shows skeletons while loading", async () => {
+    const engine = fakeEngine({ all: [], deals: () => new Promise<DealsPage>(() => {}) });
+    renderWith(<DealsScreen />, engine);
+    expect(await screen.findByRole("status", { name: "Loading deals" })).toBeTruthy();
+  });
+
+  it("shows an error with Try again, which recovers", async () => {
+    let fail = true;
+    const base = fakeEngine({ all: [card(1)], latest: [card(1)] });
+    const engine = fakeEngine({
+      all: [card(1)],
+      latest: [card(1)],
+      deals: (q) => (fail && q.window.limit > 1 ? Promise.reject(new Error("boom")) : base.deals(q)),
+    });
+    renderWith(<DealsScreen />, engine);
+    expect(await screen.findByText("We couldn't load your deals.")).toBeTruthy();
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await findCard("Book 001")).toBeTruthy();
+  });
+
+  it("everything filtered out: Clear filters empties the search", async () => {
+    const engine = fakeEngine({ all: [card(1)], latest: [card(1)] });
+    renderWith(<DealsScreen />, engine, "/deals?q=zzz&format=ebook");
+    expect(await screen.findByRole("heading", { name: "No deals match." })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await findCard("Book 001")).toBeTruthy();
+    expect(lastUrl()).toBe("/deals");
+    expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("");
+  });
+
+  it("nothing new in the last check: says when we last checked and points to All active", async () => {
+    const engine = fakeEngine({ all: [card(1), card(2)], latest: [] });
+    renderWith(<DealsScreen />, engine);
+    expect(await screen.findByRole("heading", { name: "Your TBR is playing hard to get." })).toBeTruthy();
+    expect(await screen.findByText(/Last checked 2 h ago · next check in 3h 1\dm/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "See all active" }));
+    expect(await findCard("Book 002")).toBeTruthy();
+    expect(lastUrl()).toBe("/deals?mode=all");
+  });
+
+  it("fetches with the new filter and mode straight away, never the stale ones", async () => {
+    const engine = fakeEngine({ all: [card(1)], latest: [card(1)] });
+    renderWith(<DealsScreen />, engine);
+    await findCard("Book 001");
+    const listCalls = (from: number) => engine.calls.slice(from).filter((q) => q.window.limit > 1);
+
+    let from = engine.calls.length;
+    fireEvent.keyDown(screen.getByRole("button", { name: "Format" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Ebook" }));
+    await waitFor(() => expect(lastUrl()).toBe("/deals?format=ebook"));
+    await waitFor(() => expect(listCalls(from).length).toBeGreaterThan(0));
+    expect(listCalls(from).every((q) => q.mode === "latest" && q.formats?.join() === "ebook")).toBe(true);
+
+    from = engine.calls.length;
+    fireEvent.click(screen.getByRole("radio", { name: /All active/ }));
+    await waitFor(() => expect(lastUrl()).toBe("/deals?format=ebook&mode=all"));
+    await waitFor(() => expect(listCalls(from).length).toBeGreaterThan(0));
+    expect(listCalls(from).every((q) => q.mode === "all" && q.formats?.join() === "ebook")).toBe(true);
+  });
+
+  it("offers the install nudge once setup is done", async () => {
+    const engine = fakeEngine({ all: [card(1)], latest: [card(1)] });
+    renderWith(<DealsScreen />, engine);
+    await findCard("Book 001");
+    expect(screen.getByRole("complementary", { name: "Add to your home screen" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Finish setting up" })).toBeNull();
+  });
+
+  it("nothing on sale at all", async () => {
+    const engine = fakeEngine({ all: [], latest: [] });
+    renderWith(<DealsScreen />, engine, "/deals?mode=all");
+    expect(await screen.findByText("None of your 64 books are on sale today.")).toBeTruthy();
+  });
+
+  it("flags an unconvertible price instead of hiding it", async () => {
+    const odd = card(1, {
+      best: offer("kobo_ebook", 899, 1999, { display: { unconvertible: true, charged: { amount: 899, currency: "EUR" }, display: { amount: 899, currency: "EUR" } } }),
+      others: [],
+    });
+    const engine = fakeEngine({ all: [odd], latest: [odd] });
+    renderWith(<DealsScreen />, engine);
+    const article = (await findCard("Book 001")).closest("article")!;
+    expect(article.textContent).toContain("€8.99");
+    expect(article.textContent).toContain("In EUR · no exchange rate yet");
+  });
+
+  it("debounces search into the URL (replace) and resets the page", async () => {
+    const engine = fakeEngine({ all: Array.from({ length: 5 }, (_, i) => card(i)), latest: [] });
+    renderWith(<DealsScreen />, engine, "/deals?mode=all&page=2");
+    await findCard("Book 000");
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Book 003" } });
+    expect(lastUrl()).toBe("/deals?mode=all&page=2");
+    await waitFor(() => expect(lastUrl()).toBe("/deals?mode=all&q=Book+003"));
+    await waitFor(() => expect(titles()).toEqual(["Book 003"]));
+  });
+
+  it("Check for deals during the cooldown explains when the next check is", async () => {
+    const engine = fakeEngine({ all: [card(1)], latest: [card(1)] });
+    const start = vi.spyOn(engine, "startCheck");
+    renderWith(<DealsScreen />, engine);
+    await findCard("Book 001");
+    fireEvent.click(screen.getByRole("button", { name: "Check for deals" }));
+    expect(await screen.findByText(/Next check available in 3h 1\dm\./)).toBeTruthy();
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("Check for deals starts a check when the gate is ready", async () => {
+    const engine = fakeEngine({ all: [card(1)], latest: [card(1)], gate: { state: "ready" } });
+    const start = vi.spyOn(engine, "startCheck");
+    renderWith(<DealsScreen />, engine);
+    await findCard("Book 001");
+    fireEvent.click(screen.getByRole("button", { name: "Check for deals" }));
+    await waitFor(() => expect(start).toHaveBeenCalledWith({ skip: [] }));
+  });
+
+  it("marks deals that arrive during a check JUST NOW, and shows the run's progress", async () => {
+    const list = [card(1)];
+    const engine = fakeEngine({ all: list, latest: [] });
+    renderWith(<DealsScreen />, engine, "/deals?mode=all");
+    await findCard("Book 001");
+    const listEl = screen.getByRole("list", { name: "All active deals" });
+    const fresh = card(2);
+    list.push(fresh);
+    act(() => {
+      engine.emit({
+        type: "job",
+        job: {
+          id: "j1", kind: "check", runId: 2, startedAt: Date.now(), status: "running", warnings: [], dealsFound: 1, summary: null,
+          retailers: [
+            { retailer: "kindle", phase: "done", done: 1, total: 1, deals: 1, note: null },
+            { retailer: "kobo_ebook", phase: "prices", done: 0, total: 1, deals: 0, note: null },
+          ],
+        },
+      });
+      engine.emit({ type: "deal", jobId: "j1", deal: fresh });
+      engine.emit({ type: "data", topics: ["prices"] });
+    });
+    const article = (await findCard("Book 002", 3000)).closest("article")!;
+    expect(article.textContent).toContain("Just now");
+    // Refreshed in place: the same list, no skeleton on the way.
+    expect(screen.getByRole("list", { name: "All active deals" })).toBe(listEl);
+    expect(screen.getByRole("button", { name: /Checking for deals, 1 of 2 stores done/ })).toBeTruthy();
+  });
+
+  it("warns after a check where a store didn't answer", async () => {
+    const engine = fakeEngine({ all: [card(1)], latest: [card(1)] });
+    renderWith(<DealsScreen />, engine);
+    await findCard("Book 001");
+    act(() =>
+      engine.emit({
+        type: "job",
+        job: {
+          id: "j2", kind: "check", runId: 3, startedAt: Date.now(), status: "succeeded", warnings: [], dealsFound: 0, summary: null,
+          retailers: [
+            { retailer: "kindle", phase: "done", done: 1, total: 1, deals: 0, note: null },
+            { retailer: "kobo_ebook", phase: "failed", done: 0, total: 1, deals: 0, note: null },
+            { retailer: "audible", phase: "skipped", done: 0, total: 0, deals: 0, note: null },
+          ],
+        },
+      }),
+    );
+    expect(await screen.findByText("Kobo eBooks didn't answer this time.")).toBeTruthy();
+    expect(screen.getByText(/1 of 2 retailers checked — deals below are still current/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss this warning" }));
+    expect(screen.queryByText("Kobo eBooks didn't answer this time.")).toBeNull();
+  });
+
+  it("opens a deal from the URL directly (reload) and shows when it has ended", async () => {
+    const c = card(1);
+    const detail: BookDetail = {
+      title: c.title, authors: c.authors, imageUrl: null, format: "ebook", formats: ["ebook"], tbrFormats: ["ebook"], owned: [],
+      origins: [], muted: false, offers: [offer("kindle", 1499, 1499, { qualifies: false })],
+      summary: { lowestNow: money(1499), lowestNowRetailer: "kindle", retailerCount: 1, lowestEver: money(999), highestNow: money(1499), bestDiscountPct: 0 },
+      history: [], range: "90d", ratesDate: null,
+    };
+    const engine = fakeEngine({ all: [], latest: [], book: async () => detail });
+    renderWith(<DealsScreen />, engine, `/deals?deal=${encodeURIComponent(dealId(c))}`);
+    const dialog = await screen.findByRole("dialog", { name: "Book 001" });
+    expect(await within(dialog).findByText(/This deal has ended/)).toBeTruthy();
+    expect(within(dialog).getByText("List")).toBeTruthy();
+    // Closing a sheet this screen didn't open just drops the param.
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(lastUrl()).toBe("/deals"));
+  });
+});
+
+describe("DealsScreen on desktop", () => {
+  it("pages with ?page=&size=, a filter change goes back to page 1, and a live update keeps the page", async () => {
+    stubDesktop();
+    const list = Array.from({ length: 60 }, (_, i) => card(i));
+    const engine = fakeEngine({ all: list, latest: [] });
+    renderWith(<DealsScreen />, engine, "/deals?mode=all&size=24");
+    await screen.findAllByText("Showing 1–24 of 60", {}, { timeout: 3000 });
+    fireEvent.click(screen.getByRole("button", { name: "Page 2" }));
+    await findCard("Book 024");
+    expect(lastUrl()).toBe("/deals?mode=all&size=24&page=2");
+
+    // A live update (new prices) refetches the same page instead of jumping to page 1.
+    const before = engine.calls.length;
+    act(() => engine.emit({ type: "data", topics: ["prices"] }));
+    await waitFor(() => expect(engine.calls.length).toBeGreaterThan(before));
+    await waitFor(() => expect(engine.calls.some((q: DealsQuery, i) => i >= before && q.window.offset === 24 && q.window.limit === 24)).toBe(true));
+    expect(lastUrl()).toBe("/deals?mode=all&size=24&page=2");
+    expect(screen.getByRole("heading", { level: 3, name: "Book 024" })).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "Loading deals" })).toBeNull();
+
+    // Sorting is a filter change: page 1.
+    fireEvent.keyDown(screen.getByRole("button", { name: /Sort: Biggest discount/ }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Lowest price" }));
+    await waitFor(() => expect(lastUrl()).toBe("/deals?mode=all&size=24&sort=price"));
+    expect((await screen.findAllByText("Showing 1–24 of 60")).length).toBe(2);
+  });
+});

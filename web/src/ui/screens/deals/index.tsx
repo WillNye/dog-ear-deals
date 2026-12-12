@@ -1,6 +1,2 @@
-import { StubScreen } from "../StubScreen";
-
-/** Mounted at /deals. Lane 2 replaces this stub. */
-export function DealsScreen() {
-  return <StubScreen title="Deals" />;
-}
+/** Mounted at /deals (routes.tsx imports DealsScreen from here). */
+export { DealsScreen } from "./DealsScreen";
