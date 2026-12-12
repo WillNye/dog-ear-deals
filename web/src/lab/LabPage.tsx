@@ -386,7 +386,8 @@ function AmazonSection({
     [deps, refresh],
   );
 
-  // Android share sheet: the service worker stored the shared page and redirected here with ?share=1.
+  // Android share sheet: the service worker now redirects shares to the app (#/connect/amazon?share=1), not here.
+  // Opening /lab?share=1 by hand still reads the inbox, for testing a shared page in the lab.
   useEffect(() => {
     if (shareHandled.current) return;
     if (new URLSearchParams(location.search).get("share") !== "1") return;
