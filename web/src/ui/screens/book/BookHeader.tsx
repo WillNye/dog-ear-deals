@@ -3,10 +3,10 @@ import { BookOpen, CircleCheck, Eye, EyeOff, FileUp, Headphones, Heart, LoaderCi
 import { useId } from "react";
 import { RETAILER_LABEL } from "../../../core/codes";
 import type { BookDetail, ConcreteFormat } from "../../../engine/api";
-import { Button, Cover, cx } from "../../components";
+import { Button, Cover, cx, listJoin } from "../../components";
 import foldStyles from "../../components/Fold/Fold.module.css";
 import styles from "./BookScreen.module.css";
-import { formatNoun, formatTitle, joinNames, ownedGroups } from "./prices";
+import { formatNoun, formatTitle, ownedGroups } from "./prices";
 
 export interface BookHeaderProps {
   detail: BookDetail;
@@ -76,7 +76,7 @@ export function BookHeader({ detail, muted, onDeal, titleLevel, selectedFormat, 
         <p key={g.format} className={styles.own}>
           <CircleCheck aria-hidden="true" />
           <span>
-            You own the {formatNoun(g.format)} on <b>{joinNames(g.retailers.map((r) => RETAILER_LABEL[r]))}</b>
+            You own the {formatNoun(g.format)} on <b>{listJoin(g.retailers.map((r) => RETAILER_LABEL[r]))}</b>
           </span>
         </p>
       ))}

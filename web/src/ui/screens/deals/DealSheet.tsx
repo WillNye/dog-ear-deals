@@ -1,26 +1,12 @@
 import { ArrowUpRight, Bell, BellOff, ChevronRight } from "lucide-react";
 import type { BookDetail, DealCard, Offer, RegionCode } from "../../../engine/api";
 import {
-  Badge,
-  Button,
-  Cover,
-  cx,
-  DueDateCard,
-  ErrorCard,
-  FormatChip,
-  formatMoney,
-  listKnown,
-  LinkButton,
-  Perforation,
-  Sheet,
-  Skeleton,
-  Stamp,
-  shownDiscount,
-  type DueDateLine,
+  Badge, Button, Cover, cx, DueDateCard, ErrorCard, FormatChip, formatMoney, listKnown, LinkButton, Perforation,
+  Sheet, Skeleton, Stamp, shownDiscount, type DueDateLine, storeName,
 } from "../../components";
 import { useEngine } from "../../engine/provider";
 import styles from "./DealSheet.module.css";
-import { checkedAt, foundInRun, priceText, shortDate, storeName, type DealRef } from "./format";
+import { checkedAt, foundInRun, priceText, shortDate, type DealRef } from "./format";
 import { Sparkline } from "./Sparkline";
 import { useAsync } from "./useAsync";
 

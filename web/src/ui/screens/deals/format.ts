@@ -2,8 +2,8 @@
  * Deals screen formatting: converted prices, dates and times, and deal ids. Money itself, and the discount rule, are
  * the shared ones (ui/components/money.ts).
  */
-import { REGION_INTL_LOCALE, RETAILER_LABEL } from "../../../core";
-import type { BookKey, ConcreteFormat, DisplayPrice, Offer, RegionCode, RetailerCode } from "../../../engine/api";
+import { REGION_INTL_LOCALE } from "../../../core";
+import type { BookKey, ConcreteFormat, DisplayPrice, Offer, RegionCode } from "../../../engine/api";
 import { decodeBookKey, encodeBookKey, formatMoney, shownDiscount, type BookPrice } from "../../components";
 
 export interface PriceText {
@@ -38,11 +38,6 @@ export function shortPrice(p: DisplayPrice, region: RegionCode): string {
 /** True when one of these offers was found by that run (the contract's Latest: non-heartbeat rows with its id). */
 export function foundInRun(offers: readonly Offer[], runId: number | null): boolean {
   return runId !== null && offers.some((o) => !o.observation.isHeartbeat && o.observation.runId === runId);
-}
-
-/** The store as the card and sheet name it: "Kobo" for both Kobo stores (the format is shown beside it). */
-export function storeName(r: RetailerCode): string {
-  return r === "kobo_ebook" || r === "kobo_audiobook" ? "Kobo" : RETAILER_LABEL[r];
 }
 
 /**

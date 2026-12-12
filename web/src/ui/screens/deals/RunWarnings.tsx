@@ -1,19 +1,13 @@
 import { RefreshCw, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import type { JobSnapshot, RetailerCode } from "../../../engine/api";
-import { Button, ErrorCard } from "../../components";
+import { Button, ErrorCard, listJoin, storeName } from "../../components";
 import { useEngine } from "../../engine/provider";
 import { useRunStatus } from "../../shell/RunStatusContext";
 import styles from "./DealsScreen.module.css";
 import { isJobActive } from "../../engine/events";
 import { useStartCheck } from "./CheckForDeals";
-import { storeName } from "./format";
 import { useDismissedWarnings, useLiveJob } from "./liveDeals";
-
-function joinNames(names: string[]): string {
-  if (names.length <= 1) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-}
 
 /** The banner copy for a finished check that left stores out, or null when there's nothing to say. */
 export function runWarning(job: JobSnapshot): { title: string; body: string; retry: RetailerCode[] | null; retryLabel: string } | null {
@@ -23,7 +17,7 @@ export function runWarning(job: JobSnapshot): { title: string; body: string; ret
   }
   const failed = job.retailers.filter((r) => r.phase === "failed");
   if (!failed.length) return null;
-  const names = joinNames([...new Set(failed.map((r) => storeName(r.retailer)))]);
+  const names = listJoin([...new Set(failed.map((r) => storeName(r.retailer)))]);
   const counted = job.retailers.filter((r) => r.phase !== "skipped");
   const checked = counted.filter((r) => r.phase === "done").length;
   return {

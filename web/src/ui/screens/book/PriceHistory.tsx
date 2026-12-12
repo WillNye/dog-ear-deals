@@ -6,10 +6,10 @@ import {
 } from "recharts";
 import { REGION_CURRENCY, RETAILER_LABEL } from "../../../core/codes";
 import type { BookDetail, CurrencyCode, DisplayPrice, HistoryRange, RegionCode, RetailerCode } from "../../../engine/api";
-import { Segmented, cx, formatMoney, fromMajor, majorUnits } from "../../components";
+import { Segmented, cx, formatMoney, fromMajor, majorUnits, listJoin, storeName } from "../../components";
 import { buildChart, isSameDay, longDate, shortDate, xTicks, yTicks, type ChartModel, type ChartRow } from "./history";
 import { formatDisplayPrice } from "./money";
-import { RANGE_LABEL, joinNames, listPrice, pointDiscount, storeName } from "./prices";
+import { RANGE_LABEL, listPrice, pointDiscount } from "./prices";
 import styles from "./PriceHistory.module.css";
 
 export interface PriceHistoryProps {
@@ -124,7 +124,7 @@ export function PriceHistory({ detail, region, now, range, onRangeChange, headin
 }
 
 function joinRetailers(rs: RetailerCode[]): string {
-  return joinNames(rs.map((r) => RETAILER_LABEL[r]));
+  return listJoin(rs.map((r) => RETAILER_LABEL[r]));
 }
 
 function lastPoint(model: ChartModel, r: RetailerCode): DisplayPrice | null {

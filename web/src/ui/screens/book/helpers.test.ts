@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildChart, xTicks, yTicks } from "./history";
-import { formatMoney, shownDiscount } from "../../components";
+import { formatMoney, shownDiscount, listJoin } from "../../components";
 import { formatDisplayPrice } from "./money";
-import { joinNames, listPrice, lowestSeenAt, ownedGroups, pointDiscount, priceRows, reasonText, typicalPrice } from "./prices";
+import { listPrice, lowestSeenAt, ownedGroups, pointDiscount, priceRows, reasonText, typicalPrice } from "./prices";
 import { DAY, NOW, connections, converted, detail, offer, point, price, settings } from "./testData";
 
 describe("money", () => {
@@ -95,7 +95,7 @@ describe("summary extras", () => {
       { format: "audiobook", retailers: ["audible"] },
       { format: "ebook", retailers: ["kindle", "kobo_ebook"] },
     ]);
-    expect(joinNames(["Audible", "Chirp", "Libro.fm"])).toBe("Audible, Chirp and Libro.fm");
+    expect(listJoin(["Audible", "Chirp", "Libro.fm"])).toBe("Audible, Chirp and Libro.fm");
   });
 
   it("takes the list price most offers agree on, the 90-day median, and where the low was seen", () => {

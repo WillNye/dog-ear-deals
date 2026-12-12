@@ -14,7 +14,7 @@ export * from "./collection";
 export { Cover, type CoverProps } from "./Cover/Cover";
 export { COVER_PALETTES, coverPaletteIndex } from "./Cover/coverPalette";
 export { cx } from "./cx";
-export { formatCount, plural } from "./format";
+export { formatCount, listJoin, plural, storeName } from "./format";
 export {
   PRICE_CAP_BOUNDS, PRICE_CAPS, formatMoney, fromMajor, listKnown, majorUnits, shownDiscount, type PriceCapBounds,
 } from "./money";

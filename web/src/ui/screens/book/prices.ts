@@ -134,11 +134,6 @@ export function isDealReason(r: RowReason): boolean {
   return r.kind === "best" || r.kind === "qualifies";
 }
 
-/** The store's short name where the format is already clear (links, chart): "Kobo" for both Kobo stores. */
-export function storeName(r: RetailerCode): string {
-  return r === "kobo_ebook" || r === "kobo_audiobook" ? "Kobo" : RETAILER_LABEL[r];
-}
-
 /** True when the shown format is owned at any store: nothing on screen may present it as a deal. */
 export function formatIsOwned(detail: BookDetail): boolean {
   return detail.owned.some((o) => o.format === detail.format);
@@ -157,12 +152,6 @@ export function ownedGroups(detail: BookDetail): { format: ConcreteFormat; retai
     if (retailers.length) out.push({ format: f, retailers });
   }
   return out;
-}
-
-/** "Kindle", "Kindle and Kobo eBooks", "Audible, Chirp and Libro.fm". */
-export function joinNames(names: string[]): string {
-  if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
 // ---- Price summary extras ------------------------------------------------------------------------------------------

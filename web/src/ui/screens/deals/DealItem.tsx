@@ -1,9 +1,9 @@
 import { ArrowUpRight, BellOff, CircleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { DealCard, RegionCode } from "../../../engine/api";
-import { Badge, BookCard, Button, LinkButton, type RenderMode } from "../../components";
+import { Badge, BookCard, Button, LinkButton, type RenderMode, storeName } from "../../components";
 import styles from "./DealsScreen.module.css";
-import { offerPrice, shortPrice, storeName } from "./format";
+import { offerPrice, shortPrice } from "./format";
 
 /** Deal ids that have already folded in once this session, so a re-render or remount doesn't replay it. */
 const foldedIn = new Set<string>();

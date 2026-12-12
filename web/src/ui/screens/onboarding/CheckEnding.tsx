@@ -3,14 +3,14 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import type { CurrencyCode, DealCard, JobSnapshot, Money, RetailerCode, RunGate, Settings } from "../../../engine/api";
 import {
-  Button, Cover, ErrorCard, Sheet, Skeleton, cx, formatMoney, fromMajor, majorUnits, formatCount, useNow,
+  Button, Cover, ErrorCard, Sheet, Skeleton, cx, formatMoney, fromMajor, majorUnits, formatCount, useNow, listJoin,
 } from "../../components";
 import { useEngine } from "../../engine/provider";
 import styles from "./Check.module.css";
 import { CriteriaSentence } from "./CriteriaSentence";
 import { StatusIcon } from "./StatusIcon";
 import { STORE_RETAILERS, storeOf, type StoreId } from "./flow";
-import { formatClock, formatDuration, formatNextCheck, listJoin } from "./format";
+import { formatClock, formatDuration, formatNextCheck } from "./format";
 import { Frame, Hl } from "./Frame";
 import { useAnnounce } from "./announce";
 import { useDevice, useEngineQuery, useSetup } from "./hooks";

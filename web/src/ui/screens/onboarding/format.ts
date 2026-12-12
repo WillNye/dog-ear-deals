@@ -126,8 +126,3 @@ export function browserRegion(): { region: RegionCode; detected: boolean } {
   }
   return detectRegion(langs.filter(Boolean), tz);
 }
-
-export function listJoin(items: readonly string[]): string {
-  if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
-}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CurrencyCode, Offer } from "../../engine/api";
-import { formatCount, plural } from "./format";
+import { formatCount, listJoin, plural, storeName } from "./format";
 import { PRICE_CAP_BOUNDS, PRICE_CAPS, formatMoney, fromMajor, listKnown, majorUnits, shownDiscount } from "./money";
 
 describe("counts", () => {
@@ -10,6 +10,19 @@ describe("counts", () => {
     expect(plural(1240, "book")).toBe("1,240 books");
     expect(plural(0, "deal")).toBe("0 deals");
     expect(plural(2, "library", "libraries")).toBe("2 libraries");
+  });
+
+  it("joins names with commas and a final and", () => {
+    expect(listJoin([])).toBe("");
+    expect(listJoin(["Kobo"])).toBe("Kobo");
+    expect(listJoin(["Kindle", "Kobo"])).toBe("Kindle and Kobo");
+    expect(listJoin(["Audible", "Kindle", "Kobo"])).toBe("Audible, Kindle and Kobo");
+  });
+
+  it("names both Kobo stores Kobo", () => {
+    expect(storeName("kobo_ebook")).toBe("Kobo");
+    expect(storeName("kobo_audiobook")).toBe("Kobo");
+    expect(storeName("librofm")).toBe("Libro.fm");
   });
 });
 

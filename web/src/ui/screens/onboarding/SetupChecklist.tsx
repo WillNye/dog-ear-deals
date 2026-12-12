@@ -2,10 +2,10 @@ import { Check, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { ConnectionView, EngineApi, ExportView, RunGate, Settings } from "../../../engine/api";
-import { Button, cx, useToast, plural } from "../../components";
+import { Button, cx, useToast, plural, listJoin } from "../../components";
 import styles from "./Checklist.module.css";
 import { PROVIDER_LABEL, STORE_LABEL, importQueue, storesOf, trackedProviders } from "./flow";
-import { currencySymbol, listJoin, regionCurrency, regionName } from "./format";
+import { currencySymbol, regionCurrency, regionName } from "./format";
 import { FLAG, readFlag, useEngineQuery, writeFlag } from "./hooks";
 
 interface Data {
