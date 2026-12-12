@@ -475,14 +475,16 @@ describe("Data", () => {
     expect(path).toBe("/settings/data");
   });
 
-  it("blocks Delete and Import while a check runs, with Stop", async () => {
+  it("blocks Delete and Import while a check runs, with one notice and Stop", async () => {
     vi.spyOn(engine, "getJob").mockResolvedValue({ id: "j1", kind: "check", runId: 1, startedAt: 0, status: "running", retailers: [] } as never);
     const cancel = vi.spyOn(engine, "cancelJob").mockResolvedValue();
     renderAt("/settings/data");
-    expect((await screen.findAllByText("A check is running. Stop it first.")).length).toBeGreaterThan(0);
+    expect(await screen.findByText("A check is running. Stop it to import a backup or delete data.")).toBeTruthy();
+    expect(screen.queryByText(/Stop it first/)).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Stop check" })).toHaveLength(1);
     expect((screen.getByRole("button", { name: "Delete all data…" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: /Import backup/ }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getAllByRole("button", { name: "Stop check" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Stop check" }));
     await waitFor(() => expect(cancel).toHaveBeenCalledTimes(1));
   });
 

@@ -54,12 +54,16 @@ export function useActiveJob(): ActiveJob {
   return { job, reason, stopping: stopping || job?.status === "cancelling", stop };
 }
 
-/** The reason an action is unavailable while a job runs, with Stop. */
-export function JobNotice({ active, className }: { active: ActiveJob; className?: string }) {
+/**
+ * The reason an action is unavailable while a job runs, with Stop. `blocks` names what waits ("import a backup or
+ * delete data") when one notice stands for several actions on a page.
+ */
+export function JobNotice({ active, blocks, className }: { active: ActiveJob; blocks?: string; className?: string }) {
   if (!active.reason) return null;
+  const what = active.job?.kind === "sync" ? "A sync" : "A check";
   return (
     <div className={cx(s.jobNotice, className)} role="status">
-      <span>{active.reason}</span>
+      <span>{blocks ? `${what} is running. Stop it to ${blocks}.` : active.reason}</span>
       <Button size="sm" variant="secondary" icon={<CircleStop aria-hidden="true" />} onClick={active.stop} disabled={active.stopping}>
         {active.stopping ? "Stopping…" : active.job?.kind === "sync" ? "Stop sync" : "Stop check"}
       </Button>

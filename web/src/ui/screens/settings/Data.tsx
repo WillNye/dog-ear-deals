@@ -159,6 +159,8 @@ export function DataPage() {
   return (
     <div className={d.wrap}>
       <SectionHeader title="Data" lede="Everything lives only in this browser. No cloud copy." />
+      {/* One notice for the page: importing a backup and deleting everything both wait for a running job. */}
+      <JobNotice active={job} blocks="import a backup or delete data" className={d.pageJob} />
 
       <GroupLabel>Storage</GroupLabel>
       <Group>
@@ -203,7 +205,6 @@ export function DataPage() {
           disabled={reading || blocked}
         />
       </Group>
-      <JobNotice active={job} />
       <input
         ref={fileRef}
         type="file"
@@ -234,9 +235,6 @@ export function DataPage() {
         <div className={d.danger}>
           <b>Delete all data</b>
           <p>Removes {EVERYTHING} from this device. This can't be undone.</p>
-          {blocked ? (
-            <JobNotice active={job} className={d.dangerJob} />
-          ) : null}
           <Button
             variant="danger"
             block
