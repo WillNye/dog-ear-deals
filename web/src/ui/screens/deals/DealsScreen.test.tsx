@@ -151,9 +151,13 @@ describe("DealsScreen states", () => {
     });
     renderWith(<DealsScreen />, engine);
     expect(await screen.findByText("We couldn’t load your deals.")).toBeTruthy();
+    // The counts loaded, but a number beside the error would contradict it.
+    const tabs = screen.getByRole("radiogroup", { name: "Show deals" });
+    expect(tabs.textContent).toBe("New in last checkAll active");
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await findCard("Book 001")).toBeTruthy();
+    await waitFor(() => expect(tabs.textContent).toBe("New in last check1All active1"));
   });
 
   it("everything filtered out: Clear filters empties the search", async () => {

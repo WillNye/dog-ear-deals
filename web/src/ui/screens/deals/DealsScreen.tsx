@@ -338,10 +338,13 @@ export function DealsScreen() {
     </ErrorCard>
   );
 
-  const count = current?.total;
+  // Counts show only once the list itself has loaded: a number beside "We couldn't load your deals" (or a skeleton)
+  // would contradict it.
+  const listLoaded = info !== null;
+  const count = listLoaded ? current?.total : undefined;
   const modeOptions = [
-    { value: "latest" as const, label: "New in last check", count: counts.data?.latest.total || undefined },
-    { value: "all" as const, label: "All active", count: counts.data?.all.total || undefined },
+    { value: "latest" as const, label: "New in last check", count: (listLoaded && counts.data?.latest.total) || undefined },
+    { value: "all" as const, label: "All active", count: (listLoaded && counts.data?.all.total) || undefined },
   ];
   const segmented = (
     <Segmented<DealMode> label="Show deals" options={modeOptions} value={filters.mode} onValueChange={setMode} className={styles.modes} />
