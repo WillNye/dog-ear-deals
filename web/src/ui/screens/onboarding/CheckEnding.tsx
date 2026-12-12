@@ -238,7 +238,8 @@ function JobEnding({ job, settings, liveDeals, onRetry }: Extract<CheckEndingPro
           ) : undefined
         }
         actions={
-          <Cta arrow onClick={() => navigate("/deals")}>
+          // Replaces the ending: Back from Deals must not return to setup's last screen.
+          <Cta arrow onClick={() => navigate("/deals", { replace: true })}>
             See my {formatCount(page.total)} {page.total === 1 ? "deal" : "deals"}
           </Cta>
         }

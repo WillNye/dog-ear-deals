@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useEffect, type ReactNode } from "react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   ConnectionView, DealCard, DealsPage, EngineApi, EngineEvent, JobSnapshot, RunGate, RunSummary, Settings,
@@ -635,6 +635,36 @@ describe("first check", () => {
     expect(rows.find((r) => r.textContent?.includes("Kindle"))?.textContent).toMatch(/None cheapest here/);
     await waitFor(() => expect(screen.getAllByRole("status").some((el) => el.textContent === "Check finished. 2 deals on your TBR.")).toBe(true));
     await waitFor(() => expect(f.updateSettings).toHaveBeenCalledWith({ onboarding: { status: "finished", step: "first_check" } }));
+  });
+
+  it("See my deals replaces the ending, so Back from Deals doesn't return to it", async () => {
+    const f = finishedEngine({ dealsTotal: 2, retailers: { librofm: rsum({ deals: 2 }) } });
+    let back: (() => void) | null = null;
+    function Back() {
+      const navigate = useNavigate();
+      useEffect(() => {
+        back = () => navigate(-1);
+      });
+      return null;
+    }
+    render(
+      <EngineProvider engine={f.engine}>
+        <ToastProvider>
+          <MemoryRouter initialEntries={["/setup/ready", "/setup/check"]} initialIndex={1}>
+            <Routes>
+              <Route path="/setup/*" element={<OnboardingScreen />} />
+              <Route path="/deals" element={<h1>Deals page</h1>} />
+            </Routes>
+            <Back />
+            <Where />
+          </MemoryRouter>
+        </ToastProvider>
+      </EngineProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /See my 2 deals/ }));
+    await waitFor(() => expect(where()).toBe("/deals"));
+    act(() => back!());
+    await waitFor(() => expect(where()).toBe("/setup/ready"));
   });
 
   it("ends calmly when there are no deals today", async () => {
