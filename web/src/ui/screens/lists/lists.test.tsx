@@ -89,7 +89,7 @@ describe("Your lists", () => {
   it.each(["onboarded", "fresh"] as const)("opens the Add a list sheet from ?add=1 (the nothing-to-check toast), %s", async (preset) => {
     renderLists(sample(preset), "/settings/lists?add=1");
     expect(await screen.findByRole("dialog", { name: "Add a list" })).toBeTruthy();
-    // The flag is used up: closing the sheet and coming back doesn't reopen it.
+    // The flag is dropped from the URL (replace), so it is not left behind for a later visit.
     await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/settings/lists"));
   });
 
