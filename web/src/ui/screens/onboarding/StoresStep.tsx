@@ -100,14 +100,6 @@ function StoresForm({ settings }: { settings: Settings }) {
           Which <Hl>stores</Hl> should we check?
         </>
       }
-      pinned={
-        <>
-          <div className={shared.perfPlain} aria-hidden="true" />
-          <div className={styles.trustGap}>
-            <TrustStrip />
-          </div>
-        </>
-      }
       actions={
         missing > 0 ? (
           <BlockedCta>
@@ -160,6 +152,10 @@ function StoresForm({ settings }: { settings: Settings }) {
           </span>
         </p>
       )}
+      {/* In the page, not pinned: pinned, it made the phone footer tall enough to cover the tip above it. */}
+      <div className={styles.trustInline}>
+        <TrustStrip />
+      </div>
     </Frame>
   );
 }

@@ -8,7 +8,7 @@ import { useEngine } from "../../engine/provider";
 import { importQueue, isReadingApp } from "./flow";
 import { plural } from "./format";
 import { Frame, Hl } from "./Frame";
-import { useEngineQuery, useSetup } from "./hooks";
+import { useDevice, useEngineQuery, useSetup } from "./hooks";
 import styles from "./Import.module.css";
 import { Cta, LinkAction } from "./parts";
 
@@ -92,8 +92,9 @@ const APPS: Record<LibraryExportKind, AppGuide> = {
 
 function Arrow() {
   return (
-    <span className={styles.ar} aria-label="then">
-      →
+    <span className={styles.ar}>
+      <span aria-hidden="true">→</span>
+      <span className="visually-hidden">then</span>
     </span>
   );
 }
@@ -124,6 +125,7 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
   const navigate = useNavigate();
   const toast = useToast();
   const { save } = useSetup();
+  const device = useDevice();
   const settings = useEngineQuery((e) => e.getSettings(), ["settings"]);
   const exports = useEngineQuery((e) => e.listExports(), ["exports", "tbr"]);
   const [view, setView] = useState<View>({ kind: "idle" });
@@ -283,9 +285,10 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
       title={title}
       lede={lede}
       center={view.kind === "added"}
+      focusKey={view.kind}
       actions={primary}
       secondary={secondary}
-      note="Read on your phone, never uploaded."
+      note={`Read on this ${device}, never uploaded.`}
     >
       {fileInput}
       {view.kind === "added" && <CoverStack sample={view.sample} />}
@@ -394,7 +397,7 @@ function HowTo({
   );
   if (!collapsible) return <div className={styles.howto}>{body}</div>;
   return (
-    <div className={cx(styles.howto, styles.mini)}>
+    <div className={cx(styles.howto, styles.howtoMini)}>
       <button type="button" className={styles.hh} aria-expanded={open} onClick={onToggle}>
         {heading}
         <ChevronDown aria-hidden="true" className={cx(open && styles.flip)} />

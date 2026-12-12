@@ -33,6 +33,7 @@ export function SourcesStep() {
   const toast = useToast();
   const desktop = useIsDesktop();
   const { save } = useSetup();
+  const device = desktop ? "device" : "phone";
   const settings = useEngineQuery((e) => e.getSettings(), ["settings"]);
   const [picked, setPicked] = useState<SourcePick[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -73,7 +74,7 @@ export function SourcesStep() {
           {n > 0 ? `Continue · ${n} selected` : "Skip for now"}
         </Cta>
       }
-      note="Everything stays on this phone. No account."
+      note={`Everything stays on this ${device}. No account.`}
     >
       {!s ? (
         <Skeleton variant="block" count={4} height={58} label="Loading" />

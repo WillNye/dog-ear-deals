@@ -8,7 +8,7 @@ import { useEngine } from "../../engine/provider";
 import { STORE_ORDER, storeAvailable } from "./flow";
 import { REGION_OPTIONS, browserRegion, currencySymbol, formatMoney, regionName } from "./format";
 import { Frame, Hl } from "./Frame";
-import { useEngineQuery } from "./hooks";
+import { useDevice, useEngineQuery } from "./hooks";
 import { Cta } from "./parts";
 import styles from "./Welcome.module.css";
 
@@ -17,6 +17,7 @@ export function WelcomeStep() {
   const engine = useEngine();
   const navigate = useNavigate();
   const toast = useToast();
+  const device = useDevice();
   const settings = useEngineQuery((e) => e.getSettings(), ["settings"]);
   const detected = useMemo(() => browserRegion(), []);
   const [picked, setPicked] = useState<RegionCode | null>(null);
@@ -51,7 +52,7 @@ export function WelcomeStep() {
           Nothing else.
         </>
       }
-      lede="Tell us what you want to read. We’ll watch Audible, Kindle, Libro.fm, Chirp and Kobo and show you only price drops on those books. Everything stays on this phone."
+      lede={`Tell us what you want to read. We’ll watch Audible, Kindle, Libro.fm, Chirp and Kobo and show you only price drops on those books. Everything stays on this ${device}.`}
       navExtra={
         <button type="button" className={styles.regionChip} onClick={() => setSheet(true)}>
           <Globe aria-hidden="true" />
@@ -65,7 +66,7 @@ export function WelcomeStep() {
           Let’s go
         </Cta>
       }
-      note="Everything stays on this phone. No account."
+      note={`Everything stays on this ${device}. No account.`}
       className={styles.welcome}
     >
       {s ? (

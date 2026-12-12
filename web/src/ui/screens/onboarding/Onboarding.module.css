@@ -76,6 +76,10 @@
   color: var(--muted);
 }
 
+.h1:focus {
+  outline: none;
+}
+
 .h1 {
   font: 800 34px/1.02 var(--disp);
   letter-spacing: -0.045em;

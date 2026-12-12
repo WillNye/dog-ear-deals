@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { DataTopic, EngineApi, EngineEvent, OnboardingState } from "../../../engine/api";
+import { useIsDesktop } from "../../components";
 import { useEngine } from "../../engine/provider";
 
 export interface Query<T> {
@@ -105,11 +106,18 @@ export function useSetup() {
     try {
       const s = await engine.getSettings();
       if (s.onboarding.status !== "finished") await engine.updateSettings({ onboarding: { status: "deferred" } });
+    } catch {
+      // Leaving setup never fails: the worst case is that setup reopens at its step next time.
     } finally {
       navigate("/deals", { replace: true });
     }
   }, [engine, navigate]);
   return { save, later };
+}
+
+/** "phone" on phones, "device" on desktop: "Everything stays on this phone." */
+export function useDevice(): "phone" | "device" {
+  return useIsDesktop() ? "device" : "phone";
 }
 
 // ---- small persisted UI flags ---------------------------------------------------------------------------------------

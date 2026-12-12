@@ -3,6 +3,7 @@ import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { ProviderCode } from "../../../engine/api";
 import { Button, Sheet, cx } from "../../components";
 import type { StoreId } from "./flow";
+import { useDevice } from "./hooks";
 import styles from "./Onboarding.module.css";
 
 /** The folded primary call to action. `arrow` adds the trailing →. */
@@ -44,6 +45,7 @@ export function LinkAction({ children, ...rest }: { children: ReactNode } & Butt
 /** "Your sign-ins stay on this phone…" with a "How this works" sheet. Sits right where sign-ins are asked for. */
 export function TrustStrip({ short }: { short?: boolean }) {
   const [open, setOpen] = useState(false);
+  const device = useDevice();
   return (
     <div className={styles.trust}>
       <span className={styles.lk} aria-hidden="true">
@@ -51,8 +53,8 @@ export function TrustStrip({ short }: { short?: boolean }) {
       </span>
       <p>
         {short
-          ? "Your sign-ins stay on this phone. They pass through our relay to the store and are never stored or logged. "
-          : "Your sign-ins stay on this phone. When we check prices they pass through our relay to the store, and they’re never stored or logged. "}
+          ? `Your sign-ins stay on this ${device}. They pass through our relay to the store and are never stored or logged. `
+          : `Your sign-ins stay on this ${device}. When we check prices they pass through our relay to the store, and they’re never stored or logged. `}
         <button type="button" className={styles.inlineLink} onClick={() => setOpen(true)}>
           How this works
         </button>
@@ -61,7 +63,7 @@ export function TrustStrip({ short }: { short?: boolean }) {
         open={open}
         onOpenChange={setOpen}
         title="How sign-ins work"
-        description="Short version: your sign-ins live on this phone, and nothing about them is kept anywhere else."
+        description={`Short version: your sign-ins live on this ${device}, and nothing about them is kept anywhere else.`}
         footer={
           <Button variant="primary" size="lg" block onClick={() => setOpen(false)}>
             Got it
@@ -72,7 +74,7 @@ export function TrustStrip({ short }: { short?: boolean }) {
           <li>
             <span className={styles.num}>1</span>
             <p>
-              <b>You sign in once per store.</b> The sign-in is kept on this phone, in this browser. We have no
+              <b>You sign in once per store.</b> The sign-in is kept on this {device}, in this browser. We have no
               account system and no copy of it.
             </p>
           </li>

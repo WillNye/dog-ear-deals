@@ -1,6 +1,6 @@
 import { Check, ChevronLeft, Lock } from "lucide-react";
-import type { ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef, type ReactNode } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Button, Cover, Wordmark, cx, useIsDesktop } from "../../components";
 import { STEP_RAIL, TOTAL_STEPS } from "./flow";
 import { useSetup } from "./hooks";
@@ -31,15 +31,26 @@ export interface FrameProps {
   navExtra?: ReactNode;
   /** Centre the heading (import success). */
   center?: boolean;
+  /**
+   * The heading takes focus on every new step; change this to move focus to it again when the screen's state changes
+   * in place (import added, error, the first deal…).
+   */
+  focusKey?: string;
   className?: string;
 }
 
 /** The full-screen stepper: progress, Back, "Set up later", and the pinned footer. A folded card on desktop. */
 export function Frame({
-  step, back = null, topRight, before, title, lede, children, actions, secondary, note, pinned, navExtra, center, className,
+  step, back = null, topRight, before, title, lede, children, actions, secondary, note, pinned, navExtra, center, focusKey, className,
 }: FrameProps) {
   const desktop = useIsDesktop();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Each step replaces the button that was just pressed, so focus would drop to the page. Put it on the heading.
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+  }, [pathname, focusKey, desktop]);
   const { later } = useSetup();
   const setUpLater = (
     <button type="button" className={styles.skip} onClick={() => void later()}>
@@ -76,7 +87,9 @@ export function Frame({
           <div className={styles.dcard}>
             {step !== undefined && <p className={styles.kick}>Step {step} of {TOTAL_STEPS}</p>}
             {before}
-            <h1 className={cx(styles.h1, center && styles.center)}>{title}</h1>
+            <h1 ref={heading} tabIndex={-1} className={cx(styles.h1, center && styles.center)}>
+              {title}
+            </h1>
             {lede && <p className={cx(styles.lede, center && styles.center)}>{lede}</p>}
             <div className={styles.content}>{children}</div>
             {pinned && <div className={styles.pinnedDesk}>{pinned}</div>}
@@ -108,7 +121,9 @@ export function Frame({
       </header>
       {step !== undefined && <Progress step={step} />}
       {before}
-      <h1 className={cx(styles.h1, center && styles.center)}>{title}</h1>
+      <h1 ref={heading} tabIndex={-1} className={cx(styles.h1, center && styles.center)}>
+        {title}
+      </h1>
       {lede && <p className={cx(styles.lede, center && styles.center)}>{lede}</p>}
       <div className={styles.content}>{children}</div>
       {(actions || pinned || note) && (

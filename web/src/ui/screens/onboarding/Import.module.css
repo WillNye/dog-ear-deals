@@ -142,12 +142,12 @@
   color: var(--faint);
 }
 
-.mini .steps li {
+.howtoMini .steps li {
   padding: 9px 0;
   font-size: 13.5px;
 }
 
-.mini .steps {
+.howtoMini .steps {
   background: linear-gradient(90deg, var(--hair) 0 5px, transparent 5px 9px) 0 0 / 9px 1px repeat-x;
 }
 
