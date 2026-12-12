@@ -5,7 +5,7 @@
 import {
   AMAZON_PENDING_TTL_MS, ANONYMOUS_PRICING, KOBO_POLL_TIMEOUT_MS, PROVIDER_LABEL, PROVIDER_RETAILERS, REGION_CURRENCY,
   REGION_LABEL, RESUME_WINDOW_MS, RETAILERS, RETAILER_FORMAT, RETAILER_LABEL, RETAILER_PROVIDER, RETAILER_REGIONS,
-  RUN_COOLDOWN_MS,
+  RUN_COOLDOWN_MS, hasWishlist,
 } from "../../../core";
 import type {
   AboutInfo, BackupError, BackupPreview, BackupTable, ConnectionState, ConnectionView, DataTopic, EngineApi,
@@ -225,7 +225,8 @@ export function createSampleEngine(opts: SampleEngineOptions = {}): SampleEngine
       return { state: "cooldown", nextCheckAt: last.startedAt + RUN_COOLDOWN_MS, ...base };
     }
     const checkable = retailers.filter((r) => r.tracked && !skip.includes(r.retailer) && (r.status === "ready" || r.status === "anonymous"));
-    const canSync = checkable.some((r) => r.status === "ready");
+    // As the real gate: an empty TBR is nothing to check unless a tracked, connected store has a wishlist to sync.
+    const canSync = retailers.some((r) => r.tracked && r.status === "ready" && hasWishlist(r.retailer));
     if (checkable.length === 0) return { state: "nothing_to_check", nothingToCheck: "no_store", nextCheckAt: null, ...base };
     if (d().rows.length === 0 && !canSync) return { state: "nothing_to_check", nothingToCheck: "no_books", nextCheckAt: null, ...base };
     return { state: "ready", nextCheckAt: null, ...base };

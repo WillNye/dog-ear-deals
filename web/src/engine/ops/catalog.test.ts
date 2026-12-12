@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { RETAILERS, WISHLIST_RETAILERS } from "../../core";
 import { EngineError } from "../env";
 import { aTbrBook } from "../../db/testing/builders";
 import {
@@ -25,6 +26,8 @@ describe("op catalog", () => {
       expect(OPS[op]).toMatchObject({ idempotent: false, tokens: "none" });
     expect(OPS["chirp.search"]).toMatchObject({ tokens: "optional", idempotent: true, provider: "chirp" });
     expect(WISHLIST_OP.kindle).toBeUndefined();
+    // core's WISHLIST_RETAILERS (what the UI and the gate read) names exactly the retailers with a wishlist op.
+    expect(RETAILERS.filter((r) => WISHLIST_OP[r])).toEqual([...WISHLIST_RETAILERS]);
   });
   it("derives providers from the op prefix", () => {
     expect(OPS["audible.search"].provider).toBe("amazon");

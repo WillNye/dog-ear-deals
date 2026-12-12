@@ -1,6 +1,5 @@
-import { RETAILER_LABEL, RETAILER_PROVIDER } from "../../../core";
+import { hasWishlist, RETAILER_LABEL, RETAILER_PROVIDER } from "../../../core";
 import type { RetailerCode, RetailerProgress, RetailerReadiness, SyncStatus } from "../../../engine/api";
-import { WISHLIST_OP } from "../../../engine/ops/catalog";
 import { ago, formatCount } from "../../components";
 import type { SourceStatus } from "./SourceCard";
 
@@ -18,7 +17,7 @@ export function sourceLabel(retailer: RetailerCode, kind: SourceKind): string {
  * once, since one wishlist covers both Kobo stores (its tracked entry, when there is one).
  */
 export function wishlistSources(statuses: readonly SyncStatus[], readiness: ReadonlyMap<RetailerCode, RetailerReadiness>): SyncStatus[] {
-  const shown = statuses.filter((s) => WISHLIST_OP[s.retailer] && (readiness.get(s.retailer)?.tracked || s.lastAttemptAt !== null));
+  const shown = statuses.filter((s) => hasWishlist(s.retailer) && (readiness.get(s.retailer)?.tracked || s.lastAttemptAt !== null));
   const kept = new Map<string, SyncStatus>();
   for (const s of shown) {
     const key = RETAILER_PROVIDER[s.retailer] === "kobo" ? "kobo" : s.retailer;

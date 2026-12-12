@@ -53,6 +53,10 @@ export const RETAILER_REGIONS: Readonly<Record<RetailerCode, readonly RegionCode
 };
 /** Retailers whose search and price ops run without a sign-in (ownership then unknown). Decision §6.2. */
 export const ANONYMOUS_PRICING: readonly RetailerCode[] = ["chirp"];
+/** Retailers with a wishlist the app can sync (Kindle has none; one Kobo wishlist serves both Kobo stores). The engine's
+ *  op catalog (WISHLIST_OP) must agree; engine/ops/catalog.test.ts checks it. */
+export const WISHLIST_RETAILERS: readonly RetailerCode[] = ["audible", "chirp", "librofm", "kobo_ebook", "kobo_audiobook"];
+export const hasWishlist = (retailer: RetailerCode): boolean => WISHLIST_RETAILERS.includes(retailer);
 
 // Display names: the only place they are defined.
 export const RETAILER_LABEL: Readonly<Record<RetailerCode, string>> = {

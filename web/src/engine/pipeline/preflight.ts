@@ -1,8 +1,7 @@
-import { ANONYMOUS_PRICING, RETAILER_PROVIDER, RETAILER_REGIONS, RETAILERS, RUN_COOLDOWN_MS } from "../../core";
+import { ANONYMOUS_PRICING, hasWishlist, RETAILER_PROVIDER, RETAILER_REGIONS, RETAILERS, RUN_COOLDOWN_MS } from "../../core";
 import type { RetailerCode, Run, Settings, SkipReason } from "../../core";
 import type { Connection } from "../../db";
 import type { RetailerReadiness, RunGate, StartResult } from "../api";
-import { WISHLIST_OP } from "../ops/catalog";
 import type { RunLedger } from "./ledger";
 import { WARNING_TEXT } from "./libraries";
 
@@ -42,7 +41,7 @@ export function runGate(o: {
   else if (!retailers.some((r) => r.tracked && r.status !== "unavailable_in_region")) {
     state = "nothing_to_check";
     nothingToCheck = "no_store";
-  } else if (o.tbrCount === 0 && !retailers.some((r) => r.tracked && r.status === "ready" && WISHLIST_OP[r.retailer])) {
+  } else if (o.tbrCount === 0 && !retailers.some((r) => r.tracked && r.status === "ready" && hasWishlist(r.retailer))) {
     state = "nothing_to_check";
     nothingToCheck = "no_books";
   } else if (cooling) state = "cooldown";
