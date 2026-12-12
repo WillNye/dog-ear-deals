@@ -8,7 +8,7 @@ import type {
 } from "../../../engine/api";
 import {
   BookCard, BookCollection, Button, EmptyState, ErrorCard, FilterMenu, FormatChip, SearchField, Segmented, Skeleton,
-  buttonClass, encodeBookKey, formatCount, plural, useCollectionParams, useIsDesktop, type RenderMode, useNow,
+  buttonClass, encodeBookKey, formatCount, plural, useCollectionParams, useIsDesktop, type RenderMode, useNow, useToast,
 } from "../../components";
 import { ask, useEngineRefresh } from "../../engine/events";
 import { useEngine } from "../../engine/provider";
@@ -90,6 +90,7 @@ function HeartPage() {
 /** Mounted at /wishlist: every TBR book, where it came from, its best deal, and per-source sync. */
 export function WishlistScreen() {
   const engine = useEngine();
+  const toast = useToast();
   const isDesktop = useIsDesktop();
   const { searchParams, setFilters } = useCollectionParams();
   const show = parseShow(searchParams.get("show"));
@@ -161,21 +162,23 @@ export function WishlistScreen() {
 
   const setMuted = useCallback(
     (row: WishlistRow, muted: boolean) => {
-      void ask(() => engine.setMuted({ title: row.title, authors: row.authors }, muted)).catch(() => {});
+      void ask(() => engine.setMuted({ title: row.title, authors: row.authors }, muted)).catch(() =>
+        toast.show({ message: `We couldn’t ${muted ? "mute" : "unmute"} that book. Try again in a moment.`, tone: "warn" }),
+      );
     },
-    [engine],
+    [engine, toast],
   );
 
   const renderItem = useCallback(
     (row: WishlistRow, mode: RenderMode) => {
       const deal = row.bestDeal;
-      const watchAgain = (
+      const unmute = (
         <Button size="sm" variant="secondary" icon={<Eye aria-hidden="true" />} onClick={() => setMuted(row, false)}>
-          Watch again
+          Unmute
         </Button>
       );
       let footer;
-      if (row.muted) footer = watchAgain;
+      if (row.muted) footer = unmute;
       else if (mode !== "card") {
         footer = deal ? (
           <span className={styles.where}>
@@ -192,6 +195,7 @@ export function WishlistScreen() {
           authors={row.authors}
           coverUrl={row.imageUrl}
           bookKey={encodeBookKey(row)}
+          linkFormat={row.format === "any" ? undefined : row.format}
           format={row.format === "any" ? undefined : row.format}
           badges={
             <>
@@ -252,11 +256,11 @@ export function WishlistScreen() {
           </Button>
         }
       >
-        {tbr ? `None of your ${plural(tbr, "book")} are on sale today.` : "Nothing on your list is on sale today."}
+        {tbr === 1 ? "Your 1 book isn’t on sale today." : tbr ? `None of your ${plural(tbr, "book")} are on sale today.` : "Nothing on your list is on sale today."}
       </EmptyState>
     );
   } else if (!filtered && show === "muted") {
-    empty = <EmptyState title="Nothing muted.">Books you stop watching show up here. Their price history is kept.</EmptyState>;
+    empty = <EmptyState title="Nothing muted.">Books you mute show up here. Their price history is kept.</EmptyState>;
   } else {
     empty = (
       <EmptyState

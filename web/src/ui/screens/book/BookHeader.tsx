@@ -18,7 +18,7 @@ export interface BookHeaderProps {
   selectedFormat: ConcreteFormat;
   /** The selected format is still loading. */
   formatLoading: boolean;
-  /** The last Stop watching / Watch again didn't save. */
+  /** The last Mute / Unmute didn't save. */
   muteFailed: boolean;
   onFormatChange: (f: ConcreteFormat) => void;
   /** The parent ignores repeat presses while a change is saving (a disabled button would drop keyboard focus). */
@@ -32,7 +32,7 @@ export function BookHeader({ detail, muted, onDeal, titleLevel, selectedFormat, 
   const originsId = useId();
   const owned = ownedGroups(detail);
   const ownedFormats = new Set(owned.map((g) => g.format));
-  // The owned note wins: prices for a format the reader owns aren't watched, so there's no Stop watching to offer.
+  // The owned note wins: prices for a format the reader owns aren't watched, so there's no Mute to offer.
   const shownOwned = ownedFormats.has(detail.format);
   const other: ConcreteFormat = detail.format === "ebook" ? "audiobook" : "ebook";
   return (
@@ -116,7 +116,7 @@ export function BookHeader({ detail, muted, onDeal, titleLevel, selectedFormat, 
             {muted ? <EyeOff /> : <Eye />}
           </span>
           <span className={styles.watchText} aria-live="polite">
-            <b>{muted ? "Not watching" : "Watching"}</b>
+            <b>{muted ? "Muted" : "Watching"}</b>
             <span>{muted ? "It won't show in your deals. History is always kept." : "History is always kept"}</span>
           </span>
           <Button
@@ -125,7 +125,7 @@ export function BookHeader({ detail, muted, onDeal, titleLevel, selectedFormat, 
             onClick={onToggleMute}
             className={styles.watchBtn}
           >
-            {muted ? "Watch again" : "Stop watching"}
+            {muted ? "Unmute" : "Mute"}
           </Button>
           <p className={styles.watchErr} role="status">
             {muteFailed && (

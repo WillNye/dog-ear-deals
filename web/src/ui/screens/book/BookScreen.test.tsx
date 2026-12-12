@@ -162,8 +162,8 @@ describe("BookScreen", () => {
     renderPage(fake, `${PATH}?format=ebook`);
     expect(await screen.findByText("Not watching the ebook")).toBeTruthy();
     expect(screen.getByText("We don't watch prices for a format you already own.")).toBeTruthy();
-    // The owned note wins over Watching: no Stop watching for a format that isn't watched.
-    expect(screen.queryByRole("button", { name: "Stop watching" })).toBeNull();
+    // The owned note wins over Watching: no Mute for a format that isn't watched.
+    expect(screen.queryByRole("button", { name: "Mute" })).toBeNull();
     expect(screen.getByText("In your Kindle library")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Price history" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "See audiobook prices" }));
@@ -173,25 +173,25 @@ describe("BookScreen", () => {
   it("stops and resumes watching, keeping the history", async () => {
     const fake = fakeEngine();
     renderPage(fake);
-    fireEvent.click(await screen.findByRole("button", { name: "Stop watching" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Mute" }));
     await waitFor(() => expect(fake.setMuted).toHaveBeenCalledWith(KEY, true));
-    expect(await screen.findByText("Not watching")).toBeTruthy();
+    expect(await screen.findByText("Muted")).toBeTruthy();
     expect(screen.getByText(/History is always kept/)).toBeTruthy();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Watch again" })).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: "Watch again" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Unmute" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Unmute" }));
     await waitFor(() => expect(fake.setMuted).toHaveBeenLastCalledWith(KEY, false));
   });
 
-  it("says so in the watch block when Stop watching doesn't save", async () => {
+  it("says so in the watch block when Mute doesn't save", async () => {
     const fake = fakeEngine();
     fake.setMuted.mockImplementation(async () => {
       throw new Error("nope");
     });
     renderPage(fake);
-    fireEvent.click(await screen.findByRole("button", { name: "Stop watching" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Mute" }));
     expect(await screen.findByText("That didn't save. Try again.")).toBeTruthy();
     expect(screen.getByText("Watching")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Stop watching" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Mute" })).toBeTruthy();
   });
 
   it("never presents an owned format as a deal: own the ebook on Kindle, Kobo has a qualifying ebook offer", async () => {

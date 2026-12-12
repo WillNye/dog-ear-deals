@@ -56,14 +56,23 @@ describe("WishlistScreen", () => {
     expect(screen.getByRole("button", { name: `Source: ${first.displayName}` })).toBeTruthy();
   });
 
-  it("lists muted books, and Watch again takes the book off the muted list", async () => {
+  it("lists muted books, and Unmute takes the book off the muted list", async () => {
     const engine = sampleEngine();
     renderScreen(<WishlistScreen />, engine, "/wishlist?show=muted");
     const list = await screen.findByRole("list", { name: "Wishlist" });
     await waitFor(() => expect(within(list).getAllByRole("article")).toHaveLength(3));
-    fireEvent.click(within(list).getAllByRole("button", { name: "Watch again" })[0]);
+    fireEvent.click(within(list).getAllByRole("button", { name: "Unmute" })[0]);
     await waitFor(() => expect(within(screen.getByRole("list", { name: "Wishlist" })).getAllByRole("article")).toHaveLength(2));
     expect((await engine.tbrTotals()).muted).toBe(2);
+  });
+
+  it("says so when Unmute doesn't save", async () => {
+    const engine = sampleEngine();
+    vi.spyOn(engine, "setMuted").mockRejectedValue(new Error("db"));
+    renderScreen(<WishlistScreen />, engine, "/wishlist?show=muted");
+    const list = await screen.findByRole("list", { name: "Wishlist" });
+    fireEvent.click((await within(list).findAllByRole("button", { name: "Unmute" }))[0]);
+    expect(await screen.findByText("We couldn’t unmute that book. Try again in a moment.")).toBeTruthy();
   });
 
   it("shows each source's sync state, Sync now, and the Chirp note", async () => {
