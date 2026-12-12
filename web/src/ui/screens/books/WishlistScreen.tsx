@@ -3,13 +3,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { RETAILER_LABEL } from "../../../core";
 import type {
-  ExportView, LibraryExportKind, OriginView, RegionCode, RetailerReadiness, SyncStatus, TbrTotals, WishlistOrigin,
-  WishlistQuery, WishlistRow,
+  ExportView, JobSnapshot, LibraryExportKind, OriginView, RegionCode, RetailerReadiness, SyncStatus, TbrTotals,
+  WishlistOrigin, WishlistQuery, WishlistRow,
 } from "../../../engine/api";
 import {
   BookCard, Button, EmptyState, ErrorCard, FilterMenu, FormatChip, SearchField, Segmented, Skeleton,
   buttonClass, encodeBookKey, useCollectionParams, useIsDesktop, type RenderMode,
 } from "../../components";
+import { useEngineRefresh } from "../../engine/events";
 import { useEngine } from "../../engine/provider";
 import { PageHeader } from "../../shell/PageHeader";
 import styles from "./books.module.css";
@@ -18,7 +19,7 @@ import { LiveCollection } from "./LiveCollection";
 import { CHIRP_NOTE, OriginChips } from "./OriginChips";
 import { SourceCard, SyncNowButton, ConnectLink } from "./SourceCard";
 import { blockerOf, sourceLabel, sourceStatus } from "./status";
-import { ask, useEngineFeed, useNow } from "./useEngineFeed";
+import { ask, useNow, useRunningJob } from "./useEngineFeed";
 import { laneOf, useSync } from "./useSync";
 import { useSearchText } from "./useSearchText";
 
@@ -37,8 +38,8 @@ const FORMATS = [
   { value: "ebook", label: "Ebook" },
 ];
 
-const LIST_TOPICS = ["wishlist", "settings"] as const;
-const META_TOPICS = ["wishlist", "settings", "exports", "connections", "library"] as const;
+const LIST_TOPICS = ["wishlist", "tbr", "settings"] as const;
+const META_TOPICS = ["wishlist", "tbr", "settings", "exports", "connections", "library"] as const;
 
 interface Meta {
   totals: TbrTotals;
@@ -98,9 +99,10 @@ export function WishlistScreen() {
   const q = searchParams.get("q") ?? "";
   const [text, setText] = useSearchText(q, (v) => setFilters({ q: v || null }, { replace: true }));
 
-  const list = useEngineFeed(LIST_TOPICS);
-  const metaFeed = useEngineFeed(META_TOPICS);
-  const job = metaFeed.job;
+  // Refetch on data events and once more when a sync or check ends.
+  const listRevision = useEngineRefresh(LIST_TOPICS, { jobEnd: true });
+  const metaRevision = useEngineRefresh(META_TOPICS, { jobEnd: true });
+  const job = useRunningJob();
   const sync = useSync(job);
   const now = useNow();
 
@@ -128,7 +130,7 @@ export function WishlistScreen() {
     return () => {
       live = false;
     };
-  }, [engine, metaFeed.rev]);
+  }, [engine, metaRevision]);
 
   const exportKinds = useMemo(
     () => new Map<number, LibraryExportKind>((meta?.exports ?? []).map((e) => [e.id, e.kind])),
@@ -356,7 +358,7 @@ export function WishlistScreen() {
           getKey={rowKey}
           renderItem={renderItem}
           filterKey={filterKey}
-          rev={list.rev}
+          rev={listRevision}
           changedText="Your wishlist changed."
           estimateSize={isDesktop ? 132 : 168}
           gridMinWidth={168}
@@ -388,7 +390,7 @@ function Sources({
   now,
 }: {
   meta: Meta | null;
-  job: ReturnType<typeof useEngineFeed>["job"];
+  job: JobSnapshot | null;
   sync: ReturnType<typeof useSync>;
   now: number;
 }) {

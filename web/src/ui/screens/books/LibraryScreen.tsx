@@ -8,6 +8,7 @@ import {
   BookCard, Button, Card, EmptyState, ErrorCard, FilterMenu, SearchField, Segmented, Skeleton, cx,
   encodeBookKey, useCollectionParams, useIsDesktop, type RenderMode,
 } from "../../components";
+import { useEngineRefresh } from "../../engine/events";
 import { useEngine } from "../../engine/provider";
 import { PageHeader } from "../../shell/PageHeader";
 import styles from "./books.module.css";
@@ -15,7 +16,7 @@ import { books, callNumber, formatCount, shortDate } from "./format";
 import { LiveCollection } from "./LiveCollection";
 import { ConnectLink, SourceCard, SyncNowButton, type SourceStatus } from "./SourceCard";
 import { blockerOf, sourceLabel, sourceStatus } from "./status";
-import { ask, useEngineFeed, useNow } from "./useEngineFeed";
+import { ask, useNow, useRunningJob } from "./useEngineFeed";
 import { useSearchText } from "./useSearchText";
 import { laneOf, useSync } from "./useSync";
 
@@ -60,9 +61,10 @@ export function LibraryScreen() {
   const q = searchParams.get("q") ?? "";
   const [text, setText] = useSearchText(q, (v) => setFilters({ q: v || null }, { replace: true }));
 
-  const list = useEngineFeed(LIST_TOPICS);
-  const metaFeed = useEngineFeed(META_TOPICS);
-  const job = metaFeed.job;
+  // Refetch on data events and once more when a sync or check ends.
+  const listRevision = useEngineRefresh(LIST_TOPICS, { jobEnd: true });
+  const metaRevision = useEngineRefresh(META_TOPICS, { jobEnd: true });
+  const job = useRunningJob();
   const sync = useSync(job);
   const now = useNow();
 
@@ -90,7 +92,7 @@ export function LibraryScreen() {
     return () => {
       live = false;
     };
-  }, [engine, metaFeed.rev]);
+  }, [engine, metaRevision]);
 
   // Phone: the store tabs scroll sideways; keep the selected one in view (a link straight to ?store=chirp).
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -258,7 +260,7 @@ export function LibraryScreen() {
           getKey={ownedKey}
           renderItem={renderItem}
           filterKey={filterKey}
-          rev={list.rev}
+          rev={listRevision}
           changedText="Your library changed."
           onTotal={setTotal}
           estimateSize={isDesktop ? 132 : 128}

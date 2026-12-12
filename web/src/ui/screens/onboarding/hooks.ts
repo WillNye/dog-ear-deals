@@ -1,8 +1,9 @@
 /** Engine data hooks shared by the setup screens, the checklist card and the home redirect. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import type { DataTopic, EngineApi, EngineEvent, OnboardingState } from "../../../engine/api";
+import type { DataTopic, EngineApi, OnboardingState } from "../../../engine/api";
 import { useIsDesktop } from "../../components";
+import { useEngineRefresh } from "../../engine/events";
 import { useEngine } from "../../engine/provider";
 
 export interface Query<T> {
@@ -14,8 +15,8 @@ export interface Query<T> {
 }
 
 /**
- * Runs `load` against the engine, and again whenever a `data` event names one of `topics` (or `key` changes).
- * The last good data stays visible while a refetch runs.
+ * Runs `load` against the engine, and again whenever a `data` event names one of `topics` (throttled, through the
+ * shared useEngineRefresh) or `key` changes. The last good data stays visible while a refetch runs.
  */
 export function useEngineQuery<T>(load: (engine: EngineApi) => Promise<T>, topics: readonly DataTopic[], key = ""): Query<T> {
   const engine = useEngine();
@@ -24,8 +25,8 @@ export function useEngineQuery<T>(load: (engine: EngineApi) => Promise<T>, topic
     loadRef.current = load;
   });
   const [tick, setTick] = useState(0);
+  const revision = useEngineRefresh(topics);
   const [state, setState] = useState<{ data?: T; error?: unknown; doneKey: string | null }>({ doneKey: null });
-  const topicsKey = topics.join(",");
 
   useEffect(() => {
     let live = true;
@@ -36,51 +37,10 @@ export function useEngineQuery<T>(load: (engine: EngineApi) => Promise<T>, topic
     return () => {
       live = false;
     };
-  }, [engine, key, tick]);
-
-  useEffect(() => {
-    const wanted = topicsKey.split(",");
-    let live = true;
-    let id: number | null = null;
-    void engine
-      .subscribe((e) => {
-        if (e.type === "data" && e.topics.some((t) => wanted.includes(t))) setTick((t) => t + 1);
-      })
-      .then((i) => {
-        if (live) id = i;
-        else void engine.unsubscribe(i);
-      });
-    return () => {
-      live = false;
-      if (id !== null) void engine.unsubscribe(id);
-    };
-  }, [engine, topicsKey]);
+  }, [engine, key, tick, revision]);
 
   const reload = useCallback(() => setTick((t) => t + 1), []);
   return { data: state.data, error: state.error, loading: state.doneKey !== key, reload };
-}
-
-/** Calls `listener` for every engine event while mounted. */
-export function useEngineEvents(listener: (e: EngineEvent) => void) {
-  const engine = useEngine();
-  const ref = useRef(listener);
-  useEffect(() => {
-    ref.current = listener;
-  });
-  useEffect(() => {
-    let live = true;
-    let id: number | null = null;
-    void engine
-      .subscribe((e) => ref.current(e))
-      .then((i) => {
-        if (live) id = i;
-        else void engine.unsubscribe(i);
-      });
-    return () => {
-      live = false;
-      if (id !== null) void engine.unsubscribe(id);
-    };
-  }, [engine]);
 }
 
 /** The current time, ticking every `ms` while mounted. */

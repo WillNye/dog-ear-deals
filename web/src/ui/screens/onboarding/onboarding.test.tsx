@@ -159,8 +159,11 @@ describe("import", () => {
     await waitFor(async () => expect(await sample!.listExports()).toHaveLength(2), SLOW);
     expect(screen.queryByText(/replace/i)).toBeNull();
     expect(screen.queryByText(/keep both/i)).toBeNull();
-    const list = await screen.findByRole("list", { name: /Your lists/ });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    // Engine refetches are throttled (one per second at most), so the second card can trail the first.
+    await waitFor(
+      () => expect(within(screen.getByRole("list", { name: /Your lists/ })).getAllByRole("listitem")).toHaveLength(2),
+      SLOW,
+    );
   });
 
   it("explains an unrecognised file and an empty one", async () => {

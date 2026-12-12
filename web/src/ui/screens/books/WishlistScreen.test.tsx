@@ -151,7 +151,8 @@ describe("WishlistScreen", () => {
     window.location.hash = "#/book/abc";
     items = [row("Brand New"), ...items];
     act(() => engine.emit({ type: "data", topics: ["wishlist"] }));
-    const pill = await screen.findByRole("button", { name: /Your wishlist changed\. Refresh/ });
+    // Refetches are throttled: the second event within a second lands at the end of the window.
+    const pill = await screen.findByRole("button", { name: /Your wishlist changed\. Refresh/ }, { timeout: 2500 });
     expect(screen.queryByRole("heading", { name: "Brand New" })).toBeNull();
     window.location.hash = "";
     fireEvent.click(pill);

@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import type { DealCard, JobSnapshot, RunGate, Settings } from "../../../engine/api";
 import { Button, Skeleton, Stamp, cx, useIsDesktop } from "../../components";
 import { useEngine } from "../../engine/provider";
+import { useEngineEvents } from "../../engine/events";
 import styles from "./Check.module.css";
 import { CheckEnding } from "./CheckEnding";
 import { StatusIcon } from "./StatusIcon";
@@ -11,7 +12,7 @@ import { DealRow } from "./DealRow";
 import { formatClock } from "./format";
 import { Frame, Hl } from "./Frame";
 import { Announcer, useAnnounce } from "./announce";
-import { useEngineEvents, useEngineQuery, useNow } from "./hooks";
+import { useEngineQuery, useNow } from "./hooks";
 import { dealKey, PHASE_LABEL, segments, storeProgress, type StoreProgress } from "./progress";
 
 type View =
