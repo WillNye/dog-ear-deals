@@ -156,6 +156,11 @@
   padding-top: 4px;
 }
 
+/* In the sheet, the close button floats in the top corner: keep the title clear of it. */
+.sheet .hdText {
+  padding-right: 44px;
+}
+
 .title {
   font: 800 25px/1.02 var(--disp);
   letter-spacing: -0.045em;

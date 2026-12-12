@@ -3,6 +3,7 @@ import { Route, Routes, useLocation, useNavigationType } from "react-router-dom"
 import LabPage from "../lab/LabPage";
 import { backgroundOf } from "./components/bookLink";
 import { NavTypeContext } from "./components/navigationType";
+import { ToastProvider } from "./components/Toast/Toast";
 import { BookScreen } from "./screens/book";
 import { LibraryScreen, WishlistScreen } from "./screens/books";
 import { DealsScreen } from "./screens/deals";
@@ -23,6 +24,8 @@ const Gallery = import.meta.env.DEV ? lazy(() => import("./gallery/Gallery")) : 
  * Book details is a modal route: links made with BookLink / useOpenBook carry `state.backgroundLocation`, so the
  * screen underneath stays rendered (and mounted, with its scroll) while /book/:key shows as a sheet on top.
  * A direct load of /book/:key (no background) renders it as a full page in the shell.
+ *
+ * One ToastProvider holds both, so the book sheet (rendered beside the shell, not inside it) can show toasts too.
  */
 export function AppRoutes() {
   const location = useLocation();
@@ -30,39 +33,41 @@ export function AppRoutes() {
   const background = backgroundOf(location);
   return (
     <NavTypeContext.Provider value={navType}>
-      {/* Always pass a location so the tree keeps the same shape (and stays mounted) when a sheet opens. */}
-      <Routes location={background ?? location}>
-        <Route path="/lab" element={<LabPage />} />
-        {Gallery && (
-          <Route
-            path="/gallery"
-            element={
-              <Suspense fallback={null}>
-                <Gallery />
-              </Suspense>
-            }
-          />
-        )}
-        <Route element={<BareShell />}>
-          <Route path="/setup/*" element={<OnboardingScreen />} />
-        </Route>
-        <Route element={<AppShell />}>
-          <Route index element={<HomeRedirect />} />
-          <Route path="/deals" element={<DealsScreen />} />
-          <Route path="/wishlist" element={<WishlistScreen />} />
-          <Route path="/library" element={<LibraryScreen />} />
-          <Route path="/book/:key" element={<BookScreen presentation="page" />} />
-          <Route path="/runs" element={<RunsScreen />} />
-          <Route path="/settings/lists/*" element={<ListsScreen />} />
-          <Route path="/settings/*" element={<SettingsScreen />} />
-          <Route path="*" element={<HomeRedirect />} />
-        </Route>
-      </Routes>
-      {background && (
-        <Routes>
-          <Route path="/book/:key" element={<BookSheet />} />
+      <ToastProvider>
+        {/* Always pass a location so the tree keeps the same shape (and stays mounted) when a sheet opens. */}
+        <Routes location={background ?? location}>
+          <Route path="/lab" element={<LabPage />} />
+          {Gallery && (
+            <Route
+              path="/gallery"
+              element={
+                <Suspense fallback={null}>
+                  <Gallery />
+                </Suspense>
+              }
+            />
+          )}
+          <Route element={<BareShell />}>
+            <Route path="/setup/*" element={<OnboardingScreen />} />
+          </Route>
+          <Route element={<AppShell />}>
+            <Route index element={<HomeRedirect />} />
+            <Route path="/deals" element={<DealsScreen />} />
+            <Route path="/wishlist" element={<WishlistScreen />} />
+            <Route path="/library" element={<LibraryScreen />} />
+            <Route path="/book/:key" element={<BookScreen presentation="page" />} />
+            <Route path="/runs" element={<RunsScreen />} />
+            <Route path="/settings/lists/*" element={<ListsScreen />} />
+            <Route path="/settings/*" element={<SettingsScreen />} />
+            <Route path="*" element={<HomeRedirect />} />
+          </Route>
         </Routes>
-      )}
+        {background && (
+          <Routes>
+            <Route path="/book/:key" element={<BookSheet />} />
+          </Routes>
+        )}
+      </ToastProvider>
     </NavTypeContext.Provider>
   );
 }

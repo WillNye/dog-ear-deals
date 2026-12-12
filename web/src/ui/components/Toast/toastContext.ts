@@ -22,3 +22,6 @@ export function useToast(): ToastApi {
   if (!api) throw new Error("useToast must be used inside <ToastProvider>");
   return api;
 }
+
+/** Marks the toast stack (data-toast-viewport), so an open sheet can let its actions be used without closing. */
+export const TOAST_VIEWPORT_ATTR = "data-toast-viewport";

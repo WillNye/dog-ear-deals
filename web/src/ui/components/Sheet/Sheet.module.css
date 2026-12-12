@@ -52,6 +52,20 @@
   padding: 10px 20px 0;
 }
 
+/* No visible title or description: the close button floats in the corner, so the body starts right under the grab. */
+.headerFloat {
+  position: absolute;
+  z-index: 4;
+  top: 20px;
+  right: 0;
+  padding-top: 0;
+}
+
+.heading {
+  flex: 1;
+  min-width: 0;
+}
+
 .title {
   flex: 1;
   min-width: 0;
@@ -114,6 +128,11 @@
 
   .header {
     padding: 24px 28px 0;
+  }
+
+  .headerFloat {
+    top: 22px;
+    padding-top: 0;
   }
 
   .close {

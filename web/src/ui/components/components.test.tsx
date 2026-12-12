@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -294,6 +294,8 @@ describe("form controls", () => {
   });
 });
 
+const cleanupSheets = () => cleanup();
+
 describe("Sheet", () => {
   it("opens as a named dialog and closes on Esc", async () => {
     function S() {
@@ -310,6 +312,95 @@ describe("Sheet", () => {
     expect(dialog.textContent).toContain("Body");
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("returns focus to what opened it when there is no trigger", async () => {
+    function S() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <Button onClick={() => setOpen(true)}>Remove</Button>
+          <Sheet open={open} onOpenChange={setOpen} title="Remove this list">
+            Body
+          </Sheet>
+        </>
+      );
+    }
+    render(<S />);
+    const opener = screen.getByRole("button", { name: "Remove" });
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = await screen.findByRole("dialog", { name: "Remove this list" });
+    await vi.waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await vi.waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it("returns focus when it unmounts open, like a route sheet", async () => {
+    function S() {
+      const [shown, setShown] = useState(false);
+      return (
+        <>
+          <a href="#book" onClick={(e) => (e.preventDefault(), setShown(true))}>
+            Open the book
+          </a>
+          {shown && (
+            <Sheet open onOpenChange={(o) => !o && setShown(false)} title="Book details" hideTitle>
+              Body
+            </Sheet>
+          )}
+        </>
+      );
+    }
+    render(<S />);
+    const link = screen.getByRole("link", { name: "Open the book" });
+    link.focus();
+    fireEvent.click(link);
+    const dialog = await screen.findByRole("dialog", { name: "Book details" });
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await vi.waitFor(() => expect(document.activeElement).toBe(link));
+  });
+
+  it("floats the close button when there's no visible title or description", async () => {
+    render(
+      <Sheet open onOpenChange={() => {}} title="Book details" hideTitle>
+        Body
+      </Sheet>,
+    );
+    const close = await screen.findByRole("button", { name: "Close" });
+    expect(close.parentElement!.className).toMatch(/headerFloat/);
+    cleanupSheets();
+    render(
+      <Sheet open onOpenChange={() => {}} title="Remove this list">
+        Body
+      </Sheet>,
+    );
+    expect((await screen.findByRole("button", { name: "Close" })).parentElement!.className).not.toMatch(/headerFloat/);
+  });
+
+  it("lets a toast's action be used without closing the sheet", async () => {
+    const undo = vi.fn();
+    function S() {
+      const toast = useToast();
+      const [open, setOpen] = useState(true);
+      return (
+        <Sheet open={open} onOpenChange={setOpen} title="Book details">
+          <Button onClick={() => toast.show({ message: "Stopped watching", action: { label: "Undo", onAction: undo } })}>Mute</Button>
+        </Sheet>
+      );
+    }
+    render(
+      <ToastProvider>
+        <S />
+      </ToastProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Mute" }));
+    const action = await screen.findByRole("button", { name: "Undo" });
+    fireEvent.pointerDown(action);
+    fireEvent.click(action);
+    expect(undo).toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Book details" })).toBeTruthy();
   });
 });
 

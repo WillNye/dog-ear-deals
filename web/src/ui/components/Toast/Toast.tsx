@@ -64,7 +64,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div className={styles.viewport} role="status" aria-live="polite">
+      <div className={styles.viewport} role="status" aria-live="polite" data-toast-viewport="">
         {items.map((t) => (
           <Toast key={t.id} {...t} onDismiss={() => dismiss(t.id)} />
         ))}

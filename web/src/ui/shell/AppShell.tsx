@@ -3,7 +3,6 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAppNavigationType } from "../components/navigationType";
 import { Wordmark } from "../components/Brand/Brand";
-import { ToastProvider } from "../components/Toast/Toast";
 import { RunStatusProvider } from "../screens/runs";
 import styles from "./AppShell.module.css";
 import { EngineStart } from "./EngineStart";
@@ -90,35 +89,33 @@ function Frame({ children }: { children: ReactNode }) {
 }
 
 /**
- * The app frame with toasts and the run status. Screens render into <main> through the router Outlet (or children)
- * once the engine has started; until then <main> shows the start splash (or its error), with navigation already in
- * place. The frame never remounts when the start finishes.
+ * The app frame with the run status (toasts come from AppRoutes' ToastProvider, around every route). Screens render
+ * into <main> through the router Outlet (or children) once the engine has started; until then <main> shows the start
+ * splash (or its error), with navigation already in place. The frame never remounts when the start finishes.
  *
  * RunStatusProvider wraps the whole frame (the header pill reads it), so it mounts before the engine has started:
  * when Lane 6 feeds it from the engine, it must wait for useEngineStart() to report "ready" before calling the engine.
  */
 export function AppShell({ children }: { children?: ReactNode }) {
   return (
-    <ToastProvider>
-      <RunStatusProvider>
-        <Frame>
-          <EngineStart>{children ?? <Outlet />}</EngineStart>
-        </Frame>
-        <TurnstileSheet />
-      </RunStatusProvider>
-    </ToastProvider>
+    <RunStatusProvider>
+      <Frame>
+        <EngineStart>{children ?? <Outlet />}</EngineStart>
+      </Frame>
+      <TurnstileSheet />
+    </RunStatusProvider>
   );
 }
 
 /** A frame without navigation, for onboarding. */
 export function BareShell({ children }: { children?: ReactNode }) {
   return (
-    <ToastProvider>
+    <>
       <ScrollToTop />
       <main id="main" tabIndex={-1} className={styles.bare}>
         <EngineStart>{children ?? <Outlet />}</EngineStart>
       </main>
       <TurnstileSheet />
-    </ToastProvider>
+    </>
   );
 }

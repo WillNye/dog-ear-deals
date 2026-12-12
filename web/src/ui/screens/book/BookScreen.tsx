@@ -12,7 +12,6 @@ import { PriceSummary } from "./PriceSummary";
 import { formatIsOwned, formatNoun, lastChecked, priceRows } from "./prices";
 import styles from "./BookScreen.module.css";
 import { useBookDetail } from "./useBookDetail";
-import { useReturnFocus } from "./useReturnFocus";
 
 export interface BookScreenProps {
   /**
@@ -52,7 +51,6 @@ export function BookScreen({ presentation, now = Date.now }: BookScreenProps) {
   const t = useMemo(() => (data ? now() : 0), [data, now]);
 
   const page = presentation === "page";
-  useReturnFocus(!page);
   const titleLevel = page ? 1 : 2;
   const sectionLevel = page ? 2 : 3;
 

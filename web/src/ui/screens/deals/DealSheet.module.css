@@ -1,18 +1,7 @@
 /* Deal detail sheet, ported from the Deals board (.sheet, .sh-top, .best, .perf, .sec, .rtab, .rrow, .spark). */
 
-/*
- * The sheet's header row holds only the close button here (the title is visually hidden and the cover row shows
- * it), so it floats over the top-right corner like the board's .sh-close instead of taking a row of its own.
- * Sheet renders: grab, header, body, footer.
- */
-.sheet > :nth-child(2) {
-  position: absolute;
-  z-index: 4;
-  top: 20px;
-  right: 0;
-  padding-top: 0;
-}
-
+/* The close button floats over the top-right corner (Sheet does that when the title is hidden), so the text keeps
+   clear of it. */
 .top {
   display: flex;
   gap: 16px;
@@ -122,10 +111,6 @@
 }
 
 @media (min-width: 900px) {
-  .sheet > :nth-child(2) {
-    top: 22px;
-  }
-
   .top {
     margin-top: 12px;
   }
