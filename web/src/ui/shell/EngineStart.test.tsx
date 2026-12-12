@@ -3,6 +3,7 @@ import { StrictMode, useEffect, type ReactNode } from "react";
 import { MemoryRouter, Route, Routes, useNavigate, type NavigateFunction } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EngineApi, EngineEvent, EngineListener, EngineStatus, JobSnapshot } from "../../engine/api";
+import { engineError } from "../engine/errors";
 import { EngineProvider, useEngine } from "../engine/provider";
 import { createSampleEngine } from "../engine/sample";
 import { START_TIMEOUT_MS } from "../engine/start";
@@ -138,6 +139,37 @@ describe("engine start", () => {
     } finally {
       Object.defineProperty(window, "location", { configurable: true, value: original });
     }
+  });
+
+  it.each([
+    ["open_elsewhere", "Dog-Ear Deals is open in another tab.", "Close it or switch to it, then reload this one."],
+    ["newer_schema", "This page is out of date.", "newer version of Dog-Ear Deals"],
+    ["db_open_failed", "Dog-Ear Deals couldn’t start.", "We couldn’t open your saved books. Reload the page to try again."],
+  ])("says why it couldn't start when init reports %s, with Reload", async (error, title, body) => {
+    const reload = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", { configurable: true, value: { ...original, reload } });
+    try {
+      const { engine } = fakeEngine(() => Promise.resolve({ ...STATUS, ready: false, error }));
+      renderShell(engine);
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toContain(title);
+      expect(alert.textContent).toContain(body);
+      expect(alert.textContent).not.toContain("Private browsing");
+      fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: original });
+    }
+  });
+
+  it("words a worker that never loaded (init rejects with worker_failed) as its own card", async () => {
+    const { engine } = fakeEngine(() => Promise.reject(engineError("worker_failed")));
+    renderShell(engine);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Dog-Ear Deals couldn’t start.");
+    expect(alert.textContent).toContain("Reload to try again.");
+    expect(alert.textContent).not.toContain("Your books are safe");
   });
 
   it("shows Reload when starting takes too long, and still opens the app if the start finishes late", async () => {

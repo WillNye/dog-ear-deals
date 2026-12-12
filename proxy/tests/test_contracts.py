@@ -307,3 +307,28 @@ def test_largest_ascii_batch_fits_the_body_limit_and_non_ascii_does_not() -> Non
     assert _largest_batch_request("a") < MAX_BODY_BYTES
     assert _largest_batch_request("é") > MAX_BODY_BYTES
     assert _largest_batch_request("語") > MAX_BODY_BYTES
+
+
+def test_stream_line_fields_left_out_when_none_are_optional_in_the_schema() -> None:
+    """Lines go out with `exclude_none=True`, so `done.retryAfterMs`, `done.state` and `progress.total` are absent,
+    never null, when unset. The generated type must say `field?: T`, not a required `T | null`; each line's `type`
+    stays required, so the union still narrows."""
+    from dogear_proxy.stream import DoneLine, ProgressLine, encode_line
+
+    assert json.loads(encode_line(DoneLine())) == {"type": "done"}
+    assert json.loads(encode_line(ProgressLine(done=3))) == {"type": "progress", "done": 3}
+    schema = json.loads((Path(__file__).resolve().parents[2] / "schemas" / "proxy.schema.json").read_text())
+    defs = schema["$defs"]
+    assert defs["DoneLine"]["required"] == ["type"]
+    assert defs["DoneLine"]["properties"]["retryAfterMs"] == {"type": "integer"}
+    assert defs["DoneLine"]["properties"]["state"] == {"additionalProperties": True, "type": "object"}
+    assert defs["ProgressLine"]["required"] == ["type", "done"]
+    assert defs["ProgressLine"]["properties"]["total"] == {"type": "integer"}
+    generated = (Path(__file__).resolve().parents[2] / "web" / "src" / "schema" / "generated.ts").read_text()
+    done = generated.split("export interface DoneLine {", 1)[1].split("\n}", 1)[0]
+    assert "  retryAfterMs?: number;" in done
+    assert "  state?: {" in done
+    assert '  type: "done";' in done
+    progress = generated.split("export interface ProgressLine {", 1)[1].split("\n}", 1)[0]
+    assert "  total?: number;" in progress
+    assert "  done: number;" in progress

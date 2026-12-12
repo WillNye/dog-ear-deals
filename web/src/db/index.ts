@@ -10,6 +10,10 @@ export type { KeyStore, EncryptedBlob, TokenVault } from "./vault";
 export type { DbOpenErrorCode } from "./driver";
 export { createTokenVault, memoryKeyStore, indexedDbKeyStore, DbOpenError, DatabaseReplacedError };
 
+/** Set on a DbOpenError raised after the database file opened (migrating or setting up over it): the saved data is
+ *  there, so the engine must report it, never stand an empty database in for it. */
+export type DbOpenStage = "after_open";
+
 /** Opens the driver and migrates it. Every failure rejects with a DbOpenError (Plan 5 maps it to `fatal`). */
 export async function openDatabase(opts: { driver: "opfs" | "memory"; vault: TokenVault; now?: () => number }): Promise<Database> {
   let sql: SqlDb | null = null;
@@ -23,6 +27,7 @@ export async function openDatabase(opts: { driver: "opfs" | "memory"; vault: Tok
     } catch {
       // the open error is what matters
     }
-    throw classifyOpenError(e);
+    const error = classifyOpenError(e);
+    throw sql === null ? error : Object.assign(error, { stage: "after_open" satisfies DbOpenStage });
   }
 }

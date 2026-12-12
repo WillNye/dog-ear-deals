@@ -22,7 +22,7 @@ function fakeTransport(script: Script): Transport & { requests: OpRequest[]; opt
   };
 }
 
-const done: StreamLine = { type: "done", retryAfterMs: null, state: null };
+const done: StreamLine = { type: "done" };
 const item = (title: string): StreamLine => ({ type: "item", data: { title } });
 
 function renderLab(transport: Transport, extra: Partial<LabDeps> = {}, path = "/lab") {

@@ -166,7 +166,7 @@ describe("import", () => {
     const base = await prime(async () => {});
     // Like the real engine: mode "new" with a list from the same app already there answers needs_choice.
     const commit = vi.fn(async (...[id, choice]: Parameters<EngineApi["commitExport"]>) => {
-      if (choice.mode === "new" && (await base.listExports()).some((e) => e.kind === "storygraph")) {
+      if (choice?.mode === "new" && (await base.listExports()).some((e) => e.kind === "storygraph")) {
         return { ok: false as const, error: "needs_choice" as const };
       }
       return base.commitExport(id, choice);
@@ -702,6 +702,21 @@ describe("first check", () => {
     expect(screen.getByText("The 3 deals found so far are saved.")).toBeTruthy();
   });
 
+  it("a stopped check counts what was saved, not the deals shown while it ran", async () => {
+    const none = { items: [], total: 0, offset: 0, facets: { customDealTypes: [], retailers: [], formats: [] }, empty: null, latestRunId: 1, ratesDate: null };
+    const f = runningEngine({ deals: async () => none as unknown as DealsPage });
+    renderAt("/setup/check", { engine: f.engine });
+    expect(await screen.findByRole("heading", { level: 1, name: /Checking your TBR/ })).toBeTruthy();
+    act(() => f.emit({ type: "deal", jobId: "j1", deal: deal("The Lighthouse Cartographer", 72) }));
+    act(() => f.emit({ type: "deal", jobId: "j1", deal: deal("Salt & Static", 80) }));
+    const summary = { retailers: {}, warnings: [], durationMs: 9_000, proxyCalls: 0, dealsFound: 0, tbrCount: 189 } as RunSummary;
+    act(() => f.emit({ type: "job", job: job({ status: "cancelled", dealsFound: 0, summary }) }));
+    expect(await screen.findByRole("heading", { level: 1, name: /Check stopped/ })).toBeTruthy();
+    expect(screen.getByText("Nothing was found before it stopped. Your list is saved.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /See my deals/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Go to the app/ })).toBeTruthy();
+  });
+
   it("skips a tracked store that isn't connected instead of failing to start, and says so", async () => {
     let listener: ((e: EngineEvent) => void) | null = null;
     const startCheck = vi.fn(async () => ({ ok: true as const, jobId: "j1" }));
@@ -895,9 +910,10 @@ function job(patch: Partial<JobSnapshot>): JobSnapshot {
     warnings: [], dealsFound: 0, summary: null, ...patch,
   };
 }
-function runningEngine() {
+function runningEngine(over: Parameters<typeof fakeEngine>[0] = {}) {
   let listener: ((e: EngineEvent) => void) | null = null;
   const engine = fakeEngine({
+    ...over,
     subscribe: async (l: (e: EngineEvent) => void) => {
       listener = l;
       return 1;

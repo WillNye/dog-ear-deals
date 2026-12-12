@@ -1,10 +1,12 @@
 import react from "@vitejs/plugin-react";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { loadEnv, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
+const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string };
 
 /**
  * The dev server's React refresh preamble is an inline script, which the CSP (`script-src 'self'`) blocks, so the
@@ -18,13 +20,32 @@ function stripCspInDev(): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => {
+/**
+ * A build never ships the sample engine (made-up deals, fake sign-ins): `VITE_ENGINE=sample` is for the dev server and
+ * tests only. The app ignores it in production builds; failing here makes a stray `.env*` line or CI variable loud.
+ */
+export function assertBuildEnv(command: "build" | "serve", env: Record<string, string>): void {
+  if (command === "build" && env.VITE_ENGINE === "sample") {
+    throw new Error(
+      "VITE_ENGINE=sample is set, but a build never ships the sample engine. Remove it from the environment and any " +
+        "web/.env* file (use it with `pnpm dev` only).",
+    );
+  }
+}
+
+export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, root, "VITE_");
+  assertBuildEnv(command, env);
   return {
     base: "/dog-ear-deals/",
-    // A build without VITE_PROXY_URL (CI) gets an empty value: the CSP's connect-src is then 'self' only and the
-    // lab refuses to send anything. The deploy workflow provides the real URL.
-    define: env.VITE_PROXY_URL ? {} : { "import.meta.env.VITE_PROXY_URL": JSON.stringify("") },
+    define: {
+      // A build without VITE_PROXY_URL (CI) gets an empty value: the CSP's connect-src is then 'self' only and the
+      // lab refuses to send anything. The deploy workflow provides the real URL.
+      ...(env.VITE_PROXY_URL ? {} : { "import.meta.env.VITE_PROXY_URL": JSON.stringify("") }),
+      // `vite build --mode e2e`: the engine worker runs FakeTransport. Constant false otherwise, so that code is dropped.
+      __DOGEAR_E2E__: JSON.stringify(mode === "e2e"),
+      __DOGEAR_VERSION__: JSON.stringify(version),
+    },
     plugins: [
       react(),
       stripCspInDev(),

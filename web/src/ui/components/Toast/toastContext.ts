@@ -8,6 +8,8 @@ export interface ToastOptions {
   action?: { label: string; onAction: () => void };
   /** Auto-dismiss after this many ms. Default 5000; 0 keeps it until dismissed. */
   duration?: number;
+  /** Never pushed off by later toasts (only three unpinned ones stay on screen). Give it an action to dismiss it by. */
+  pinned?: boolean;
 }
 
 export interface ToastApi {

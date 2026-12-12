@@ -1,5 +1,5 @@
 /** Folding per-retailer job progress and run summaries into per-store rows (Kobo's two retailers are one store). */
-import type { DealCard, JobSnapshot, RetailerProgress, RetailerRunSummary, RunSummary, SkipReason } from "../../../engine/api";
+import type { DealCard, JobSnapshot, RetailerProgress, RetailerRunSummary, RunSummary, RunWarning, SkipReason } from "../../../engine/api";
 import { STORE_LABEL, STORE_ORDER, storeOf, type StoreId } from "./flow";
 
 export type Phase = RetailerProgress["phase"];
@@ -57,6 +57,15 @@ export const PHASE_LABEL: Record<Phase, string> = {
 
 /** The three bar segments of a store row: Library, Wishlist, Prices. */
 export type Segment = { state: "done" | "active" | "todo" | "skipped"; fill?: number };
+/**
+ * Whether Chirp was checked without a sign-in, so its library step shows hatched: the engine warns
+ * `chirp_anonymous` (no sign-in) or `chirp_signin_expired` (the sign-in lapsed). A signed-in Chirp whose library
+ * didn't load (`ownership_unknown`) has a sign-in, so it isn't drawn as one without.
+ */
+export function chirpWithoutSignIn(warnings: readonly RunWarning[]): boolean {
+  return warnings.some((w) => w.retailer === "chirp" && (w.code === "chirp_anonymous" || w.code === "chirp_signin_expired"));
+}
+
 export function segments(p: StoreProgress, libraryHatched: boolean): Segment[] {
   const at = ORDER[p.phase];
   const finished = p.phase === "done";

@@ -35,6 +35,16 @@ describe("jobReducer", () => {
     expect(dealsSoFar(s)).toEqual({ total: 3, fresh: 1 });
   });
 
+  it("once the job has ended, the headline is the run summary's count, and no more deals are new than were kept", () => {
+    let s = jobReducer(INITIAL_JOB_STATE, { type: "job", job: snap() });
+    for (const t of ["One", "Two", "Three"]) s = jobReducer(s, { type: "deal", jobId: "j1", deal: deal(t) });
+    expect(dealsSoFar(s)).toEqual({ total: 3, fresh: 3 });
+    const ended = (status: JobSnapshot["status"], n: number) =>
+      jobReducer(s, { type: "job", job: snap({ status, dealsFound: n, summary: { dealsFound: n } as JobSnapshot["summary"] }) });
+    expect(dealsSoFar(ended("cancelled", 0))).toEqual({ total: 0, fresh: 0 });
+    expect(dealsSoFar(ended("succeeded", 2))).toEqual({ total: 2, fresh: 2 });
+  });
+
   it("ignores a repeated deal event", () => {
     let s = jobReducer(INITIAL_JOB_STATE, { type: "job", job: snap() });
     s = jobReducer(s, { type: "deal", jobId: "j1", deal: deal("One") });

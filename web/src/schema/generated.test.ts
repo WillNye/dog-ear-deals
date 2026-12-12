@@ -7,7 +7,7 @@ function providerOf(line: StreamLine): string | null {
     return line.provider;
   }
   if (line.type === "done") {
-    return line.retryAfterMs === null ? null : String(line.retryAfterMs);
+    return line.retryAfterMs === undefined ? null : String(line.retryAfterMs);
   }
   return null;
 }
@@ -15,6 +15,7 @@ function providerOf(line: StreamLine): string | null {
 describe("generated StreamLine", () => {
   it("narrows on type", () => {
     expect(providerOf({ type: "tokens", provider: "kobo", tokens: {} })).toBe("kobo");
-    expect(providerOf({ type: "done", retryAfterMs: 5, state: null })).toBe("5");
+    expect(providerOf({ type: "done", retryAfterMs: 5 })).toBe("5");
+    expect(providerOf({ type: "done" })).toBeNull();
   });
 });

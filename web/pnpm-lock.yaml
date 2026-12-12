@@ -38,6 +38,9 @@ importers:
       '@tanstack/react-virtual':
         specifier: ^3.14.34
         version: 3.14.34(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      comlink:
+        specifier: ^4.4.2
+        version: 4.4.2
       lucide-react:
         specifier: ^1.90.0
         version: 1.90.0(@types/react@19.3.3)(react@19.3.1)
@@ -1743,6 +1746,9 @@ packages:
   chai@6.3.0:
     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
     engines: {node: '>=18'}
+
+  comlink@4.4.2:
+    resolution: {integrity: sha512-OxGdvBmJuNKSCMO4NTl1L47VRp6xn2wG4F/2hYzB6tiCb709otOxtEYCSvK80PtjODfXXZu8ds+Nw5kVCjqd2g==}
 
   commander@2.20.3:
     resolution: {integrity: sha512-GpVkmM8vF2vQUkj2LvZmD35JxeJOLCwJ9cUkugyk2nuhbv3+mJvpLYYt+0+USMxE+oj+ey/lJEnhZw75x/OMcQ==}
@@ -5018,6 +5024,8 @@ snapshots:
   caniuse-lite@1.0.30001832: {}
 
   chai@6.3.0: {}
+
+  comlink@4.4.2: {}
 
   commander@2.20.3: {}
 

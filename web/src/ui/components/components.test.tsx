@@ -481,6 +481,30 @@ describe("Toast", () => {
     vi.useRealTimers();
   });
 
+  it("keeps a pinned toast however many come after it, until it is dismissed", () => {
+    let toast!: ReturnType<typeof useToast>;
+    function Grab() {
+      toast = useToast();
+      return null;
+    }
+    render(
+      <ToastProvider>
+        <Grab />
+      </ToastProvider>,
+    );
+    act(() => toast.show({ message: "Pinned notice", tone: "warn", duration: 0, pinned: true, action: { label: "Got it", onAction: () => {} } }));
+    act(() => {
+      for (let i = 1; i <= 5; i++) toast.show({ message: `Later ${i}` });
+    });
+    expect(screen.getByText("Pinned notice")).toBeTruthy();
+    // Unpinned toasts still keep to three on screen.
+    expect(screen.queryByText("Later 2")).toBeNull();
+    expect(screen.getByText("Later 5")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Got it" }));
+    expect(screen.queryByText("Pinned notice")).toBeNull();
+    cleanup();
+  });
+
   it("useToast throws outside the provider", () => {
     function Bad() {
       useToast();

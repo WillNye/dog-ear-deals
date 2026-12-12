@@ -9,6 +9,8 @@ const REFUSED: Record<Exclude<StartResult, { ok: true }>["reason"], string> = {
   paused: "Checks are paused for now. Your list is saved.",
   nothing_to_check: "Connect a store first, then sync.",
   cooldown: "Syncing isn't available right now. Try again in a moment.",
+  // Only a check refuses over a store that needs a sign-in; Sync now syncs the connected ones.
+  needs_connection: "Connect a store first, then sync.",
 };
 
 /**

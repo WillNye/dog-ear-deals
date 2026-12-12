@@ -15,8 +15,14 @@ import styles from "./Runs.module.css";
 type RunRow = Omit<Run, "resume">;
 const PAGE = 20;
 
+/** The run's warnings to list. A paused run's `paused` warning repeats its failed line word for word, so it is left out. */
+function warningsOf(run: RunRow) {
+  const all = run.summary?.warnings ?? [];
+  return run.error === "disabled" ? all.filter((w) => w.code !== "paused") : all;
+}
+
 function statusOf(run: RunRow): { tone: "ok" | "warn" | "off" | "fail" | "live"; pill: string; line: string } {
-  const warnings = run.summary?.warnings.length ?? 0;
+  const warnings = warningsOf(run).length;
   switch (run.status) {
     case "running":
       return { tone: "live", pill: "Running", line: "Checking now" };
@@ -34,7 +40,7 @@ function statusOf(run: RunRow): { tone: "ok" | "warn" | "off" | "fail" | "live";
 function RunCard({ run, latest, now, onOpenPanel }: { run: RunRow; latest: boolean; now: number; onOpenPanel?: () => void }) {
   const region = useRegion();
   const s = statusOf(run);
-  const warnings = run.summary?.warnings ?? [];
+  const warnings = warningsOf(run);
   const [open, setOpen] = useState(latest && warnings.length > 0);
   const listId = `run-${run.id}-warnings`;
   const end = run.finishedAt ?? (run.status === "running" ? now : run.updatedAt);

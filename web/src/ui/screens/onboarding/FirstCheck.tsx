@@ -15,7 +15,7 @@ import { formatClock } from "./format";
 import { Frame, Hl } from "./Frame";
 import { Announcer, useAnnounce } from "./announce";
 import { useEngineQuery } from "./hooks";
-import { dealKey, PHASE_LABEL, segments, storeProgress, type StoreProgress } from "./progress";
+import { chirpWithoutSignIn, dealKey, PHASE_LABEL, segments, storeProgress, type StoreProgress } from "./progress";
 
 type View =
   | { kind: "loading" }
@@ -78,7 +78,7 @@ function FirstCheckScreen() {
             if (last && r.reason === "cooldown") {
               setView({ kind: "job", job: last });
               if (skip.length) toast.show(refusalMessage(r, gate, Date.now(), (to) => navigate(to)));
-            } else if ((r.reason as string) === "needs_connection") {
+            } else if (r.reason === "needs_connection") {
               // Say which store, from a fresh read of the gate; Try again then skips it like any other start.
               const fresh = await engine.getRunGate();
               setUnconnected(needsConnection(fresh));
@@ -171,7 +171,7 @@ function FirstCheckScreen() {
     return <CheckEnding kind="cooldown" settings={settings} gate={view.gate} />;
   }
   if (FINISHED.has(view.job.status)) {
-    return <CheckEnding kind="job" job={view.job} settings={settings} liveDeals={deals} onRetry={restart} />;
+    return <CheckEnding kind="job" job={view.job} settings={settings} onRetry={restart} />;
   }
   return (
     <Running
@@ -203,7 +203,7 @@ function Running({
   const desktop = useIsDesktop();
   const elapsed = formatClock(now - job.startedAt);
   const stores = storeProgress(job);
-  const chirpHatched = job.warnings.some((w) => w.code === "chirp_anonymous");
+  const chirpHatched = chirpWithoutSignIn(job.warnings);
   const doneStores = stores.filter((s) => s.phase === "done" || s.phase === "failed" || s.phase === "skipped").length;
   const cancelling = job.status === "cancelling";
   const cancel = (

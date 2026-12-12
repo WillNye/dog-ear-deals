@@ -23,6 +23,7 @@
     "@radix-ui/react-toggle-group": "^1.2.4",
     "@sqlite.org/sqlite-wasm": "3.55.0-build1",
     "@tanstack/react-virtual": "^3.14.34",
+    "comlink": "^4.4.2",
     "lucide-react": "^1.90.0",
     "react": "^19",
     "react-dom": "^19",

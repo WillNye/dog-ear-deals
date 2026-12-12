@@ -16,12 +16,21 @@ export function StatusPill({ tone, children }: { tone: "ok" | "warn" | "off" | "
   );
 }
 
-const SIGN_IN_CODES = new Set(["expired", "auth_expired", "not_connected"]);
+/** Sign-in problems: the row names the sign-in (Amazon, not Audible) and links to Stores & connections. */
+const SIGN_IN_CODES = new Set(["expired", "auth_expired", "chirp_signin_expired", "not_connected"]);
+/** Codes whose link offers to connect (nothing is signed in), not to reconnect. */
+const CONNECT_CODES = new Set(["not_connected", "chirp_anonymous"]);
+
+/** Whether `w` gets a Connect or Reconnect link: sign-in problems, and Chirp checked without a sign-in. A signed-in
+ *  store whose library didn't load (`ownership_unknown`) gets none: it is connected. */
+const linksToStores = (w: RunWarning) => SIGN_IN_CODES.has(w.code) || w.code === "chirp_anonymous";
 
 // Engine text (warnings, store notes) is written for people, so it is shown as is, counts and all, unless it names
 // something we never say in the UI. Then, or when there is none, our own words for the code stand in.
 const BANNED = /\b(proxy|token|opfs|wasm|libby)\b/i;
 export const NETWORK_TEXT = "We couldn’t reach the stores. Check your connection, then try again.";
+const VERIFICATION_TEXT =
+  "The quick browser check didn’t finish, so no store was checked. Try again, and if a content blocker is on, let the check through.";
 
 /** The engine's own text when it is fit to show, else `fallback`. Never rewrites counts. */
 export function friendly(message: string | null | undefined, fallback: string): string {
@@ -29,18 +38,53 @@ export function friendly(message: string | null | undefined, fallback: string): 
   return !m || BANNED.test(m) ? fallback : m;
 }
 
-/** Our own words for a warning, by its code. */
+/**
+ * Our own words for a warning, by its code: every code the engine writes (its warning table in Plan 5) has its own.
+ * Shown only when the engine's text is missing or names something we never say.
+ */
 export function warningText(w: RunWarning, who: string): string {
   switch (w.code) {
     case "expired":
     case "auth_expired":
       return `Sign-in expired, so ${who} was skipped.`;
+    case "chirp_signin_expired":
+      return "Your Chirp sign-in expired. Prices were still checked; reconnect to hide books you already own.";
     case "not_connected":
       return `${who} isn’t connected, so it was skipped.`;
+    case "chirp_anonymous":
+      return "Chirp isn’t signed in, so some deals may be for Chirp books you already own.";
+    case "ownership_unknown":
+      return w.retailer
+        ? `We couldn’t see which books you own at ${who}, so some deals may be for books you already have.`
+        : "We couldn’t see which books you own, so some deals may be for books you already have.";
+    case "library_stored_copy":
+      return w.retailer ? `We couldn’t refresh your ${who} library, so the last saved copy was used.` : "We couldn’t refresh a library, so the last saved copy was used.";
+    case "wishlist_failed":
+      return w.retailer ? `We couldn’t refresh your ${who} wishlist, so the last saved copy was used.` : "We couldn’t refresh a wishlist, so the last saved copy was used.";
+    case "malformed_item":
+      return w.retailer ? `Some ${who} results couldn’t be read, so they were skipped.` : "Some results couldn’t be read, so they were skipped.";
+    case "price_failed":
+      return w.retailer ? `Some ${who} prices couldn’t be checked. We’ll try again on the next check.` : "Some prices couldn’t be checked. We’ll try again on the next check.";
+    case "price_skipped":
+      return w.retailer ? `${who} skipped some books this time. We’ll try them on the next check.` : "Some books were skipped this time. We’ll try them on the next check.";
+    case "kindle_throttled":
+      return "Kindle was busy, so some books weren’t checked. We’ll try them on the next check.";
+    case "match_failed":
+      return w.retailer ? `Some books couldn’t be found at ${who} yet. We’ll try again on the next check.` : "Some books couldn’t be found yet. We’ll try again on the next check.";
+    case "list_price_failed":
+      return "Chirp couldn’t be reached, so some Libro.fm list prices will be looked up on the next check.";
+    case "fx_unavailable":
+      return "Exchange rates couldn’t be updated, so prices in other currencies may be a little off until the next check.";
     case "paused":
       return "Checks are paused for now. Your list is saved.";
     case "network":
       return NETWORK_TEXT;
+    case "verification_failed":
+      return VERIFICATION_TEXT;
+    case "token_save_failed":
+      return w.retailer
+        ? `We couldn’t save your renewed ${who} sign-in on this device. If ${who} stops working, reconnect it.`
+        : "We couldn’t save a renewed sign-in on this device. If a store stops working, reconnect it.";
     default:
       return w.retailer ? `${who} didn’t answer this time. We’ll try again on the next check.` : "Part of this check didn’t finish. We’ll try again on the next check.";
   }
@@ -53,7 +97,12 @@ const RUN_ERRORS: Record<string, string> = {
   offline: NETWORK_TEXT,
   relay_unreachable: NETWORK_TEXT,
   paused: "Checks are paused for now. Your list is saved.",
+  disabled: "Checks are paused for now. Your list is saved.",
   interrupted: "Stopped when the page closed.",
+  nothing_priced: "No store could be checked this time. Deals from your last complete check are still here.",
+  session_invalid: "We couldn’t keep a safe connection to the stores. Reload the page, then try again.",
+  verification_failed: VERIFICATION_TEXT,
+  pipeline_error: "Something went wrong partway through. Deals from your last complete check are still here.",
 };
 
 /**
@@ -76,17 +125,18 @@ export function WarningList({ warnings, className, onNavigate }: { warnings: Run
     <ul className={cx(styles.wlist, className)}>
       {warnings.map((w, i) => {
         const provider = w.retailer ? RETAILER_PROVIDER[w.retailer] : null;
-        const who = w.retailer ? (w.code === "expired" && provider ? PROVIDER_LABEL[provider] : RETAILER_LABEL[w.retailer]) : "Check";
+        const signIn = SIGN_IN_CODES.has(w.code) && w.code !== "not_connected";
+        const who = w.retailer ? (signIn && provider ? PROVIDER_LABEL[provider] : RETAILER_LABEL[w.retailer]) : "Check";
         return (
           <li key={`${w.code}-${w.retailer ?? ""}-${i}`} className={styles.wi}>
             <span className={styles.wr}>{who}</span>
             <p>
               {friendly(w.message, warningText(w, who))}
-              {provider && SIGN_IN_CODES.has(w.code) && (
+              {provider && linksToStores(w) && (
                 <>
                   {" "}
                   <Link to={`/settings/stores?connect=${provider}`} onClick={onNavigate}>
-                    {w.code === "not_connected" ? `Connect ${PROVIDER_LABEL[provider]}` : `Reconnect ${PROVIDER_LABEL[provider]}`}
+                    {CONNECT_CODES.has(w.code) ? `Connect ${PROVIDER_LABEL[provider]}` : `Reconnect ${PROVIDER_LABEL[provider]}`}
                   </Link>
                 </>
               )}

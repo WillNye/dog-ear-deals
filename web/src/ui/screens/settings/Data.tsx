@@ -9,6 +9,7 @@ import d from "./Data.module.css";
 import { clearDraft } from "./draft";
 import { JobNotice, useActiveJob, type ActiveJob } from "./JobGuard";
 import { formatBytes } from "./format";
+import { engineErrorCode } from "../../engine/errors";
 import { clearLocalUiState } from "../../engine/localState";
 import { useRegion } from "../../engine/region";
 import s from "./Settings.module.css";
@@ -20,6 +21,12 @@ const BACKUP_ERROR: Record<BackupError["error"], string> = {
   not_backup: "That file isn't a Dog-Ear Deals backup.",
   newer_version: "That backup comes from a newer version of Dog-Ear Deals. Reload this page to update, then try again.",
   corrupt: "That backup is damaged, so it can't be read.",
+};
+
+/** A restore the engine refused before changing anything, by its code. Any other failure is told from what changed. */
+const RESTORE_REFUSED: Record<string, string> = {
+  ...BACKUP_ERROR,
+  busy: "A check started, so nothing was imported. Stop it or wait for it to finish, then try again.",
 };
 
 const DELETE_WORD = "DELETE";
@@ -272,12 +279,16 @@ export function DataPage() {
         open={deleteOpen}
         job={job}
         onClose={() => setDeleteOpen(false)}
-        onDone={() => {
+        onDone={(keyKept) => {
           setDeleteOpen(false);
           clearDraft();
           void clearLocalUiState();
           setLastBackup(null);
-          toast.show({ message: "Everything was deleted from this device." });
+          toast.show(
+            keyKept
+              ? { message: KEY_KEPT, tone: "warn", duration: 0, pinned: true, action: { label: "Got it", onAction: () => {} } }
+              : { message: "Everything was deleted from this device." },
+          );
           navigate("/", { replace: true });
         }}
       />
@@ -363,8 +374,9 @@ function ImportSheet({ preview, job, onClose, onDone }: {
     try {
       await engine.restoreBackup(preview.file);
       onDone();
-    } catch {
-      setError(await restoreFailure(engine, before));
+    } catch (e) {
+      const code = engineErrorCode(e);
+      setError(code !== null && code in RESTORE_REFUSED ? RESTORE_REFUSED[code] : await restoreFailure(engine, before));
     } finally {
       running.current = false;
       setBusy(false);
@@ -433,7 +445,11 @@ function ImportSheet({ preview, job, onClose, onDone }: {
   );
 }
 
-function DeleteSheet({ open, job, onClose, onDone }: { open: boolean; job: ActiveJob; onClose: () => void; onDone: () => void }) {
+/** Delete all removed every row but the browser kept the key that locked store sign-ins (none are left under it). */
+const KEY_KEPT = "Everything was deleted, but this browser wouldn’t remove the key that locked your store sign-ins. None are left under it. To remove the key too, clear this site’s data in your browser settings.";
+
+/** `onDone(keyKept)`: the data is gone; `keyKept` when only the sign-in key couldn't be removed (key_destroy_failed). */
+function DeleteSheet({ open, job, onClose, onDone }: { open: boolean; job: ActiveJob; onClose: () => void; onDone: (keyKept: boolean) => void }) {
   const engine = useEngine();
   const id = useId();
   const [typed, setTyped] = useState("");
@@ -459,9 +475,16 @@ function DeleteSheet({ open, job, onClose, onDone }: { open: boolean; job: Activ
       .then(
         () => {
           setTyped("");
-          onDone();
+          onDone(false);
         },
-        () => setError("We couldn't delete everything, so some of it may still be here. Try again."),
+        (e: unknown) => {
+          if (engineErrorCode(e) !== "key_destroy_failed") {
+            setError("We couldn't delete everything, so some of it may still be here. Try again.");
+            return;
+          }
+          setTyped("");
+          onDone(true);
+        },
       )
       .finally(() => {
         running.current = false;

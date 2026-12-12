@@ -46,8 +46,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback(
     (options: ToastOptions) => {
       const id = nextId.current++;
-      // Newest last; keep at most three on screen.
-      setItems((list) => [...list.slice(-2), { ...options, id }]);
+      // Newest last; keep at most three unpinned on screen. A pinned one stays until it is dismissed.
+      setItems((list) => {
+        const unpinned = list.filter((t) => !t.pinned);
+        const evicted = new Set(unpinned.slice(0, Math.max(0, unpinned.length - 2)).map((t) => t.id));
+        return [...list.filter((t) => !evicted.has(t.id)), { ...options, id }];
+      });
       const duration = options.duration ?? 5000;
       if (duration > 0) timers.current.set(id, setTimeout(() => dismiss(id), duration));
     },

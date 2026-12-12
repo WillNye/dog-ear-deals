@@ -275,6 +275,26 @@ describe("Runs page", () => {
     expect(within(cards[2]).getByText("Failed")).toBeTruthy();
   });
 
+  it("says a paused run's sentence once: the failed line, not again as a warning", async () => {
+    const paused = { code: "paused", message: "Checks are paused for now. Your list is saved.", retailer: null, at: 0 };
+    const other = { code: "price_failed", message: "Some Kobo prices couldn't be checked", retailer: "kobo_ebook" as const, at: 0 };
+    const items = [
+      run({ id: 2, status: "failed", error: "disabled", summary: { ...run({}).summary!, warnings: [paused] } }),
+      run({ id: 1, status: "failed", error: "disabled", summary: { ...run({}).summary!, warnings: [paused, other] } }),
+    ];
+    const { engine } = fakeRunEngine({ runs: vi.fn(async () => ({ items, total: 2, offset: 0 })) });
+    renderWith(engine, <RunsScreen />);
+    const cards = await screen.findAllByRole("article");
+    // Only the paused warning: no warnings section at all.
+    expect(within(cards[0]).queryByRole("button", { name: /warning/ })).toBeNull();
+    // With another warning: that one is counted and listed, the paused one isn't.
+    const toggle = within(cards[1]).getByRole("button", { name: /warning/ });
+    expect(toggle.textContent).toContain("Show 1 warning");
+    fireEvent.click(toggle);
+    expect(within(cards[1]).getByText("Some Kobo prices couldn't be checked")).toBeTruthy();
+    for (const card of cards) expect(within(card).getAllByText("Checks are paused for now. Your list is saved.")).toHaveLength(1);
+  });
+
   it("has an empty state", async () => {
     const { engine } = fakeRunEngine();
     renderWith(engine, <RunsScreen />);

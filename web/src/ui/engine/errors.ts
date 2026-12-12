@@ -7,7 +7,8 @@
 /** The codes the engine may throw (Plan 5 decision 3). Unknown codes are possible; treat them as "something failed". */
 export type EngineErrorCode =
   | "not_ready" | "busy" | "invalid_criteria" | "not_found" | "unavailable" | "disabled" | "session_invalid"
-  | "not_backup" | "newer_version" | "corrupt" | "interrupted" | "pipeline_error";
+  | "not_backup" | "newer_version" | "corrupt" | "interrupted" | "pipeline_error" | "key_destroy_failed" | "delete_failed"
+  | "restore_failed" | "worker_failed";
 
 const CODED = /^([a-z][a-z0-9_]*)(?::\s*([\s\S]*))?$/;
 

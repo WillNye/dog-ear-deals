@@ -56,7 +56,10 @@ export interface RunGate {
   lastSucceededAt: number | null;
   retailers: RetailerReadiness[];
 }
-export type StartResult = { ok: true; jobId: string } | { ok: false; reason: Exclude<RunGate["state"], "ready"> };
+export type StartResult =
+  | { ok: true; jobId: string }
+  | { ok: false; reason: Exclude<RunGate["state"], "ready"> }
+  | { ok: false; reason: "needs_connection"; retailers: RetailerCode[] };
 
 export interface ConnectionView {
   provider: ProviderCode;
@@ -71,7 +74,7 @@ export type SignInResult = { ok: true; connection: ConnectionView } | { ok: fals
 export type ExportPreview =
   | { ok: true; previewId: string; kind: LibraryExportKind; filename: string; suggestedName: string;
       totalRows: number; toReadRows: number; sample: BookKey[] /* ≤5 */;
-      sameKind: ExportView[];      // non-empty → the caller must pass replace or keepBoth
+      sameKind: ExportView[];      // always [] (decision 14); kept for type stability
     }
   | { ok: false; error: ParseExportError; missingColumns?: string[] };
 export type ImportChoice = { mode: "new" } | { mode: "keepBoth" } | { mode: "replace"; exportId: number };
@@ -111,7 +114,8 @@ export interface EngineApi {
   // library exports (parsed on the device, never kept)
   listExports(): Promise<ExportView[]>;
   previewExport(file: ImportFile): Promise<ExportPreview>;          // parse only; held in worker memory for 10 min
-  commitExport(previewId: string, choice: ImportChoice): Promise<ImportResult>; // then rebuildTbr
+  /** Always adds a new export; `choice` is accepted for signature stability and ignored. Then rebuildTbr. */
+  commitExport(previewId: string, choice?: ImportChoice): Promise<ImportResult>;
   /** "Update with a newer file" for one export: preview and commit in one step, returning the diff. */
   updateExport(exportId: number, file: ImportFile): Promise<ImportResult | { ok: false; error: ParseExportError | "kind_mismatch" }>;
   renameExport(exportId: number, displayName: string): Promise<ExportView>;

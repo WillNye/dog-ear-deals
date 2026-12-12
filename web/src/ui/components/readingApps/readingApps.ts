@@ -105,6 +105,11 @@ export function parseErrorText(error: ParseExportError | "kind_mismatch" | strin
       return { title: "That file is empty", body: "It opened, but there are no books in it. Try another file." };
     case "not_csv":
       return { title: "File not recognised", body: "This doesn’t look like a reading-app export. Choose the .csv file your app gave you." };
+    case "unterminated_quote":
+      return {
+        title: "We couldn’t read that file",
+        body: "A quote mark in it never closes, so the rows after it can’t be read. Export the file again from your reading app, then choose the new one.",
+      };
     default:
       return { title: "We couldn’t read that file", body: "Try again, or choose another file." };
   }

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 import httpx
-from pydantic import Field, ValidationError
+from pydantic import ConfigDict, Field, ValidationError
 
 from dogear_proxy.http_client import DisallowedRequest, HttpClient
 from dogear_proxy.logs import log_cleanup_timeout, log_op_failure
@@ -36,12 +36,34 @@ _QUEUE_MAX = 64
 _CLEANUPS: set[asyncio.Task[None]] = set()  # strong refs, so a shielded cleanup is never garbage-collected
 
 
+def _absent_when_none(schema: dict[str, Any]) -> None:
+    """A line's schema when `encode_line` leaves out its unset fields (`exclude_none`): a field that defaults to None
+    is optional and never null, so the generated type says `field?: T`. Every other field (each line's literal `type`
+    included) stays required."""
+    required = schema.get("required", [])
+    for name, prop in schema.get("properties", {}).items():
+        options = prop.get("anyOf")
+        if prop.get("default", ...) is not None or not isinstance(options, list) or {"type": "null"} not in options:
+            continue
+        kept = [option for option in options if option != {"type": "null"}]
+        prop.pop("anyOf")
+        prop.pop("default")
+        if len(kept) == 1:
+            prop.update(kept[0])
+        else:
+            prop["anyOf"] = kept
+        if name in required:
+            required.remove(name)
+
+
 class ItemLine(CamelModel):
     type: Literal["item"] = "item"
     data: dict[str, Any]
 
 
 class ProgressLine(CamelModel):
+    model_config = ConfigDict(json_schema_extra=_absent_when_none)
+
     type: Literal["progress"] = "progress"
     done: int
     total: int | None = None
@@ -69,6 +91,11 @@ class HeartbeatLine(CamelModel):
 
 
 class DoneLine(CamelModel):
+    """`retryAfterMs` is sent only when throttling raised the pace, and `state` only by ops that report one. Unset,
+    each is left off the line, never sent as null."""
+
+    model_config = ConfigDict(json_schema_extra=_absent_when_none)
+
     type: Literal["done"] = "done"
     retry_after_ms: int | None = None
     state: dict[str, Any] | None = None

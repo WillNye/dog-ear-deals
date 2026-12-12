@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { OpRequest, StreamLine } from "../schema/generated";
 import { sha256Hex } from "./contentHash";
 import { streamOf } from "../test/streams";
-import { ProxyTransport, type TransportEvent } from "./proxyTransport";
+import { CHALLENGE_FAILED, ProxyTransport, RELAY_UNREACHABLE, type TransportEvent } from "./proxyTransport";
 import type { SessionManager } from "./session";
 
 const REQ: OpRequest = { op: "kobo.library", v: 1, locale: "us", args: { a: 1 }, tokens: { kobo: { rt: "old" } } };
@@ -96,6 +96,34 @@ describe("ProxyTransport", () => {
     expect(out.at(-1)).toMatchObject({ type: "error", code: "upstream_error", retryable: true });
   });
 
+  it("an op that never got an answer from the relay gives up with the relay_unreachable upstream_error", async () => {
+    const { SessionError } = await import("./session");
+    for (const sessions of [fakeSessions(), { getSession: vi.fn(async () => { throw new SessionError("unavailable"); }) }]) {
+      const { t } = setup(() => Promise.reject(new TypeError("net")), 2, sessions as unknown as SessionManager);
+      const out = await collect(t.op(REQ));
+      expect(out).toEqual([{ type: "error", code: "upstream_error", message: RELAY_UNREACHABLE, retryable: true }]);
+    }
+  });
+
+  it("a session that can't be had because Turnstile failed ends the op at once, without asking again", async () => {
+    const { SessionError } = await import("./session");
+    const getSession = vi.fn(async () => { throw new SessionError("challenge_failed"); });
+    const { t, calls, sleeps } = setup(() => ok(nd(done)), 3, { getSession } as unknown as SessionManager);
+    expect(await collect(t.op(REQ))).toEqual([{ type: "error", code: "upstream_error", message: CHALLENGE_FAILED, retryable: false }]);
+    expect(getSession).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveLength(0);
+    expect(sleeps).toEqual([]);
+  });
+
+  it("an op the relay answered, even with a failure, gives up with a plain upstream_error", async () => {
+    for (const responder of [(_i: RequestInit, n: number) => (n === 0 ? jsonRes(502, "x") : Promise.reject(new TypeError("net"))),
+      () => ok(nd(item("A")))]) {
+      const { t } = setup(responder, 2);
+      const out = await collect(t.op(REQ));
+      expect(out.at(-1)).toEqual({ type: "error", code: "upstream_error", message: "upstream_error", retryable: true });
+    }
+  });
+
   it("delivers tokens before a later error", async () => {
     const { t: t } = setup(
       (_i, n) => (n === 0 ? ok(nd({ type: "tokens", provider: "kobo", tokens: { rt: "new" } })) : Promise.reject(new TypeError("net"))),
@@ -169,6 +197,17 @@ describe("ProxyTransport", () => {
     expect(out.map((l) => l.type)).toEqual(["item"]);
     expect(calls).toHaveLength(1);
     expect(calls[0].signal).toBe(ac.signal);
+  });
+
+  it("stops at once on abort while the session is still renewing (a Turnstile wait or a stalled request)", async () => {
+    const getSession = vi.fn(() => new Promise<string>(() => {}));
+    const { t, calls } = setup(() => ok(nd(done)), 3, { getSession } as unknown as SessionManager);
+    const ac = new AbortController();
+    const out = collect(t.op(REQ, { signal: ac.signal }));
+    await Promise.resolve();
+    ac.abort();
+    expect(await out).toEqual([]);
+    expect(calls).toHaveLength(0);
   });
 
   it("does not resume after a retryable server error line", async () => {
@@ -272,6 +311,28 @@ describe("ProxyTransport", () => {
         { type: "continue", count: 2 },
       ]);
       expect(sleeps).toEqual([]); // no backoff: a continuation is not a failure
+    });
+
+    it("hands each intermediate done.state to onContinuation, in order, before continuing", async () => {
+      const r1 = { more: true, removed: [{ key: "kobo_ebook", title: "A", authors: "X" }] };
+      const r2 = { more: true, removed: [{ key: "kobo_audiobook", title: "B", authors: "Y" }] };
+      const { t } = setup((_i, n) =>
+        n === 0 ? ok(nd(cp("c1"), { type: "done", state: r1 }))
+          : n === 1 ? ok(nd(cp("c2"), { type: "done", state: r2 }))
+            : ok(nd(done)),
+      );
+      const states: unknown[] = [];
+      const out = await collect(t.op(REQ, { onContinuation: (s) => states.push(s) }));
+      expect(states).toEqual([r1, r2]);
+      expect(out.filter((l) => l.type === "done")).toEqual([done]);
+    });
+
+    it("does not call onContinuation for a more it gives up on (no checkpoint)", async () => {
+      const onContinuation = vi.fn();
+      const { t } = setup(() => ok(nd({ type: "done", state: { more: true, removed: [] } })));
+      const out = await collect(t.op(REQ, { onContinuation }));
+      expect(out.at(-1)).toMatchObject({ type: "error", code: "upstream_error" });
+      expect(onContinuation).not.toHaveBeenCalled();
     });
 
     it("does not spend the resume budget on continuations", async () => {

@@ -527,6 +527,23 @@ describe("Data", () => {
     expect(path).toBe("/settings/data");
   });
 
+  it("says the data is gone when only the sign-in key couldn't be removed (key_destroy_failed)", async () => {
+    localStorage.setItem("dogear.setupChecklist.hidden", "1");
+    vi.spyOn(engine, "deleteAllData").mockRejectedValue(engineError("key_destroy_failed"));
+    renderAt("/settings/data");
+    fireEvent.click(await screen.findByRole("button", { name: "Delete all data…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete all data?" });
+    fireEvent.change(within(dialog).getByLabelText("Type DELETE to confirm"), { target: { value: "DELETE" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete everything" }));
+    expect(await screen.findByText(/Everything was deleted, but this browser wouldn’t remove the key/)).toBeTruthy();
+    expect(screen.queryByText(/We couldn't delete everything/)).toBeNull();
+    await waitFor(() => expect(path).not.toBe("/settings/data"));
+    expect(localStorage.getItem("dogear.setupChecklist.hidden")).toBeNull();
+    // It stays until dismissed, and can be.
+    fireEvent.click(screen.getByRole("button", { name: "Got it" }));
+    expect(screen.queryByText(/Everything was deleted, but this browser wouldn’t remove the key/)).toBeNull();
+  });
+
   it("blocks Delete and Import while a check runs, with one notice and Stop", async () => {
     vi.spyOn(engine, "getJob").mockResolvedValue({ id: "j1", kind: "check", runId: 1, startedAt: 0, status: "running", retailers: [] } as never);
     const cancel = vi.spyOn(engine, "cancelJob").mockResolvedValue();
@@ -568,6 +585,21 @@ describe("Data", () => {
         "We couldn't import that backup. Your lists, deals and settings weren't changed, but Amazon was disconnected. Reconnect in Stores & connections.",
       ),
     ).toBeTruthy();
+  });
+
+  it.each([
+    ["busy", "A check started, so nothing was imported. Stop it or wait for it to finish, then try again."],
+    ["not_backup", "That file isn't a Dog-Ear Deals backup."],
+    ["newer_version", "That backup comes from a newer version of Dog-Ear Deals. Reload this page to update, then try again."],
+    ["corrupt", "That backup is damaged, so it can't be read."],
+  ] as const)("words a restore that fails with %s", async (code, copy) => {
+    const { blob, filename } = await engine.exportBackup();
+    vi.spyOn(engine, "restoreBackup").mockRejectedValueOnce(engineError(code));
+    renderAt("/settings/data");
+    fireEvent.change(await screen.findByTestId("backup-file"), { target: { files: [new File([blob], filename)] } });
+    const dialog = await screen.findByRole("dialog", { name: "Replace everything with this backup?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Replace everything" }));
+    expect(await within(dialog).findByText(copy)).toBeTruthy();
   });
 
   it.each([

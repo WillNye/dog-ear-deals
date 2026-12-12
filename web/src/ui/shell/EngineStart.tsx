@@ -19,18 +19,41 @@ export function Splash() {
   return show ? <Skeleton count={3} label="Opening your books" /> : null;
 }
 
-/** The couldn't-start card with Reload: a failed or fatal engine start, or a screen whose code didn't load. */
-export function StartFailed() {
+/** Why the engine didn't start, in our words: the engine's codes (status.error / fatal), else the plain card. */
+const START_FAILED: Record<string, { title: string; body: string }> = {
+  open_elsewhere: {
+    title: "Dog-Ear Deals is open in another tab.",
+    body: "It can only be open in one tab at a time. Close it or switch to it, then reload this one.",
+  },
+  newer_schema: {
+    title: "This page is out of date.",
+    body: "Your books were saved by a newer version of Dog-Ear Deals. Reload to get it. Your books are safe.",
+  },
+  db_open_failed: {
+    title: "Dog-Ear Deals couldn’t start.",
+    body: "We couldn’t open your saved books. Reload the page to try again.",
+  },
+  // The engine's worker never loaded (a stale deploy, a network blip): its own code, from the client.
+  worker_failed: { title: "Dog-Ear Deals couldn’t start.", body: "Reload to try again." },
+};
+const START_FAILED_DEFAULT = { title: "Dog-Ear Deals couldn’t start.", body: "Your books are safe. Reload the page to try again." };
+
+/**
+ * The couldn't-start card with Reload: a failed or fatal engine start (`reason` is the engine's code, when it gave
+ * one), or a screen whose code didn't load.
+ */
+export function StartFailed({ reason }: { reason?: string } = {}) {
+  const copy = (reason !== undefined && START_FAILED[reason]) || START_FAILED_DEFAULT;
   return (
     <ErrorCard
-      title="Dog-Ear Deals couldn’t start."
+      title={copy.title}
       actions={
         <Button variant="primary" size="sm" icon={<RefreshCw aria-hidden="true" />} onClick={() => window.location.reload()}>
           Reload
         </Button>
       }
     >
-      Your books are safe. Reload the page to try again.
+      {copy.body}
     </ErrorCard>
   );
 }
@@ -57,5 +80,5 @@ export function EngineStart({ children }: EngineStartProps) {
       </>
     );
   }
-  return start.status === "failed" ? <StartFailed /> : <Splash />;
+  return start.status === "failed" ? <StartFailed reason={start.message} /> : <Splash />;
 }

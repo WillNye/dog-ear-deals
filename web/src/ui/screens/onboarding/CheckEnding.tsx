@@ -23,7 +23,7 @@ import { SKIP_LABEL, storeResults, type StoreResult } from "./progress";
 import { SkippedForConnection } from "./SkippedForConnection";
 
 export type CheckEndingProps =
-  | { kind: "job"; job: JobSnapshot; settings: Settings; liveDeals: DealCard[]; onRetry: (skip?: RetailerCode[]) => void }
+  | { kind: "job"; job: JobSnapshot; settings: Settings; onRetry: (skip?: RetailerCode[]) => void }
   | { kind: "error"; onRetry: () => void }
   | { kind: "needsConnection"; gate: RunGate; onRetry: () => void }
   | { kind: "nothing"; gate: RunGate }
@@ -132,7 +132,7 @@ function Paused({ onApp }: { onApp: () => void }) {
   );
 }
 
-function JobEnding({ job, settings, liveDeals, onRetry }: Extract<CheckEndingProps, { kind: "job" }>) {
+function JobEnding({ job, settings, onRetry }: Extract<CheckEndingProps, { kind: "job" }>) {
   const engine = useEngine();
   const navigate = useNavigate();
   const { later } = useSetup();
@@ -162,7 +162,8 @@ function JobEnding({ job, settings, liveDeals, onRetry }: Extract<CheckEndingPro
   const doneChip = duration ? <span className={cx(styles.donechip, "tnum")}>Check finished · {duration}</span> : <span />;
 
   if (job.status === "cancelled") {
-    const n = job.dealsFound || liveDeals.length;
+    // What was saved, never the deals shown while it ran: a stopped check keeps none it hadn't written.
+    const n = job.summary?.dealsFound ?? job.dealsFound;
     return (
       <Frame
         topRight={<span />}

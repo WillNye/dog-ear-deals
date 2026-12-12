@@ -44,12 +44,20 @@ export function jobReducer(state: JobState, action: JobAction): JobState {
   return { ...state, job, resumed };
 }
 
-/** Deals for the headline: whichever is larger, the snapshot count or the deal events seen for this job. */
+/**
+ * Deals for the headline. While the job runs: whichever is larger, the snapshot count or the deal events seen for this
+ * job. Once it has ended: the run summary's count, which is what was saved (a stopped or failed check saves none, and
+ * a deal shown while it ran may not have been kept), and no more of them new than that.
+ */
 export function dealsSoFar(state: JobState): { total: number; fresh: number } {
   const job = state.job;
   if (!job) return { total: 0, fresh: 0 };
-  const fresh = state.deals[job.id]?.length ?? 0;
-  return { total: Math.max(job.dealsFound, job.summary?.dealsFound ?? 0, fresh), fresh };
+  const seen = state.deals[job.id]?.length ?? 0;
+  if (!isJobActive(job)) {
+    const total = job.summary?.dealsFound ?? job.dealsFound;
+    return { total, fresh: Math.min(seen, total) };
+  }
+  return { total: Math.max(job.dealsFound, job.summary?.dealsFound ?? 0, seen), fresh: seen };
 }
 
 export const FINISHED_PHASES: ReadonlySet<RetailerProgress["phase"]> = new Set(["done", "skipped", "failed"]);

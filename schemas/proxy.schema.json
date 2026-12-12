@@ -196,29 +196,14 @@
       "type": "object"
     },
     "DoneLine": {
+      "description": "`retryAfterMs` is sent only when throttling raised the pace, and `state` only by ops that report one. Unset,\neach is left off the line, never sent as null.",
       "properties": {
         "retryAfterMs": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+          "type": "integer"
         },
         "state": {
-          "anyOf": [
-            {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+          "additionalProperties": true,
+          "type": "object"
         },
         "type": {
           "const": "done",
@@ -227,9 +212,7 @@
         }
       },
       "required": [
-        "type",
-        "retryAfterMs",
-        "state"
+        "type"
       ],
       "type": "object"
     },
@@ -960,15 +943,7 @@
           "type": "integer"
         },
         "total": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
+          "type": "integer"
         },
         "type": {
           "const": "progress",
@@ -978,8 +953,7 @@
       },
       "required": [
         "type",
-        "done",
-        "total"
+        "done"
       ],
       "type": "object"
     },

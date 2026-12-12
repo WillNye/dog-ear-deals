@@ -95,14 +95,17 @@ export interface ChirpTokens {
  */
 export type DeregisterArgs = Record<string, never>;
 /**
+ * `retryAfterMs` is sent only when throttling raised the pace, and `state` only by ops that report one. Unset,
+ * each is left off the line, never sent as null.
+ *
  * This interface was referenced by `ProxySchema`'s JSON-Schema
  * via the `definition` "DoneLine".
  */
 export interface DoneLine {
-  retryAfterMs: number | null;
-  state: {
+  retryAfterMs?: number;
+  state?: {
     [k: string]: unknown;
-  } | null;
+  };
   type: "done";
 }
 /**
@@ -408,7 +411,7 @@ export interface PriceOutcome {
  */
 export interface ProgressLine {
   done: number;
-  total: number | null;
+  total?: number;
   type: "progress";
 }
 /**
