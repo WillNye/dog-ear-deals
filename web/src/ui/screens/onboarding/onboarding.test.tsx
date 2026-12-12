@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -19,7 +19,9 @@ function Where() {
 let sample: SampleEngine | null = null;
 function Grab() {
   const e = useEngine();
-  if (isSampleEngine(e)) sample = e;
+  useEffect(() => {
+    if (isSampleEngine(e)) sample = e;
+  }, [e]);
   return null;
 }
 
