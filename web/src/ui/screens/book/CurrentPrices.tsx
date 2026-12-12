@@ -4,7 +4,7 @@ import { RETAILER_LABEL } from "../../../core/codes";
 import type { DealCriteria, RegionCode } from "../../../engine/api";
 import { DueDateCard, Stamp, cx } from "../../components";
 import { formatDisplayPrice, spokenDisplayPrice } from "./money";
-import { isGoodReason, reasonText, ruleParts, shownDiscount, type PriceRow } from "./prices";
+import { isDealReason, isGoodReason, reasonText, ruleParts, shownDiscount, storeName, type PriceRow } from "./prices";
 import styles from "./CurrentPrices.module.css";
 
 export interface CurrentPricesProps {
@@ -53,20 +53,16 @@ export function CurrentPrices({ rows, criteria, region, checked, headingLevel }:
   );
 }
 
-/** The store a link opens: Kobo for both Kobo retailers (the mockup's "Open on Kobo"). */
-function storeName(r: PriceRow["retailer"]): string {
-  return r === "kobo_ebook" || r === "kobo_audiobook" ? "Kobo" : RETAILER_LABEL[r];
-}
-
 function PriceCard({ row, criteria, region, R }: { row: PriceRow; criteria: DealCriteria; region: RegionCode; R: "h3" }) {
   const { offer, reason } = row;
   const name = RETAILER_LABEL[row.retailer];
-  const good = reason.kind === "best" || reason.kind === "qualifies";
+  const good = isDealReason(reason);
   const best = reason.kind === "best";
   const price = offer ? formatDisplayPrice(offer.price, region) : null;
   const unconvertible = offer?.price.unconvertible ?? false;
   const deal = offer?.observation.customDeal;
-  const extra = deal ? (deal.details ?? deal.type) : null;
+  // The store's own deal note; at list price, the mockup's "No discount today".
+  const extra = deal ? (deal.details ?? deal.type) : reason.kind === "noDiscount" ? "No discount today" : null;
   const url = offer?.observation.productUrl ?? null;
   const off = offer ? shownDiscount(offer) : null;
   const list = offer && off !== null ? formatDisplayPrice(offer.list, region) : null;

@@ -7,7 +7,7 @@ import { BookLink, encodeBookKey } from "../../components";
 import { EngineProvider } from "../../engine/provider";
 import { AppRoutes } from "../../routes";
 import { BookScreen } from "./BookScreen";
-import { NOW, connections, converted, detail, offer, point, price, settings } from "./testData";
+import { DAY, NOW, connections, converted, detail, offer, point, price, settings } from "./testData";
 
 const KEY: BookKey = { title: "The Lighthouse Cartographer", authors: "Mara Ellison" };
 const PATH = `/book/${encodeBookKey(KEY)}`;
@@ -90,7 +90,8 @@ describe("BookScreen", () => {
     expect(within(cards[2]).getByText("Above your $8 limit")).toBeTruthy();
     expect(within(cards[2]).getByText("Sale ends Dec 13")).toBeTruthy();
     expect(within(cards[2]).getByText("We can't see what you already own on Chirp")).toBeTruthy();
-    expect(within(cards[3]).getByText("No discount · at list price")).toBeTruthy();
+    expect(within(cards[3]).getByText("At list price")).toBeTruthy();
+    expect(within(cards[3]).getByText("No discount today")).toBeTruthy();
     // Converted: "≈ $17.80 (CA$24.49)", spoken as about/charged.
     expect(within(cards[3]).getByText("≈ $17.80")).toBeTruthy();
     expect(within(cards[3]).getByText(/\(CA\$24\.49\)/)).toBeTruthy();
@@ -104,14 +105,18 @@ describe("BookScreen", () => {
       "StoryGraph",
       "Audible wishlist",
     ]);
-    expect(screen.getByText("Watching for deals")).toBeTruthy();
+    expect(screen.getByText("Watching")).toBeTruthy();
     expect(screen.getByText("Under $8 · 30%+ off")).toBeTruthy();
 
     // Summary and the history readout (Today, cheapest first) plus the screen-reader table.
     const summary = screen.getByRole("region", { name: "Price summary" });
     expect(within(summary).getByText("$4.99")).toBeTruthy();
-    expect(within(summary).getByText("Libro.fm · 72% off")).toBeTruthy();
+    expect(within(summary).getByText((_, el) => el?.tagName === "EM" && el.textContent === "Libro.fm · 72% off")).toBeTruthy();
     expect(within(summary).getByText("$3.99")).toBeTruthy();
+    expect(within(summary).getByText("90-day median")).toBeTruthy();
+    // On a deal: the hot "Best now" and the cover's fold (the owned-format test checks they're gone).
+    expect(summary.querySelector("[class*=hot]")).not.toBeNull();
+    expect(document.querySelector("[class*=cvOn]")).not.toBeNull();
     const history = await screen.findByRole("region", { name: "Price history" });
     expect(within(history).getByText("Today")).toBeTruthy();
     expect(within(history).getByRole("table", { name: "Price history by store, 90 days" })).toBeTruthy();
@@ -155,7 +160,10 @@ describe("BookScreen", () => {
   it("shows an owned format quietly, with a way back to the other format", async () => {
     const fake = fakeEngine({ detail: () => detail({ offers: [], history: [] }) });
     renderPage(fake, `${PATH}?format=ebook`);
-    expect(await screen.findByText("You own the ebook.")).toBeTruthy();
+    expect(await screen.findByText("Not watching the ebook")).toBeTruthy();
+    expect(screen.getByText("We don't watch prices for a format you already own.")).toBeTruthy();
+    // The owned note wins over Watching: no Stop watching for a format that isn't watched.
+    expect(screen.queryByRole("button", { name: "Stop watching" })).toBeNull();
     expect(screen.getByText("In your Kindle library")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Price history" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "See audiobook prices" }));
@@ -166,12 +174,80 @@ describe("BookScreen", () => {
     const fake = fakeEngine();
     renderPage(fake);
     fireEvent.click(await screen.findByRole("button", { name: "Stop watching" }));
-    expect(fake.setMuted).toHaveBeenCalledWith(KEY, true);
+    await waitFor(() => expect(fake.setMuted).toHaveBeenCalledWith(KEY, true));
     expect(await screen.findByText("Not watching")).toBeTruthy();
     expect(screen.getByText(/History is always kept/)).toBeTruthy();
     await waitFor(() => expect(screen.getByRole("button", { name: "Watch again" })).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Watch again" }));
     await waitFor(() => expect(fake.setMuted).toHaveBeenLastCalledWith(KEY, false));
+  });
+
+  it("says so in the watch block when Stop watching doesn't save", async () => {
+    const fake = fakeEngine();
+    fake.setMuted.mockImplementation(async () => {
+      throw new Error("nope");
+    });
+    renderPage(fake);
+    fireEvent.click(await screen.findByRole("button", { name: "Stop watching" }));
+    expect(await screen.findByText("That didn't save. Try again.")).toBeTruthy();
+    expect(screen.getByText("Watching")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Stop watching" })).toBeTruthy();
+  });
+
+  it("never presents an owned format as a deal: own the ebook on Kindle, Kobo has a qualifying ebook offer", async () => {
+    const list = price(1499);
+    const d = detail({
+      format: "ebook",
+      owned: [{ retailer: "kindle", format: "ebook" }],
+      offers: [offer("kobo_ebook", price(399), list, { qualifies: true })],
+      summary: { lowestNow: price(399), lowestNowRetailer: "kobo_ebook", retailerCount: 1, lowestEver: price(399), highestNow: price(399), bestDiscountPct: 73 },
+      history: [{ retailer: "kobo_ebook", points: [point(NOW - 20 * DAY, price(1499), list), point(NOW - 2 * DAY, price(399), list)] }],
+    });
+    renderPage(fakeEngine({ detail: d }), `${PATH}?format=ebook`);
+    const cards = await screen.findAllByRole("article");
+    const kobo = cards.find((c) => within(c).queryByText("Kobo eBooks"))!;
+    expect(kobo.getAttribute("data-reason")).toBe("ownedFormat");
+    // The price stays, as plain information.
+    expect(within(kobo).getAllByText("$3.99").length).toBeGreaterThan(0);
+    expect(within(kobo).getByText("You already own the ebook")).toBeTruthy();
+    expect(screen.queryByText("Best")).toBeNull();
+    expect(screen.queryByText(/Qualifies/)).toBeNull();
+    const summary = screen.getByRole("region", { name: "Price summary" });
+    expect(within(summary).getByText("Kobo eBooks")).toBeTruthy();
+    expect(within(summary).queryByText(/% off/)).toBeNull();
+    expect(document.querySelector("[class*=hot]")).toBeNull();
+    expect(document.querySelector("[class*=cvOn]")).toBeNull();
+  });
+
+  it("says plainly when a format has no prices at all, and keeps the switch", async () => {
+    renderPage(fakeEngine({ detail: detail({ offers: [], history: [] }) }));
+    expect(await screen.findByText("No audiobook prices yet.")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /Ebook/ })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Price summary" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "See ebook prices" }));
+    await waitFor(() => expect(location?.search).toBe("?format=ebook"));
+  });
+
+  it("selects the tapped format at once and shows it loading", async () => {
+    let calls = 0;
+    const fake = fakeEngine({ detail: () => (++calls === 1 ? detail() : new Promise<never>(() => {})) });
+    renderPage(fake);
+    await screen.findByRole("heading", { level: 1 });
+    fireEvent.click(screen.getByRole("radio", { name: /Ebook/ }));
+    await waitFor(() => expect(screen.getByRole("radio", { name: /Ebook/ }).getAttribute("aria-checked")).toBe("true"));
+    expect(screen.getByRole("radio", { name: /Ebook/ }).getAttribute("aria-busy")).toBe("true");
+    expect(screen.getByRole("radio", { name: /Audiobook/ }).getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("keeps the loaded page with a small warning when a background refresh fails", async () => {
+    let calls = 0;
+    const fake = fakeEngine({ detail: () => (++calls === 1 ? detail() : Promise.reject(new Error("offline"))) });
+    renderPage(fake);
+    await screen.findByRole("heading", { level: 1, name: "The Lighthouse Cartographer" });
+    fake.emit(["prices"]);
+    expect(await screen.findByText("We couldn't refresh these prices. This is what we had a moment ago.")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "The Lighthouse Cartographer" })).toBeTruthy();
+    expect(screen.queryByText("We couldn't load this book.")).toBeNull();
   });
 
   it("refetches when the criteria change (the settings topic)", async () => {

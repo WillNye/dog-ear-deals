@@ -1,15 +1,15 @@
-import { ChevronLeft, CircleCheck } from "lucide-react";
+import { ChevronLeft, Info, TriangleAlert } from "lucide-react";
 import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import type { BookDetail, ConcreteFormat, HistoryRange } from "../../../engine/api";
-import { cx, decodeBookKey } from "../../components";
+import { Button, cx, decodeBookKey } from "../../components";
 import { useEngine } from "../../engine/provider";
 import { BookHeader } from "./BookHeader";
 import { BookError, BookNotFound, BookSkeleton, ChartSkeleton } from "./BookStates";
 import { CurrentPrices } from "./CurrentPrices";
 import { checkedLabel } from "./history";
 import { PriceSummary } from "./PriceSummary";
-import { formatNoun, lastChecked, priceRows } from "./prices";
+import { formatIsOwned, formatNoun, lastChecked, priceRows } from "./prices";
 import styles from "./BookScreen.module.css";
 import { useBookDetail } from "./useBookDetail";
 import { useReturnFocus } from "./useReturnFocus";
@@ -45,6 +45,7 @@ export function BookScreen({ presentation, now = Date.now }: BookScreenProps) {
   const { state, retry } = useBookDetail(key, format, range);
   const engine = useEngine();
   const [muteOverride, setMuteOverride] = useState<{ detail: BookDetail; muted: boolean } | null>(null);
+  const [muteFailed, setMuteFailed] = useState(false);
   const muteBusy = useRef(false);
   // One clock reading per loaded result, so "today" and the chart's end stay put between renders.
   const data = state.status === "ready" ? state.data : null;
@@ -93,32 +94,47 @@ export function BookScreen({ presentation, now = Date.now }: BookScreenProps) {
   const rows = priceRows(detail, settings, connections);
   const onDeal = rows.some((r) => r.reason.kind === "best");
   const checkedAt = lastChecked(detail);
-  // A format the user owns, with nothing stored for it: a summary of dashes and an empty chart say nothing, so
-  // one quiet note replaces both.
-  const ownedFormat = detail.owned.some((o) => o.format === detail.format);
+  // Nothing stored for this format: a summary of dashes and an empty chart say nothing. For an owned format the
+  // header already says why; otherwise one plain note says there are no prices for it yet.
+  const ownedFormat = formatIsOwned(detail);
   const nothingStored = detail.offers.length === 0 && detail.history.every((h) => h.points.length === 0);
-  const ownedQuiet = ownedFormat && nothingStored;
   const other: ConcreteFormat = detail.format === "ebook" ? "audiobook" : "ebook";
+  // The switch follows the tap at once; the old format's prices stay (dimmed) until the new ones load.
+  const selectedFormat = state.refreshing && format ? format : detail.format;
+  const formatLoading = state.refreshing && selectedFormat !== detail.format;
 
   const toggleMute = () => {
     if (muteBusy.current || !key) return;
     muteBusy.current = true;
     const next = !muted;
+    setMuteFailed(false);
     setMuteOverride({ detail, muted: next });
-    engine.setMuted(key, next).then(
-      () => {
-        muteBusy.current = false;
-      },
-      () => {
-        muteBusy.current = false;
-        setMuteOverride(null);
-      },
-    );
+    Promise.resolve()
+      .then(() => engine.setMuted(key, next))
+      .then(
+        () => {
+          muteBusy.current = false;
+        },
+        () => {
+          muteBusy.current = false;
+          setMuteOverride(null);
+          setMuteFailed(true);
+        },
+      );
   };
 
   return (
     <div className={cx(styles.root, page ? styles.page : styles.sheet)}>
       {crumb}
+      {state.stale && (
+        <p className={styles.stale} role="status">
+          <TriangleAlert aria-hidden="true" />
+          <span>We couldn't refresh these prices. This is what we had a moment ago.</span>
+          <Button size="sm" onClick={retry}>
+            Try again
+          </Button>
+        </p>
+      )}
       <div className={styles.layout}>
         <div className={styles.colL}>
           <div className={styles.slotHead}>
@@ -127,11 +143,14 @@ export function BookScreen({ presentation, now = Date.now }: BookScreenProps) {
               muted={muted}
               onDeal={onDeal && !muted}
               titleLevel={titleLevel}
+              selectedFormat={selectedFormat}
+              formatLoading={formatLoading}
+              muteFailed={muteFailed}
               onFormatChange={(f) => setParams({ format: f })}
               onToggleMute={toggleMute}
             />
           </div>
-          {!ownedQuiet && (
+          {!nothingStored && (
             <div className={styles.slotSummary}>
               <PriceSummary detail={detail} region={region} now={t} headingLevel={sectionLevel} />
             </div>
@@ -148,19 +167,22 @@ export function BookScreen({ presentation, now = Date.now }: BookScreenProps) {
               headingLevel={sectionLevel}
             />
           </div>
-          {ownedQuiet ? (
-            <div className={cx(styles.slotHistory, styles.ownedNote)}>
-              <CircleCheck aria-hidden="true" />
-              <div>
-                <p className={styles.ownedNoteTitle}>You own the {formatNoun(detail.format)}.</p>
-                <p className={styles.ownedNoteBody}>
-                  We don't watch prices for a format you already own.{" "}
-                  <button type="button" className={styles.inlineLink} onClick={() => setParams({ format: other })}>
+          {nothingStored ? (
+            !ownedFormat && (
+              <div className={cx(styles.slotHistory, styles.ownedNote)}>
+                <Info aria-hidden="true" className={styles.noteIconQuiet} />
+                <div>
+                  <p className={styles.ownedNoteTitle}>No {formatNoun(detail.format)} prices yet.</p>
+                  <p className={styles.ownedNoteBody}>
+                    None of your stores has had this book as an {formatNoun(detail.format)} since we started watching. Prices show
+                    up here once a check finds one.
+                  </p>
+                  <Button size="sm" onClick={() => setParams({ format: other })} className={styles.noteBtn}>
                     See {formatNoun(other)} prices
-                  </button>
-                </p>
+                  </Button>
+                </div>
               </div>
-            </div>
+            )
           ) : (
             <div className={styles.slotHistory}>
               <Suspense fallback={<ChartSkeleton label="Loading price history" />}>
