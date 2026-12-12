@@ -317,7 +317,6 @@ function useIdleView({ open, gate, onClose }: { open: boolean; gate: RunGate | n
   const navigate = useNavigate();
   const now = useNow(30_000, open);
   const region = useRegion();
-  const [skip, setSkip] = useState<ProviderCode[]>([]);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
 
@@ -370,18 +369,9 @@ function useIdleView({ open, gate, onClose }: { open: boolean; gate: RunGate | n
   } else {
     const prompts = promptsFor(gate);
     const anonymous = gate.retailers.filter((r) => r.tracked && r.status === "anonymous");
-    const skipRetailers = prompts.filter((p) => skip.includes(p.provider)).flatMap((p) => p.retailers);
     body = (
       <>
-        {prompts.map((p) =>
-          skip.includes(p.provider) ? (
-            <div key={p.provider} className={styles.preSkipped}>
-              <span>{PROVIDER_LABEL[p.provider]} will be skipped this time.</span>
-              <Button size="sm" variant="ghost" onClick={() => setSkip((s) => s.filter((x) => x !== p.provider))}>
-                Undo
-              </Button>
-            </div>
-          ) : (
+        {prompts.map((p) => (
             <div key={p.provider} className={styles.pre}>
               <div className={styles.preText}>
                 <b>
@@ -396,12 +386,8 @@ function useIdleView({ open, gate, onClose }: { open: boolean; gate: RunGate | n
               <Button size="sm" variant="primary" onClick={() => go(connectPath([p.provider]))}>
                 Connect
               </Button>
-              <Button size="sm" className={styles.onSurface} onClick={() => setSkip((s) => [...s, p.provider])}>
-                Skip this time
-              </Button>
             </div>
-          ),
-        )}
+          ))}
         {prompts.length > 0 && (
           <p className={styles.note} style={{ background: "none", padding: "8px 2px 0", marginTop: 0 }}>
             A store that isn’t connected is skipped this time. Skipping never untracks it.
@@ -433,14 +419,13 @@ function useIdleView({ open, gate, onClose }: { open: boolean; gate: RunGate | n
         onClick={() => {
           setStarting(true);
           setStartError(null);
-          // A store that still needs a connection is skipped this time, as the cards above say, whether or not
-          // "Skip this time" was tapped: the engine never starts a check while one is left unanswered.
+          // A store that still needs a connection is skipped this time, as the note above says: the engine never
+          // starts a check while one is left unanswered.
           engine
-            .startCheck({ skip: withUnconnected(skipRetailers, gate) })
+            .startCheck({ skip: withUnconnected([], gate) })
             .then((r) => {
-              if (r.ok) setSkip([]);
               // The same words as Deals' toast ("Next check available in 3h 12m.").
-              else setStartError(refusalMessage(r, gate, Date.now(), go).message);
+              if (!r.ok) setStartError(refusalMessage(r, gate, Date.now(), go).message);
             })
             .catch(() => setStartError(START_FAILED))
             .finally(() => setStarting(false));

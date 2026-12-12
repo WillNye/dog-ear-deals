@@ -326,29 +326,6 @@
   margin-top: 2px;
 }
 
-.preSkipped {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 44px;
-  padding: 0 6px 0 14px;
-  border-radius: 12px;
-  background: var(--paper);
-  font: 500 13px/1.3 var(--ui);
-  color: var(--muted);
-}
-
-.preSkipped + .pre,
-.pre + .preSkipped,
-.preSkipped + .preSkipped {
-  margin-top: 10px;
-}
-
-.onSurface {
-  background: var(--surface);
-}
-
 /* ---------- panel: idle / cooldown ---------- */
 .lastRun {
   display: flex;

@@ -42,7 +42,7 @@ describe("RunStatusProvider and the run panel", () => {
     expect(await screen.findByRole("dialog", { name: /Next check available in\s3h\s1[23]m/ })).toBeTruthy();
   });
 
-  it("starts a check, skipping a store the user chose to skip", async () => {
+  it("offers Connect for a store that needs a sign-in, and skips it this time without asking", async () => {
     const { engine } = fakeRunEngine({
       getRunGate: vi.fn(async () =>
         gate({
@@ -58,8 +58,9 @@ describe("RunStatusProvider and the run panel", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Ready to check" }));
     const dialog = await screen.findByRole("dialog", { name: "Check for deals" });
     expect(within(dialog).getByText("Kobo needs signing in")).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Skip this time" }));
-    expect(within(dialog).getByText("Kobo will be skipped this time.")).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Connect" })).toBeTruthy();
+    // Every start skips it anyway, so there is no Skip (or Undo) to tap.
+    expect(within(dialog).queryByRole("button", { name: "Skip this time" })).toBeNull();
     const start = within(dialog).getAllByRole("button", { name: "Check for deals" }).at(-1)!;
     fireEvent.click(start);
     await waitFor(() => expect(engine.startCheck).toHaveBeenCalledWith({ skip: ["kobo_ebook", "kobo_audiobook"] }));
