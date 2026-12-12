@@ -1,0 +1,30 @@
+/* Step 2: reading apps and store wishlists. */
+.cols {
+  display: flex;
+  flex-direction: column;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.grid .blocked {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 900px) {
+  .cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+    margin-top: 6px;
+  }
+}

@@ -1,0 +1,276 @@
+/* Step 1: the welcome hero, the region row and the region sheet. */
+.welcome h1 {
+  font-size: 36px;
+}
+
+/* A dog-eared catalog page with three covers, a price sticker and the run pill. */
+.hero {
+  position: relative;
+  height: 236px;
+  margin-top: 16px;
+}
+
+.pageWrap {
+  position: absolute;
+  inset: 0;
+  filter: var(--card-shadow);
+}
+
+.page {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: 34px;
+  --fc: var(--accent);
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  background:
+    repeating-linear-gradient(transparent 0 27px, var(--rule) 27px 28px) 0 56px / 100% 100% no-repeat,
+    linear-gradient(rgba(194, 65, 12, 0.38), rgba(194, 65, 12, 0.38)) 0 55px / 100% 1px no-repeat,
+    var(--surface);
+}
+
+.c {
+  position: absolute;
+}
+
+.c1 {
+  left: calc(50% - 161px);
+  top: 58px;
+  transform: rotate(-9deg);
+  z-index: 2;
+}
+
+.c2 {
+  left: calc(50% - 56px);
+  top: 46px;
+  z-index: 4;
+}
+
+.c3 {
+  left: calc(50% + 45px);
+  top: 58px;
+  transform: rotate(8deg);
+  z-index: 3;
+}
+
+.sticker {
+  position: absolute;
+  z-index: 6;
+  left: calc(50% - 67px);
+  top: 176px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px 9px 13px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(27, 36, 64, 0.14), 0 12px 24px -8px rgba(27, 36, 64, 0.4);
+  font: 800 21px/1 var(--ui);
+  letter-spacing: -0.025em;
+  transform: rotate(-3deg);
+  white-space: nowrap;
+}
+
+.sticker s {
+  font: 500 12.5px/1 var(--ui);
+  color: var(--faint);
+  letter-spacing: 0;
+}
+
+.pill {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: var(--f-pill);
+  --fc: var(--ok);
+  position: absolute;
+  z-index: 6;
+  left: 14px;
+  top: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 17px 0 11px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  font: 600 12.5px/1 var(--ui);
+  white-space: nowrap;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 3px var(--ok-wash);
+}
+
+/* Shopping in … · prices in $ · Change */
+.region {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+.regionIcon {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--butter);
+  color: var(--butter-text);
+}
+
+.regionIcon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.regionText {
+  flex: 1;
+  min-width: 0;
+  font: 500 14px/1.35 var(--ui);
+  color: var(--muted);
+}
+
+.regionText b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.regionChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: var(--r-chip);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  font: 600 13px/1 var(--ui);
+  white-space: nowrap;
+}
+
+.regionChip svg {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+
+/* Region sheet */
+.rlist {
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.rrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 14px;
+  border-top: 1px solid var(--hair);
+  font: 600 14px/1.2 var(--ui);
+  text-align: left;
+}
+
+.rrow:first-child {
+  border-top: none;
+}
+
+.rrow:hover {
+  background: var(--sunk);
+}
+
+.rrow:focus-visible {
+  outline-offset: -3px;
+}
+
+.rrowOn,
+.rrowOn:hover {
+  background: var(--accent-soft);
+}
+
+.rname {
+  flex: 1;
+  min-width: 0;
+}
+
+.rname small {
+  display: block;
+  margin-top: 3px;
+  font: 500 11.5px/1 var(--ui);
+  color: var(--accent-text);
+}
+
+.cc {
+  font: 600 12.5px/1 var(--ui);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cc b {
+  margin-right: 5px;
+  color: var(--text);
+  font-weight: 800;
+}
+
+.rd {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1.5px var(--check-off);
+}
+
+.rdOn {
+  background: var(--text);
+  box-shadow: none;
+}
+
+.rdOn::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.shnote {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 12px;
+  font: 500 12.5px/1.4 var(--ui);
+  color: var(--muted);
+}
+
+.shnote svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin-top: 1px;
+}
+
+@media (min-width: 900px) {
+  .welcome h1 {
+    font-size: 48px;
+  }
+
+  .hero {
+    margin-top: 22px;
+  }
+}
