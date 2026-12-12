@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CurrencyCode, Offer } from "../../engine/api";
 import { formatCount, plural } from "./format";
-import { formatMoney, fromMajor, listKnown, majorUnits, shownDiscount } from "./money";
+import { PRICE_CAP_BOUNDS, PRICE_CAPS, formatMoney, fromMajor, listKnown, majorUnits, shownDiscount } from "./money";
 
 describe("counts", () => {
   it("writes counts with grouping, and a noun that agrees", () => {
@@ -37,6 +37,28 @@ describe("money", () => {
     expect(majorUnits({ amount: 1200, currency: "JPY" })).toBe(1200);
     expect(fromMajor(8, "USD")).toEqual({ amount: 800, currency: "USD" });
     expect(fromMajor(1200, "JPY")).toEqual({ amount: 1200, currency: "JPY" });
+  });
+});
+
+describe("price cap bounds", () => {
+  const currencies = Object.keys(PRICE_CAP_BOUNDS) as CurrencyCode[];
+
+  it("keeps every quick pick inside the bounds and on a step", () => {
+    for (const c of currencies) {
+      const b = PRICE_CAP_BOUNDS[c];
+      for (const p of PRICE_CAPS[c]) {
+        expect(p, `${c} ${p}`).toBeGreaterThanOrEqual(b.min);
+        expect(p, `${c} ${p}`).toBeLessThanOrEqual(b.max);
+        expect((p - b.min) % b.step, `${c} ${p}`).toBe(0);
+      }
+    }
+  });
+
+  it("lets rupees run from ₹10 to ₹20,000, past the largest quick pick", () => {
+    expect(PRICE_CAP_BOUNDS.INR).toMatchObject({ min: 10, max: 20_000 });
+    expect(Math.max(...PRICE_CAPS.INR)).toBeLessThan(PRICE_CAP_BOUNDS.INR.max);
+    expect(PRICE_CAP_BOUNDS.JPY).toMatchObject({ min: 100, max: 20_000 });
+    expect(PRICE_CAP_BOUNDS.USD).toMatchObject({ min: 1, max: 500 });
   });
 });
 

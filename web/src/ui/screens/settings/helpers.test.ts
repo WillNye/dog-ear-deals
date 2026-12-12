@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Settings } from "../../../engine/api";
 import { describeChanges, isDirty, openQuestions, turnedOff } from "./draft";
-import { parsePriceInput, priceBounds } from "./format";
+import { parsePriceInput } from "./format";
 import { missingMemberships, unavailableReason } from "./storeInfo";
 
 const saved: Settings = {
@@ -62,9 +62,22 @@ describe("price input", () => {
     expect(parsePriceInput("abc", "USD")).toBeNull();
   });
 
-  it("uses setup's stepper range", () => {
-    expect(priceBounds("USD")).toEqual({ min: 1, max: 500 });
-    expect(priceBounds("JPY")).toEqual({ min: 100, max: 20_000 });
+  it("uses the shared price-cap bounds, the same range as setup's stepper", () => {
+    expect(parsePriceInput("500", "USD")).toEqual({ amount: 50_000, currency: "USD" });
+    expect(parsePriceInput("99", "JPY")).toBeNull();
+    expect(parsePriceInput("20000", "JPY")).toEqual({ amount: 20_000, currency: "JPY" });
+    expect(parsePriceInput("9", "INR")).toBeNull();
+    expect(parsePriceInput("10", "INR")).toEqual({ amount: 1_000, currency: "INR" });
+    expect(parsePriceInput("20001", "INR")).toBeNull();
+  });
+
+  it("reads grouped thousands as thousands, not as decimals", () => {
+    expect(parsePriceInput("20,000", "INR")).toEqual({ amount: 2_000_000, currency: "INR" });
+    expect(parsePriceInput("₹1,500", "INR")).toEqual({ amount: 150_000, currency: "INR" });
+    expect(parsePriceInput("¥1,200", "JPY")).toEqual({ amount: 1_200, currency: "JPY" });
+    expect(parsePriceInput("1.500,00", "JPY")).toEqual({ amount: 1_500, currency: "JPY" });
+    expect(parsePriceInput("8.00", "USD")).toEqual({ amount: 800, currency: "USD" });
+    expect(parsePriceInput("8,5", "USD")).toBeNull();
   });
 });
 

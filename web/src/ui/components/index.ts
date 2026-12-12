@@ -16,7 +16,7 @@ export { COVER_PALETTES, coverPaletteIndex } from "./Cover/coverPalette";
 export { cx } from "./cx";
 export { formatCount, plural } from "./format";
 export {
-  PRICE_CAPS, formatMoney, fromMajor, listKnown, majorUnits, shownDiscount,
+  PRICE_CAP_BOUNDS, PRICE_CAPS, formatMoney, fromMajor, listKnown, majorUnits, shownDiscount, type PriceCapBounds,
 } from "./money";
 export { DueDateCard, type DueDateCardProps, type DueDateLine } from "./DueDateCard/DueDateCard";
 export { EmptyState, type EmptyStateProps } from "./EmptyState/EmptyState";

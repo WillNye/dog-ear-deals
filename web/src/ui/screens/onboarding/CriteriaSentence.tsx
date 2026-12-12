@@ -2,7 +2,7 @@ import { ChevronDown, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { MIN_DISCOUNT_BOUNDS } from "../../../core";
 import type { DealCriteria, RegionCode } from "../../../engine/api";
-import { Stepper, cx, PRICE_CAPS, formatMoney, fromMajor, majorUnits } from "../../components";
+import { PRICE_CAP_BOUNDS, PRICE_CAPS, Stepper, cx, formatMoney, fromMajor, majorUnits } from "../../components";
 import styles from "./Criteria.module.css";
 import { criteriaText } from "./format";
 
@@ -124,9 +124,9 @@ export function CriteriaSentence({ criteria, region, onSave, size = "lg", classN
               <Stepper
                 label="Price cap"
                 value={major}
-                min={1}
-                max={currency === "JPY" ? 20000 : 500}
-                step={currency === "JPY" ? 100 : 1}
+                min={PRICE_CAP_BOUNDS[currency].min}
+                max={PRICE_CAP_BOUNDS[currency].max}
+                step={PRICE_CAP_BOUNDS[currency].step}
                 format={(v) => formatMoney(fromMajor(v, currency), region, { whole: true })}
                 onValueChange={(v) => void commit({ ...value, maxPrice: fromMajor(v, currency) })}
               />

@@ -3,13 +3,13 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { MIN_DISCOUNT_BOUNDS, REGION_CURRENCY } from "../../../core";
 import type { DealCriteria, Settings } from "../../../engine/api";
 import {
-  Chip, cx, Stepper, useToast, formatMoney, fromMajor, majorUnits, PRICE_CAPS, plural,
+  Chip, cx, Stepper, useToast, formatMoney, fromMajor, majorUnits, PRICE_CAP_BOUNDS, PRICE_CAPS, plural,
 } from "../../components";
 import { useEngine } from "../../engine/provider";
 import { useSettingsData } from "./context";
 import c from "./Criteria.module.css";
 import { currencySymbol } from "../onboarding/format";
-import { CURRENCY_TAG, parsePriceInput, priceBounds } from "./format";
+import { CURRENCY_TAG, parsePriceInput } from "./format";
 import s from "./Settings.module.css";
 import { LoadError, LoadingGroups, Note, SectionHeader } from "./ui";
 import { useEngineQuery } from "./useEngineData";
@@ -94,7 +94,7 @@ function CriteriaEditor({ saved }: { saved: Settings }) {
 
   const priceMoney = parsePriceInput(priceText, currency);
   const priceOk = priceMoney !== null;
-  const bounds = priceBounds(currency);
+  const bounds = PRICE_CAP_BOUNDS[currency];
   const minText = formatMoney(fromMajor(bounds.min, currency), region, { whole: true });
   const maxText = formatMoney(fromMajor(bounds.max, currency), region, { whole: true });
   const last = formatMoney(base.maxPrice, region, { whole: true });

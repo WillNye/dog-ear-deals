@@ -1,5 +1,5 @@
 /*
- * Money as the UI writes it, setup's price-cap quick picks, and the deal discount rule.
+ * Money as the UI writes it, the price-cap bounds both criteria editors use, and the deal discount rule.
  *
  * formatMoney is the UI's stand-in for core's formatMoney, which is still a Plan 3 stub: Intl currency in the region's
  * locale with the currency's own decimals. When Plan 3 lands, swap the body for core's and keep the tests passing.
@@ -42,7 +42,28 @@ export function formatMoney(m: Money, region: RegionCode | null, opts: { whole?:
 
 // ---- price cap ------------------------------------------------------------------------------------------------------
 
-/** Quick price-cap choices per currency, in whole units (setup's chips). */
+export interface PriceCapBounds {
+  /** Lowest cap, in whole units of the currency. */
+  min: number;
+  /** Highest cap, in whole units. */
+  max: number;
+  /** The setup stepper's step. Typed prices (Settings) may be any whole number in range. */
+  step: number;
+}
+
+const SMALL: PriceCapBounds = { min: 1, max: 500, step: 1 };
+
+/**
+ * The price cap's bounds per currency, in whole units, for both criteria editors (setup's stepper and Settings' typed
+ * price). Yen and rupees run to 20,000: their amounts are larger, and the rupee quick picks reach ₹1,500.
+ */
+export const PRICE_CAP_BOUNDS: Readonly<Record<CurrencyCode, PriceCapBounds>> = {
+  USD: SMALL, EUR: SMALL, GBP: SMALL, CAD: SMALL, AUD: SMALL, NZD: SMALL, BRL: SMALL,
+  JPY: { min: 100, max: 20_000, step: 100 },
+  INR: { min: 10, max: 20_000, step: 10 },
+};
+
+/** Quick price-cap choices per currency, in whole units (setup's chips). Every one is inside PRICE_CAP_BOUNDS. */
 export const PRICE_CAPS: Readonly<Record<CurrencyCode, readonly number[]>> = {
   USD: [5, 8, 10, 15, 20], EUR: [5, 8, 10, 15, 20], GBP: [5, 8, 10, 15, 20], CAD: [5, 10, 12, 15, 20],
   AUD: [8, 10, 12, 15, 20], NZD: [8, 10, 12, 15, 20], JPY: [500, 800, 1200, 1500, 2000],

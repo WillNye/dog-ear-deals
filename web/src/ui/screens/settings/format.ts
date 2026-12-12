@@ -1,5 +1,5 @@
 import type { CurrencyCode, Money } from "../../../engine/api";
-import { fromMajor } from "../../components";
+import { PRICE_CAP_BOUNDS, fromMajor } from "../../components";
 
 // Money formatting is the shared formatMoney (ui/components/money.ts), so both criteria editors write prices the same way.
 
@@ -15,23 +15,17 @@ export const CURRENCY_NAME: Readonly<Record<CurrencyCode, string>> = {
 };
 
 /**
- * The price cap's bounds, in whole units: setup's price stepper rule (1 to 500, or 100 to 20,000 yen). Rupees get the
- * yen range too, since the default rupee cap (600) is already above 500. Setup keeps its bounds inline in
- * CriteriaSentence; a shared PRICE_CAP_BOUNDS next to MIN_DISCOUNT_BOUNDS in core would serve both.
- */
-export function priceBounds(currency: CurrencyCode): { min: number; max: number } {
-  return currency === "JPY" || currency === "INR" ? { min: currency === "JPY" ? 100 : 10, max: 20_000 } : { min: 1, max: 500 };
-}
-
-/**
- * Parses what the reader typed into the price field: whole units only, like setup's stepper. Accepts "8", "$8" and
- * spaces. Returns null when it isn't a whole number inside the bounds.
+ * Parses what the reader typed into the price field: whole units only, like setup's stepper. Accepts "8", "$8",
+ * "8.00", "20,000" and spaces. Returns null when it isn't a whole number inside the shared price-cap bounds.
  */
 export function parsePriceInput(text: string, currency: CurrencyCode): Money | null {
-  const cleaned = text.replace(/[\s$€£¥₹]|R\$|[A-Z]/g, "").replace(/[.,]0+$/, "");
+  const cleaned = text
+    .replace(/[\s$€£¥₹]|R\$|[A-Z]/g, "")
+    .replace(/[.,]0{1,2}$/, "") // "8.00", "8,0": whole units written with decimals
+    .replace(/[.,](?=\d{3}(?:\D|$))/g, ""); // "20,000", "1.500": grouped thousands
   if (!/^\d{1,6}$/.test(cleaned)) return null;
   const major = Number(cleaned);
-  const { min, max } = priceBounds(currency);
+  const { min, max } = PRICE_CAP_BOUNDS[currency];
   if (major < min || major > max) return null;
   return fromMajor(major, currency);
 }

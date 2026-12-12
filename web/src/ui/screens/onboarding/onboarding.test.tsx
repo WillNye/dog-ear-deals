@@ -8,6 +8,7 @@ import type {
 import { ToastProvider } from "../../components";
 import { EngineProvider, useEngine } from "../../engine/provider";
 import { isSampleEngine, type SampleEngine } from "../../engine/sample";
+import { CriteriaSentence } from "./CriteriaSentence";
 import { HomeRedirect, OnboardingScreen, SetupChecklistCard } from "./index";
 
 // ---- harness ---------------------------------------------------------------------------------------------------------
@@ -480,6 +481,25 @@ describe("ready", () => {
     fireEvent.click(screen.getByRole("button", { name: "50%" }));
     await waitFor(async () => expect((await sample!.getSettings()).criteria.minDiscountPct).toBe(50));
     expect(screen.getByRole("button", { name: /Run my first check/ })).toBeTruthy();
+  });
+});
+
+describe("criteria sentence bounds", () => {
+  const inr = (rupees: number) => ({ minDiscountPct: 30, maxPrice: { amount: rupees * 100, currency: "INR" as const } });
+
+  it("lets the rupee price cap go past the largest quick pick, up to ₹20,000 and down to ₹10", async () => {
+    const onSave = vi.fn(() => Promise.resolve());
+    const { rerender } = render(<CriteriaSentence criteria={inr(1500)} region="in" onSave={onSave} />);
+    fireEvent.click(screen.getByRole("button", { name: /Price cap/ }));
+    const up = screen.getByRole("button", { name: "Increase Price cap" });
+    expect((up as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(up);
+    await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(inr(1510)));
+
+    rerender(<CriteriaSentence criteria={inr(20_000)} region="in" onSave={onSave} />);
+    expect((screen.getByRole("button", { name: "Increase Price cap" }) as HTMLButtonElement).disabled).toBe(true);
+    rerender(<CriteriaSentence criteria={inr(10)} region="in" onSave={onSave} />);
+    expect((screen.getByRole("button", { name: "Decrease Price cap" }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
