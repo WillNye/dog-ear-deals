@@ -113,7 +113,10 @@ export function refusalMessage(
 ): ToastOptions {
   const reason = res.reason as string;
   const base: RunGate = gate ?? { state: "ready", nextCheckAt: null, lastSucceededAt: null, retailers: [] };
-  if (reason === "nothing_to_check" || reason === "needs_connection") {
+  // An empty TBR leads with Add your list: connecting a store can't help unless its wishlist could add books, and the
+  // engine already said none can (no_books). The connection message is for no_store, or no reason given.
+  const noBooks = "nothingToCheck" in res && res.nothingToCheck === "no_books";
+  if ((reason === "nothing_to_check" && !noBooks) || reason === "needs_connection") {
     const said = skippedForConnection(needsConnection(gate), true);
     if (said) return { message: said.message, tone: "warn", action: { label: said.action, onAction: () => go(connectPath(said.providers)) } };
   }

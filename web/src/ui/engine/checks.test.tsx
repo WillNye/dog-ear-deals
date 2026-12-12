@@ -174,6 +174,19 @@ describe("useStartCheck", () => {
     await waitFor(() => expect(screen.getByTestId("at").textContent).toBe("/settings/lists?add=1"));
   });
 
+  it("leads with Add your list for an empty TBR, even with a tracked store left unconnected", async () => {
+    // Connecting Kindle can't add books (it has no wishlist): the way out is a list.
+    const startCheck = vi.fn(async () => ({ ok: false as const, reason: "nothing_to_check" as const, nothingToCheck: "no_books" as const }));
+    const g: RunGate = { ...gate("ready"), retailers: [
+      { retailer: "chirp", provider: "chirp", tracked: true, status: "anonymous" },
+      { retailer: "kindle", provider: "amazon", tracked: true, status: "not_connected" },
+    ] };
+    renderWith({ getRunGate: async () => g, startCheck });
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(await screen.findByText("Nothing to check yet. Add your list first.")).toBeTruthy();
+    expect(screen.queryByText(/isn’t connected/)).toBeNull();
+  });
+
   it("says so when the engine can't be asked", async () => {
     renderWith({ getRunGate: async () => Promise.reject(new Error("down")) });
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
