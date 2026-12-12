@@ -450,6 +450,42 @@ describe("ready", () => {
     expect(screen.getByRole("button", { name: /Add your list/ })).toBeTruthy();
   });
 
+  it("asks for the list first when there is none, even if a store needs a sign-in", async () => {
+    await prime(async (e) => {
+      await e.saveStructuralSettings({ trackedRetailers: ["audible", "kindle"] });
+    });
+    renderAt("/setup/ready");
+    expect(await screen.findByRole("heading", { level: 1, name: /Nothing to check yet/ }, SLOW)).toBeTruthy();
+    expect(screen.getByText(/sign in to Amazon/)).toBeTruthy();
+    const add = screen.getByRole("button", { name: /Add your list/ });
+    const connect = screen.getByRole("button", { name: "Connect Amazon" });
+    // Add your list is the primary action; connecting comes after it.
+    expect(add.compareDocumentPosition(connect) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(connect);
+    await waitFor(() => expect(where()).toBe("/setup/connect?connect=amazon"));
+  });
+
+  it("offers Try again when the list can't be read, instead of loading forever", async () => {
+    const base = await prime(async () => {});
+    let fail = true;
+    const flaky = new Proxy(base, {
+      get: (t, p) =>
+        p === "tbrTotals"
+          ? async () => {
+              if (fail) throw new Error("storage");
+              return t.tbrTotals();
+            }
+          : (Reflect.get(t, p) as unknown),
+    }) as EngineApi;
+    renderAt("/setup/ready", { engine: flaky });
+    const alert = await screen.findByRole("alert", {}, SLOW);
+    expect(alert.textContent).toMatch(/couldn’t load your list/);
+    fail = false;
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { level: 1, name: /Nothing to check yet/ }, SLOW)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("asks for a sign-in, not a list, when the list is there but no store can price", async () => {
     await prime(async (e) => {
       await e.saveStructuralSettings({ trackedRetailers: ["audible", "kindle"] });
