@@ -71,6 +71,11 @@ export function listKnown(o: Offer): boolean {
   return o.list.charged.amount > 0 && o.list.charged.currency === o.price.charged.currency;
 }
 
+/** True when one of these offers was found by that run (the contract's Latest: non-heartbeat rows with its id). */
+export function foundInRun(offers: readonly Offer[], runId: number | null): boolean {
+  return runId !== null && offers.some((o) => !o.observation.isHeartbeat && o.observation.runId === runId);
+}
+
 /** The store as the card and sheet name it: "Kobo" for both Kobo stores (the format is shown beside it). */
 export function storeName(r: RetailerCode): string {
   return r === "kobo_ebook" || r === "kobo_audiobook" ? "Kobo" : RETAILER_LABEL[r];

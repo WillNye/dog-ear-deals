@@ -17,7 +17,7 @@ import {
 } from "../../components";
 import { useEngine } from "../../engine/provider";
 import styles from "./DealSheet.module.css";
-import { checkedAt, formatMoney, listKnown, priceText, shortDate, shownDiscount, storeName, type DealRef } from "./format";
+import { checkedAt, formatMoney, foundInRun, listKnown, priceText, shortDate, shownDiscount, storeName, type DealRef } from "./format";
 import { Sparkline } from "./Sparkline";
 import { useAsync } from "./useAsync";
 
@@ -31,7 +31,10 @@ export interface DealSheetProps {
   /** The screen's data revision: prices reload when it moves. */
   rev: number;
   now: number;
-  isNew: boolean;
+  /** From the list's card; undefined when the sheet was opened from a URL before the list had the card. */
+  isNew: boolean | undefined;
+  /** The last check's run id, to tell "New" from the sheet's own prices when there is no card. */
+  latestRunId: number | null;
   justNow: boolean;
   onClose: () => void;
   onMute: (book: { title: string; authors: string }) => void;
@@ -129,7 +132,7 @@ function RetailerRows({ offers, best, region }: { offers: Offer[]; best: Offer |
  * Deal detail: the price ticket with its due-date card, a perforation, every retailer's current price with the BEST
  * stamp, a 90-day sparkline, and View deal / Mute. A bottom sheet on phone, a centred dialog on desktop.
  */
-export function DealSheet({ deal, card, region, rev, now, isNew, justNow, onClose, onMute, onUnmute, onOpenBook }: DealSheetProps) {
+export function DealSheet({ deal, card, region, rev, now, isNew: cardIsNew, latestRunId, justNow, onClose, onMute, onUnmute, onOpenBook }: DealSheetProps) {
   const engine = useEngine();
   const book = { title: deal.title, authors: deal.authors };
   const detail = useAsync<BookDetail | null>(
@@ -147,6 +150,7 @@ export function DealSheet({ deal, card, region, rev, now, isNew, justNow, onClos
     !!best && !!lowestEver && !best.price.unconvertible && lowestEver.display.currency === best.price.display.currency &&
     best.price.display.amount <= lowestEver.display.amount;
   const ended = !!d && !offers.some((o) => o.qualifies);
+  const isNew = cardIsNew ?? (!!d && foundInRun(d.offers.filter((o) => o.qualifies), latestRunId));
   const gone = d === null && !card;
   const muted = !!d?.muted;
   // Prices failed and the list had no card for this deal: nothing true to show but the failure.
@@ -205,7 +209,8 @@ export function DealSheet({ deal, card, region, rev, now, isNew, justNow, onClos
         <div className={styles.topText}>
           <div className={styles.chips}>
             <FormatChip format={deal.format} />
-            {justNow ? <Badge kind="justNow" /> : isNew && <Badge kind="new" />}
+            {isNew && <Badge kind="new" />}
+            {justNow && <Badge kind="justNow" />}
             {isLowest && <Badge kind="lowest" />}
           </div>
           <h2 className={styles.title}>{title}</h2>

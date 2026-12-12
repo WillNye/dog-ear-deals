@@ -440,6 +440,52 @@ describe("DealsScreen across visits and edge cases", () => {
     expect(await within(dialog).findByText("Best at")).toBeTruthy();
   });
 
+  it("the sheet shows Just now beside New, never instead of it", async () => {
+    const list = [card(1)];
+    const engine = fakeEngine({ all: list, latest: list });
+    renderWith(<DealsScreen />, engine);
+    await findCard("Book 001");
+    const fresh = card(2);
+    list.push(fresh);
+    act(() => {
+      engine.emit({ type: "deal", jobId: "j9", deal: fresh });
+      engine.emit({ type: "data", topics: ["prices"] });
+    });
+    fireEvent.click(within((await findCard("Book 002", 3000)).closest("article")!).getByRole("button", { name: "Book 002" }));
+    const dialog = await screen.findByRole("dialog", { name: "Book 002" });
+    expect(within(dialog).getByText("New")).toBeTruthy();
+    expect(within(dialog).getByText("Just now")).toBeTruthy();
+  });
+
+  it("a sheet opened from a URL tells New from its own prices and the last run", async () => {
+    const detailFor = (runId: number): BookDetail => {
+      const best = offer("kindle", 199, 1499, { title: "Book 001", authors: "Author 1", runId });
+      return {
+        title: "Book 001", authors: "Author 1", imageUrl: null, format: "ebook", formats: ["ebook"], tbrFormats: ["ebook"], owned: [],
+        origins: [], muted: false, offers: [best],
+        summary: { lowestNow: best.price, lowestNowRetailer: "kindle", retailerCount: 1, lowestEver: null, highestNow: best.price, bestDiscountPct: 86 },
+        history: [], range: "90d", ratesDate: null,
+      };
+    };
+    const url = `/deals?mode=all&deal=${encodeURIComponent(dealId(card(1)))}`;
+
+    // Found by the last check (run 5): New. The list hasn't loaded the card, so this comes from the sheet's own prices.
+    const other = [card(7)];
+    let engine = fakeEngine({ all: other, latest: other, latestRunId: 5, book: async () => detailFor(5) });
+    renderWith(<DealsScreen />, engine, url);
+    let dialog = await screen.findByRole("dialog", { name: "Book 001" });
+    await within(dialog).findByText("Best at");
+    expect(within(dialog).getByText("New")).toBeTruthy();
+    cleanup();
+
+    // Found by an earlier run: not New.
+    engine = fakeEngine({ all: other, latest: other, latestRunId: 5, book: async () => detailFor(4) });
+    renderWith(<DealsScreen />, engine, url);
+    dialog = await screen.findByRole("dialog", { name: "Book 001" });
+    await within(dialog).findByText("Best at");
+    expect(within(dialog).queryByText("New")).toBeNull();
+  });
+
   it("a muted book's sheet says so and offers Unmute", async () => {
     const c = card(1);
     const detail: BookDetail = {

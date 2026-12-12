@@ -32,7 +32,7 @@ import { DealSheet } from "./DealSheet";
 import { DealsEmpty } from "./DealsEmpty";
 import styles from "./DealsScreen.module.css";
 import { createDealsSource, dealsCacheKey } from "./dealsSource";
-import { dealId, formatMoney, parseDealId } from "./format";
+import { dealId, formatMoney, foundInRun, parseDealId } from "./format";
 import { DEAL_TOPICS, DEALS_REFRESH_MS, isJustNow, useJustNow } from "./liveDeals";
 import {
   CLEAR_FILTERS,
@@ -242,9 +242,7 @@ export function DealsScreen() {
   // ---- items ------------------------------------------------------------------------------------------------------------
   // "New" = found by the last check: the contract's Latest is non-heartbeat rows with that run's id.
   const isNewCard = (card: DealCard) =>
-    filters.mode === "latest" ||
-    (latestRunId !== null &&
-      [card.best, ...card.others].some((o) => !o.observation.isHeartbeat && o.observation.runId === latestRunId));
+    filters.mode === "latest" || foundInRun([card.best, ...card.others], latestRunId);
   const renderItem = (card: DealCard, mode: RenderMode) => {
     const id = dealId(card);
     if (mutedBooks.has(encodeBookKey(card))) return <MutedRow title={card.title} onUndo={() => unmute(card)} />;
@@ -454,7 +452,8 @@ export function DealsScreen() {
           region={region}
           rev={rev}
           now={now}
-          isNew={sheetCard ? isNewCard(sheetCard) : false}
+          isNew={sheetCard ? isNewCard(sheetCard) : undefined}
+          latestRunId={latestRunId}
           justNow={isJustNow(justNow, dealParam ?? "", now)}
           onUnmute={(book) => unmute(book, true)}
           onClose={closeDeal}
