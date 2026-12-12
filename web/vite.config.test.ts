@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import type { UserConfigFnObject } from "vite";
 import config, { assertBuildEnv } from "./vite.config";
@@ -38,5 +39,10 @@ describe("vite config", () => {
     expect(prod.define?.__DOGEAR_E2E__).toBe("false");
     expect(e2e.define?.__DOGEAR_E2E__).toBe("true");
     expect(prod.define?.__DOGEAR_VERSION__).toMatch(/^"\d+\.\d+\.\d+"$/);
+  });
+
+  it("names the page icon in index.html, so browsers don't ask for /favicon.ico (a 404 under the site's base path)", () => {
+    const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+    expect(html).toMatch(/<link rel="icon" type="image\/png" href="\/icons\/icon-192\.png" \/>/);
   });
 });
