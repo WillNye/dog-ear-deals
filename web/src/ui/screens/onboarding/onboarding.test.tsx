@@ -745,6 +745,40 @@ describe("first check", () => {
     expect(listener).not.toBeNull();
   });
 
+  it("says which store needs a sign-in when the engine refuses for it, instead of the error card", async () => {
+    let gateReads = 0;
+    const startCheck = vi.fn(async () => ({ ok: false as const, reason: "needs_connection" as never }));
+    const engine = fakeEngine({
+      // The first read is stale (Kobo looked connected); by the refusal it reads expired.
+      getRunGate: async (): Promise<RunGate> => ({
+        state: "ready", nextCheckAt: null, lastSucceededAt: null,
+        retailers: [
+          { retailer: "librofm", provider: "librofm", tracked: true, status: "ready" },
+          { retailer: "kobo_ebook", provider: "kobo", tracked: true, status: gateReads++ === 0 ? "ready" : "expired" },
+        ],
+      }),
+      startCheck,
+      getJob: async () => null,
+      tbrTotals: async () => ({ tbr: 189, multiList: 0, muted: 0 }),
+    });
+    render(
+      <EngineProvider engine={engine}>
+        <ToastProvider>
+          <MemoryRouter initialEntries={[{ pathname: "/setup/check", state: { start: true } }]}>
+            <Routes>
+              <Route path="/setup/*" element={<OnboardingScreen />} />
+            </Routes>
+          </MemoryRouter>
+        </ToastProvider>
+      </EngineProvider>,
+    );
+    expect(await screen.findByText("Kobo’s sign-in expired, so we skipped it.", { exact: false })).toBeTruthy();
+    expect(screen.queryByText(/Something went wrong/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Reconnect Kobo" }).getAttribute("href")).toBe("/setup/connect?connect=kobo");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(startCheck).toHaveBeenLastCalledWith({ skip: ["kobo_ebook"] }));
+  });
+
   it("shows a loading state, then an error card if the engine fails", async () => {
     const engine = fakeEngine({ getSettings: () => Promise.reject(new Error("boom")) });
     renderAt("/setup/check", { engine });

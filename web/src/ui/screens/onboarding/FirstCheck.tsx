@@ -21,6 +21,8 @@ type View =
   | { kind: "loading" }
   | { kind: "job"; job: JobSnapshot }
   | { kind: "blocked"; gate: RunGate }
+  /** The engine refused because a store needs a sign-in (the gate went stale between reading it and starting). */
+  | { kind: "needsConnection"; gate: RunGate }
   | { kind: "error" };
 
 const FINISHED: ReadonlySet<JobSnapshot["status"]> = new Set(["succeeded", "failed", "cancelled"]);
@@ -76,6 +78,11 @@ function FirstCheckScreen() {
             if (last && r.reason === "cooldown") {
               setView({ kind: "job", job: last });
               if (skip.length) toast.show(refusalMessage(r, gate, Date.now(), (to) => navigate(to)));
+            } else if ((r.reason as string) === "needs_connection") {
+              // Say which store, from a fresh read of the gate; Try again then skips it like any other start.
+              const fresh = await engine.getRunGate();
+              setUnconnected(needsConnection(fresh));
+              setView({ kind: "needsConnection", gate: fresh });
             } else if (BLOCKED.has(r.reason)) setView({ kind: "blocked", gate: { ...gate, state: r.reason } });
             else setView({ kind: "error" });
             return;
@@ -152,6 +159,9 @@ function FirstCheckScreen() {
         <Skeleton variant="block" height={260} label="Starting your first check" />
       </Frame>
     );
+  }
+  if (view.kind === "needsConnection") {
+    return <CheckEnding kind="needsConnection" gate={view.gate} onRetry={() => restart()} />;
   }
   if (view.kind === "blocked") {
     if (view.gate.state === "nothing_to_check") {

@@ -1,11 +1,12 @@
 import { CalendarClock, Info, Lightbulb, Lock } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { PROVIDER_LABEL } from "../../../core";
 import type { CurrencyCode, DealCard, JobSnapshot, Money, RetailerCode, RunGate, Settings } from "../../../engine/api";
 import {
   Button, Cover, ErrorCard, Sheet, Skeleton, cx, formatMoney, fromMajor, majorUnits, formatCount, useNow, listJoin,
 } from "../../components";
-import { canRetry, needsConnection } from "../../engine/checks";
+import { canRetry, needsConnection, skippedForConnection } from "../../engine/checks";
 import { useEngine } from "../../engine/provider";
 import styles from "./Check.module.css";
 import { CriteriaSentence } from "./CriteriaSentence";
@@ -24,6 +25,7 @@ import { SkippedForConnection } from "./SkippedForConnection";
 export type CheckEndingProps =
   | { kind: "job"; job: JobSnapshot; settings: Settings; liveDeals: DealCard[]; onRetry: (skip?: RetailerCode[]) => void }
   | { kind: "error"; onRetry: () => void }
+  | { kind: "needsConnection"; gate: RunGate; onRetry: () => void }
   | { kind: "nothing"; gate: RunGate }
   | { kind: "paused"; settings: Settings }
   | { kind: "cooldown"; settings: Settings; gate: RunGate };
@@ -35,7 +37,7 @@ export function CheckEnding(props: CheckEndingProps) {
   const device = useDevice();
   const toApp = () => void later();
   useAnnounce(
-    props.kind === "error"
+    props.kind === "error" || props.kind === "needsConnection"
       ? "That check didn’t start."
       : props.kind === "paused"
         ? "Checks are paused for now."
@@ -57,6 +59,7 @@ export function CheckEnding(props: CheckEndingProps) {
       </Frame>
     );
   }
+  if (props.kind === "needsConnection") return <NeedsConnection gate={props.gate} onRetry={props.onRetry} onApp={toApp} />;
   if (props.kind === "nothing") return <NothingToCheck gate={props.gate} />;
   if (props.kind === "paused") return <Paused onApp={toApp} />;
   if (props.kind === "cooldown") {
@@ -70,6 +73,44 @@ export function CheckEnding(props: CheckEndingProps) {
     );
   }
   return <JobEnding {...props} />;
+}
+
+/**
+ * The engine refused to start because a store needs a sign-in. Say which, in the same words as a check that skipped
+ * it; Try again starts without it (every start skips the stores that need a connection), or connect it first.
+ */
+function NeedsConnection({ gate, onRetry, onApp }: { gate: RunGate; onRetry: () => void; onApp: () => void }) {
+  const needs = needsConnection(gate);
+  const tracked = gate.retailers.filter((r) => r.tracked && r.status !== "unavailable_in_region");
+  const nothingLeft = tracked.length > 0 && tracked.every((r) => needs.includes(r));
+  if (nothingLeft) return <NothingToCheck gate={{ ...gate, state: "nothing_to_check" }} />;
+  const said = skippedForConnection(needs);
+  const one = said && said.providers.length === 1 ? said.providers[0] : null;
+  return (
+    <Frame
+      title={<>That check didn’t <Hl>start</Hl>.</>}
+      actions={<Cta onClick={onRetry}>Try again</Cta>}
+      secondary={<GoToApp onClick={onApp} />}
+    >
+      <p className={styles.soft}>
+        <Info aria-hidden="true" />
+        <span>
+          {said ? `${said.message} Try again to check your other stores.` : "A store needs a sign-in. Try again to check the others."}
+          {said && (
+            <>
+              {" "}
+              <Link
+                to={one ? `/setup/connect?connect=${one}` : "/setup/connect"}
+                aria-label={one ? `${said.action} ${PROVIDER_LABEL[one]}` : undefined}
+              >
+                {said.action}
+              </Link>
+            </>
+          )}
+        </span>
+      </p>
+    </Frame>
+  );
 }
 
 function GoToApp({ onClick }: { onClick: () => void }) {
