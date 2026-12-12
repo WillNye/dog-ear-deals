@@ -14,6 +14,8 @@ export interface PagedCollectionProps<T> extends CollectionCoreProps<T> {
   defaultView?: CollectionView;
   /** Minimum grid tile width in px. Default 168. */
   gridMinWidth?: number;
+  /** Page to show instead of the URL's while a reset to page 1 is on its way to the URL. */
+  pageOverride?: number;
 }
 
 interface Loaded<T> {
@@ -35,8 +37,10 @@ export function PagedCollection<T>({
   error,
   defaultView = "grid",
   gridMinWidth,
+  pageOverride,
 }: PagedCollectionProps<T>) {
-  const { page, size, view, setPage, setSize, setView } = useCollectionParams(defaultView);
+  const { page: urlPage, size, view, setPage, setSize, setView } = useCollectionParams(defaultView);
+  const page = pageOverride ?? urlPage;
   const [attempt, setAttempt] = useState(0);
   const requestKey = `${queryKey}|${page}|${size}|${attempt}`;
   const [loaded, setLoaded] = useState<Loaded<T> | null>(null);
@@ -57,7 +61,9 @@ export function PagedCollection<T>({
       (result) => {
         if (!live) return;
         setLoaded({ key: requestKey, result });
-        setShown(result);
+        // A page past the end comes back empty with a non-zero total: keep showing the last good page (or the
+        // loading state) while the clamp below fetches the last page, instead of flashing an empty grid.
+        if (result.items.length > 0 || result.total === 0) setShown(result);
         onTotalRef.current?.(result.total);
       },
       (err: unknown) => {
@@ -70,7 +76,7 @@ export function PagedCollection<T>({
   }, [requestKey, page, size]);
 
   const isLoading = loaded?.key !== requestKey;
-  const total = shown?.total;
+  const total = loaded?.result?.total ?? shown?.total;
 
   // A page past the end (stale link, items removed): go to the last page.
   useEffect(() => {
@@ -87,10 +93,13 @@ export function PagedCollection<T>({
 
   const retry = () => setAttempt((a) => a + 1);
   const failed = !isLoading && loaded?.error !== undefined;
+  // Past the end: show the loading state (not an empty grid) while the clamp above fetches the last page.
+  const outOfRange = !isLoading && total !== undefined && total > 0 && page > pageCount(total, size);
+  const isEmpty = !failed && shown?.total === 0;
 
   let body;
   if (failed) body = error ? error(retry, loaded?.error) : <DefaultError retry={retry} />;
-  else if (!shown) body = loading ?? <DefaultLoading />;
+  else if (!shown || outOfRange) body = loading ?? <DefaultLoading />;
   else if (shown.total === 0) body = empty ?? <DefaultEmpty />;
   else {
     const style = gridMinWidth ? ({ "--grid-min": `${gridMinWidth}px` } as CSSProperties) : undefined;
@@ -111,43 +120,45 @@ export function PagedCollection<T>({
   }
 
   const count = total === undefined ? 1 : pageCount(total, size);
-  const showing = total === undefined ? "" : showingText(Math.min(page, count), size, total);
+  const showing = !shown || total === undefined || outOfRange ? "" : showingText(Math.min(page, count), size, total);
 
   return (
-    <div className={styles.root} ref={topRef} style={{ scrollMarginTop: 84 }}>
-      <div className={styles.toolbar}>
-        <span className={styles.showing} aria-live="polite">
-          {showing}
-        </span>
-        <div className={styles.tools}>
-          <span className={styles.perPage}>
-            Per page
-            <Segmented
-              size="sm"
-              label="Books per page"
-              value={String(size)}
-              onValueChange={(v) => setSize(Number(v) as PageSize)}
-              options={PAGE_SIZES.map((s) => ({ value: String(s), label: String(s) }))}
-            />
+    <div className={styles.root} ref={topRef} style={{ scrollMarginTop: "calc(var(--topnav-h) + 16px)" }}>
+      {!failed && !isEmpty && (
+        <div className={styles.toolbar}>
+          <span className={styles.showing} aria-live="polite">
+            {showing}
           </span>
-          <ToggleGroup.Root
-            type="single"
-            value={view}
-            onValueChange={(v) => v && setView(v as CollectionView)}
-            aria-label="Layout"
-            className={styles.viewToggle}
-          >
-            <ToggleGroup.Item value="grid" aria-label="Grid view">
-              <LayoutGrid aria-hidden="true" />
-            </ToggleGroup.Item>
-            <ToggleGroup.Item value="list" aria-label="List view">
-              <List aria-hidden="true" />
-            </ToggleGroup.Item>
-          </ToggleGroup.Root>
+          <div className={styles.tools}>
+            <span className={styles.perPage}>
+              Per page
+              <Segmented
+                size="sm"
+                label="Books per page"
+                value={String(size)}
+                onValueChange={(v) => setSize(Number(v) as PageSize)}
+                options={PAGE_SIZES.map((s) => ({ value: String(s), label: String(s) }))}
+              />
+            </span>
+            <ToggleGroup.Root
+              type="single"
+              value={view}
+              onValueChange={(v) => v && setView(v as CollectionView)}
+              aria-label="Layout"
+              className={styles.viewToggle}
+            >
+              <ToggleGroup.Item value="grid" aria-label="Grid view">
+                <LayoutGrid aria-hidden="true" />
+              </ToggleGroup.Item>
+              <ToggleGroup.Item value="list" aria-label="List view">
+                <List aria-hidden="true" />
+              </ToggleGroup.Item>
+            </ToggleGroup.Root>
+          </div>
         </div>
-      </div>
+      )}
       {body}
-      {shown && shown.total > 0 && !failed && (
+      {shown && shown.total > 0 && !failed && !outOfRange && (
         <div className={styles.footer}>
           <span className={styles.showing}>{showing}</span>
           <Pagination page={Math.min(page, count)} count={count} onPageChange={goTo} label={`${label} pages`} />

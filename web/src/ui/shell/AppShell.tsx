@@ -1,6 +1,7 @@
 import { Settings } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigationType } from "react-router-dom";
+import { useEffect, useRef, type ReactNode } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { useAppNavigationType } from "../components/navigationType";
 import { Wordmark } from "../components/Brand/Brand";
 import { ToastProvider } from "../components/Toast/Toast";
 import { RunStatusProvider } from "../screens/runs";
@@ -8,13 +9,21 @@ import styles from "./AppShell.module.css";
 import { HeaderRunPill } from "./HeaderRunPill";
 import { TAB_NAV, TOP_NAV } from "./navItems";
 
-/** New pages start at the top; back/forward (POP) leaves scroll to the page (collections restore their own). */
+/**
+ * New pages start at the top; back/forward (POP) leaves scroll alone (collections restore their own). Keyed on the
+ * pathname only, so a same-page search change (filters, view toggle) never jumps. Under an open book sheet the
+ * shell sees the background location, so opening a book does not scroll the list.
+ */
 function ScrollToTop() {
   const { pathname } = useLocation();
-  const navType = useNavigationType();
+  const navType = useAppNavigationType();
+  const navTypeRef = useRef(navType);
   useEffect(() => {
-    if (navType !== "POP") window.scrollTo(0, 0);
-  }, [pathname, navType]);
+    navTypeRef.current = navType;
+  });
+  useEffect(() => {
+    if (navTypeRef.current !== "POP") window.scrollTo(0, 0);
+  }, [pathname]);
   return null;
 }
 

@@ -30,6 +30,7 @@
   --accent: #ff6a1a; /* tangerine, always with ink-blue text */
   --ember: #c2410c; /* flap on tangerine; deal and stamp text */
   --accent-text: #c2410c;
+  --accent-text-strong: #9a3412; /* ember text on peach */
   --on-accent: #1b2440;
   --accent-soft: #ffe7d8; /* peach */
   --flap: #e2dccf;
@@ -73,6 +74,7 @@
   --accent: #ff7a2e;
   --ember: #c24a0c;
   --accent-text: #ff9f66;
+  --accent-text-strong: #ffb58a;
   --on-accent: #1b2440;
   --accent-soft: rgba(255, 122, 46, 0.15);
   --flap: #323c5c; /* lighter than the card, so it still reads as the back of the page */
@@ -117,6 +119,7 @@
     --accent: #ff7a2e;
     --ember: #c24a0c;
     --accent-text: #ff9f66;
+    --accent-text-strong: #ffb58a;
     --on-accent: #1b2440;
     --accent-soft: rgba(255, 122, 46, 0.15);
     --flap: #323c5c;
@@ -135,9 +138,9 @@
     --toggle-off: #3a4360;
     --check-off: #4a5373;
     --shimmer: #2c3550;
-  --due-bg: #242c44;
-  --punch: #0b0f1c;
-  --toast-bg: #2e3858;
+    --due-bg: #242c44;
+    --punch: #0b0f1c;
+    --toast-bg: #2e3858;
     --rule: rgba(255, 255, 255, 0.05);
     --rule-strong: rgba(255, 255, 255, 0.07);
     --scrim: rgba(5, 8, 16, 0.6);

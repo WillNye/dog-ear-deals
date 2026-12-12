@@ -15,7 +15,10 @@ interface Item {
 const ALL: Item[] = Array.from({ length: 252 }, (_, i) => ({ id: `b${i + 1}`, title: `Book ${i + 1}` }));
 
 function fetcher(all = ALL) {
-  return vi.fn(async ({ offset, limit }: PageRequest) => ({ items: all.slice(offset, offset + limit), total: all.length }));
+  return vi.fn(async ({ offset, limit }: PageRequest) => ({
+    items: all.slice(offset, offset + limit),
+    total: all.length,
+  }));
 }
 
 let lastSearch = "";
@@ -205,7 +208,13 @@ describe("BookCollection (infinite, phone)", () => {
 describe("BookCollection (infinite) scroll restoration", () => {
   function Screen({ fetchPage }: { fetchPage: ReturnType<typeof fetcher> }) {
     return (
-      <BookCollection<Item> mode="infinite" label="Books" fetchPage={fetchPage} getKey={(b) => b.id} renderItem={(b) => b.title} />
+      <BookCollection<Item>
+        mode="infinite"
+        label="Books"
+        fetchPage={fetchPage}
+        getKey={(b) => b.id}
+        renderItem={(b) => b.title}
+      />
     );
   }
 
@@ -237,5 +246,104 @@ describe("BookCollection (infinite) scroll restoration", () => {
     await screen.findByText("Details");
     act(() => navigateRef!("/wishlist"));
     await waitFor(() => expect(fetchPage).toHaveBeenCalledWith({ offset: 0, limit: 48 }));
+  });
+});
+
+describe("BookCollection fix round 1", () => {
+  it("does not fetch the stale page when a filter changes without setFilters", async () => {
+    const fetchPage = renderAt("/wishlist?page=4");
+    await screen.findByText("Book 145");
+    fetchPage.mockClear();
+    fireEvent.click(screen.getByText("sort directly"));
+    await waitFor(() => expect(lastSearch).toBe("?sort=title"));
+    expect(await screen.findByText("Book 1")).toBeTruthy();
+    expect(fetchPage.mock.calls.map((c) => c[0])).toEqual([{ offset: 0, limit: 48 }]);
+  });
+
+  it("shows the loading state, not an empty grid, while an out-of-range page is corrected", async () => {
+    let release: (() => void) | null = null;
+    const fetchPage = vi.fn(({ offset, limit }: PageRequest) => {
+      const result = { items: ALL.slice(offset, offset + limit), total: ALL.length };
+      if (offset >= ALL.length) return Promise.resolve(result);
+      return new Promise<typeof result>((resolve) => {
+        release = () => resolve(result);
+      });
+    });
+    renderAt("/wishlist?page=40", "paged", fetchPage);
+    await waitFor(() => expect(lastSearch).toBe("?page=6"));
+    expect(screen.queryByRole("list", { name: "Books" })).toBeNull();
+    expect(screen.getByRole("status", { name: "Loading books" })).toBeTruthy();
+    expect(screen.queryByText(/Showing/)).toBeNull();
+    act(() => release!());
+    expect(await screen.findByText("Book 252")).toBeTruthy();
+  });
+
+  it("hides the toolbar on the empty state", async () => {
+    renderAt("/x", "paged", fetcher([]));
+    await screen.findByText("Nothing here yet.");
+    expect(screen.queryByText("Showing 0 of 0")).toBeNull();
+    expect(screen.queryByRole("group", { name: "Layout" })).toBeNull();
+  });
+
+  it("ends the phone list when a page comes back empty while the total promised more", async () => {
+    const fetchPage = vi.fn(async ({ offset, limit }: PageRequest) => ({
+      items: offset === 0 ? ALL.slice(0, limit) : [],
+      total: ALL.length,
+    }));
+    renderAt("/wishlist", "infinite", fetchPage);
+    await screen.findByRole("list", { name: "Books" });
+    await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryAllByRole("status", { name: "Loading more books" })).toHaveLength(0));
+    expect(fetchPage).toHaveBeenCalledTimes(2);
+  });
+
+  it("snapshots the scroll position from before the route change, not the clamped one", async () => {
+    let list: Element | null = null;
+    const desc = Object.getOwnPropertyDescriptor(window, "scrollY");
+    // Like a browser: once the tall list leaves the page, the document is short and scrollY is clamped to 0.
+    Object.defineProperty(window, "scrollY", {
+      configurable: true,
+      get: () => (list?.isConnected ? 5000 : 0),
+    });
+    const scrollTo = vi.spyOn(window, "scrollTo");
+    try {
+      function App() {
+        const { pathname } = useLocation();
+        return (
+          <>
+            {pathname === "/wishlist" ? (
+              <BookCollection<Item>
+                mode="infinite"
+                label="Books"
+                fetchPage={fetcher()}
+                getKey={(b) => b.id}
+                renderItem={(b) => b.title}
+              />
+            ) : (
+              <p>Details</p>
+            )}
+            <Probe />
+          </>
+        );
+      }
+      render(
+        <MemoryRouter initialEntries={["/wishlist"]}>
+          <App />
+        </MemoryRouter>,
+      );
+      list = await screen.findByRole("list", { name: "Books" });
+      act(() => {
+        window.dispatchEvent(new Event("scroll"));
+      });
+      act(() => navigateRef!("/book/b1"));
+      await screen.findByText("Details");
+      scrollTo.mockClear();
+      act(() => navigateRef!(-1));
+      await screen.findByRole("list", { name: "Books" });
+      expect(scrollTo).toHaveBeenCalledWith(0, 5000);
+    } finally {
+      scrollTo.mockRestore();
+      if (desc) Object.defineProperty(window, "scrollY", desc);
+    }
   });
 });

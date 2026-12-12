@@ -16,7 +16,8 @@
   transition: --f var(--t-lift) ease-out;
 }
 
-.fold::after {
+.fold::after,
+.flap {
   content: "";
   position: absolute;
   top: 0;
@@ -31,6 +32,9 @@
   border-bottom-left-radius: calc(var(--f) * 0.22);
   filter: var(--flap-shadow);
 }
+
+/* .flap: the same flap as a real element, for surfaces whose clip-path sits on a child (a folded cover inside a
+   shadow wrapper). Put it inside a positioned wrapper that sets --f and --fc. */
 
 /* Hover/focus lift: the flap turns up a little further (rest → lift, 120ms). */
 .lift:hover,

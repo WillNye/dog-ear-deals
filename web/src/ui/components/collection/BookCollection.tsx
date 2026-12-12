@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
-import { useLocation, useNavigationType, useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
+import { useAppNavigationType } from "../navigationType";
 import { useIsDesktop } from "../useMediaQuery";
 import { InfiniteCollection } from "./InfiniteCollection";
 import { PagedCollection } from "./PagedCollection";
@@ -40,23 +41,37 @@ export function BookCollection<T>({
   const isDesktop = useIsDesktop();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
-  const navType = useNavigationType();
+  const navType = useAppNavigationType();
   const key = queryKey ?? filterKey(searchParams);
   const paged = mode === "paged" || (mode === "auto" && isDesktop);
 
   // Safety net: a filter/sort change made without setFilters (which resets the page itself) still lands on page 1.
-  // Back/forward (POP) keeps whatever page the history entry had.
-  const prevKey = useRef(key);
+  // It is decided during render, so the paged list fetches page 1 straight away instead of fetching the stale page
+  // first; the URL catches up in an effect. Back/forward (POP) keeps whatever page the history entry had.
+  const hasPage = searchParams.has("page");
+  const [seenKey, setSeenKey] = useState(key);
+  const [resetKey, setResetKey] = useState<string | null>(null);
+  if (seenKey !== key) {
+    setSeenKey(key);
+    setResetKey(navType !== "POP" && hasPage ? key : null);
+  } else if (resetKey !== null && !hasPage) {
+    setResetKey(null);
+  }
+  const resetPending = resetKey === key && hasPage;
   useEffect(() => {
-    if (prevKey.current === key) return;
-    prevKey.current = key;
-    if (navType !== "POP" && searchParams.has("page")) {
-      setSearchParams((p) => withPage(p, 1), { replace: true });
-    }
-  }, [key, navType, searchParams, setSearchParams]);
+    if (resetPending) setSearchParams((p) => withPage(p, 1), { replace: true });
+  }, [resetPending, setSearchParams]);
 
   if (paged) {
-    return <PagedCollection {...core} queryKey={key} defaultView={defaultView} gridMinWidth={gridMinWidth} />;
+    return (
+      <PagedCollection
+        {...core}
+        queryKey={key}
+        defaultView={defaultView}
+        gridMinWidth={gridMinWidth}
+        pageOverride={resetPending ? 1 : undefined}
+      />
+    );
   }
   return (
     <InfiniteCollection

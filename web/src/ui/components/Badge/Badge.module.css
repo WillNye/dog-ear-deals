@@ -21,7 +21,7 @@
 
 .justNow {
   background: var(--accent-soft);
-  color: var(--accent-text);
+  color: var(--accent-text-strong); /* ember on peach is 4.4:1; this passes AA at 10.5px */
 }
 
 /* Count: a tiny tangerine page with an ember fold. */

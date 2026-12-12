@@ -25,7 +25,7 @@
   font: 700 12px/1 var(--type);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--faint);
+  color: var(--muted);
 }
 
 /* Desktop. */
@@ -71,6 +71,7 @@
 }
 
 .viewToggle button {
+  position: relative;
   width: 36px;
   height: 32px;
   border: 0;
@@ -128,9 +129,9 @@
   gap: 6px;
 }
 
+/* Only the current page is folded: a fold clips everything outside the box, focus rings included. */
 .pageBtn {
-  composes: fold from "../Fold/Fold.module.css";
-  --fold-size: 0px;
+  position: relative;
   min-width: 36px;
   height: 36px;
   padding: 0 8px;
@@ -147,7 +148,8 @@
   background: var(--sunk);
 }
 
-.pageBtn[aria-current="page"] {
+.pageCurrent {
+  composes: fold from "../Fold/Fold.module.css";
   --fold-size: 8px;
   --fc: var(--ember);
   --focus: var(--on-accent);
@@ -156,7 +158,7 @@
   font-weight: 800;
 }
 
-.pageBtn[aria-current="page"]:focus-visible {
+.pageCurrent:focus-visible {
   outline: 2px solid var(--on-accent);
   outline-offset: -4px;
 }
@@ -171,5 +173,15 @@
 @media (prefers-reduced-motion: reduce) {
   .busy {
     transition: none;
+  }
+}
+
+/* 44px touch targets on touch screens (iPad landscape, touch laptops) without changing the look. */
+@media (pointer: coarse) {
+  .pageBtn:not(.pageCurrent)::before,
+  .viewToggle button::before {
+    content: "";
+    position: absolute;
+    inset: -6px -2px;
   }
 }

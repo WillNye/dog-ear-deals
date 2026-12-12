@@ -1,6 +1,8 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import LabPage from "../lab/LabPage";
+import { backgroundOf } from "./components/bookLink";
+import { NavTypeContext } from "./components/navigationType";
 import { BookScreen } from "./screens/book";
 import { LibraryScreen, WishlistScreen } from "./screens/books";
 import { DealsScreen } from "./screens/deals";
@@ -9,6 +11,7 @@ import { HomeRedirect, OnboardingScreen } from "./screens/onboarding";
 import { RunsScreen } from "./screens/runs";
 import { SettingsScreen } from "./screens/settings";
 import { AppShell, BareShell } from "./shell/AppShell";
+import { BookSheet } from "./shell/BookSheet";
 
 // Dev-only: the constant check lets production builds drop the gallery entirely.
 const Gallery = import.meta.env.DEV ? lazy(() => import("./gallery/Gallery")) : null;
@@ -16,35 +19,50 @@ const Gallery = import.meta.env.DEV ? lazy(() => import("./gallery/Gallery")) : 
 /**
  * Every route (hash routing). Shared file: only Lane 0 edits it. Lanes own their screen's index.tsx and nested
  * routes inside the splat paths (/setup/*, /settings/*, /settings/lists/*).
+ *
+ * Book details is a modal route: links made with BookLink / useOpenBook carry `state.backgroundLocation`, so the
+ * screen underneath stays rendered (and mounted, with its scroll) while /book/:key shows as a sheet on top.
+ * A direct load of /book/:key (no background) renders it as a full page in the shell.
  */
 export function AppRoutes() {
+  const location = useLocation();
+  const navType = useNavigationType();
+  const background = backgroundOf(location);
   return (
-    <Routes>
-      <Route path="/lab" element={<LabPage />} />
-      {Gallery && (
-        <Route
-          path="/gallery"
-          element={
-            <Suspense fallback={null}>
-              <Gallery />
-            </Suspense>
-          }
-        />
+    <NavTypeContext.Provider value={navType}>
+      {/* Always pass a location so the tree keeps the same shape (and stays mounted) when a sheet opens. */}
+      <Routes location={background ?? location}>
+        <Route path="/lab" element={<LabPage />} />
+        {Gallery && (
+          <Route
+            path="/gallery"
+            element={
+              <Suspense fallback={null}>
+                <Gallery />
+              </Suspense>
+            }
+          />
+        )}
+        <Route element={<BareShell />}>
+          <Route path="/setup/*" element={<OnboardingScreen />} />
+        </Route>
+        <Route element={<AppShell />}>
+          <Route index element={<HomeRedirect />} />
+          <Route path="/deals" element={<DealsScreen />} />
+          <Route path="/wishlist" element={<WishlistScreen />} />
+          <Route path="/library" element={<LibraryScreen />} />
+          <Route path="/book/:key" element={<BookScreen presentation="page" />} />
+          <Route path="/runs" element={<RunsScreen />} />
+          <Route path="/settings/lists/*" element={<ListsScreen />} />
+          <Route path="/settings/*" element={<SettingsScreen />} />
+          <Route path="*" element={<HomeRedirect />} />
+        </Route>
+      </Routes>
+      {background && (
+        <Routes>
+          <Route path="/book/:key" element={<BookSheet />} />
+        </Routes>
       )}
-      <Route element={<BareShell />}>
-        <Route path="/setup/*" element={<OnboardingScreen />} />
-      </Route>
-      <Route element={<AppShell />}>
-        <Route index element={<HomeRedirect />} />
-        <Route path="/deals" element={<DealsScreen />} />
-        <Route path="/wishlist" element={<WishlistScreen />} />
-        <Route path="/library" element={<LibraryScreen />} />
-        <Route path="/book/:key" element={<BookScreen />} />
-        <Route path="/runs" element={<RunsScreen />} />
-        <Route path="/settings/lists/*" element={<ListsScreen />} />
-        <Route path="/settings/*" element={<SettingsScreen />} />
-        <Route path="*" element={<HomeRedirect />} />
-      </Route>
-    </Routes>
+    </NavTypeContext.Provider>
   );
 }

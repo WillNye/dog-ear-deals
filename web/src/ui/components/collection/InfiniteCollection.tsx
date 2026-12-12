@@ -1,6 +1,6 @@
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useNavigationType } from "react-router-dom";
+import { useAppNavigationType } from "../navigationType";
 import { Button } from "../Button/Button";
 import { ErrorCard } from "../ErrorCard/ErrorCard";
 import { Skeleton } from "../Skeleton/Skeleton";
@@ -46,7 +46,7 @@ export function InfiniteCollection<T>({
   cacheKey,
 }: InfiniteCollectionProps<T>) {
   // Restore only on back/forward: a fresh visit (tab bar, link) starts at the top with fresh data.
-  const navType = useNavigationType();
+  const navType = useAppNavigationType();
   const [snapshot] = useState(() => (navType === "POP" ? readSnapshot(cacheKey) : undefined));
   const [data, setData] = useState<Data<T>>(() =>
     snapshot ? { items: snapshot.items as T[], total: snapshot.total } : { items: [], total: null },
@@ -76,7 +76,13 @@ export function InfiniteCollection<T>({
       (res) => {
         inflight.current = false;
         setBusy(false);
-        setData((d) => ({ items: [...d.items, ...res.items], total: res.total }));
+        // An empty page while the total still promises more (items removed between fetches under offset paging,
+        // which can also skip or repeat an item) ends the list instead of leaving skeleton rows forever.
+        setData((d) =>
+          res.items.length === 0
+            ? { items: d.items, total: d.items.length }
+            : { items: [...d.items, ...res.items], total: res.total },
+        );
         onTotalRef.current?.(res.total);
       },
       (err: unknown) => {
@@ -123,15 +129,27 @@ export function InfiniteCollection<T>({
     if (isEmpty || lastIndex >= data.items.length - PREFETCH_ROWS) loadMore();
   }, [lastIndex, isEmpty, data.items.length, data.error, hasMore, loadMore]);
 
-  // Keep a snapshot for the way back.
+  // The scroll position is tracked as it changes: by the time a route change unmounts the list, the browser has
+  // already clamped window.scrollY to the (shorter) new page.
+  const lastScrollY = useRef(snapshot?.scrollY ?? 0);
   useEffect(() => {
+    const onScroll = () => {
+      lastScrollY.current = window.scrollY;
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Keep a snapshot for the way back. A layout-effect cleanup runs before the list's DOM is removed.
+  useLayoutEffect(() => {
     return () => {
       const d = dataRef.current;
       if (d.items.length === 0) return;
       writeSnapshot(cacheKey, {
         items: d.items,
         total: d.total,
-        scrollY: window.scrollY,
+        scrollY: lastScrollY.current,
         measurements: virtualizer.takeSnapshot(),
       });
     };

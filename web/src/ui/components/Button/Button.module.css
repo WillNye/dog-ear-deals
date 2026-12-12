@@ -15,7 +15,9 @@
   text-decoration: none;
   cursor: pointer;
   user-select: none;
+  /* Lists --f too: .btn and the composed .fold both set transition, so whichever CSS loads last must keep both. */
   transition:
+    --f var(--t-lift) ease-out,
     background-color 120ms ease-out,
     filter 120ms ease-out;
 }
@@ -157,10 +159,23 @@
 
 /* Small buttons keep a 44px touch target on touch screens without changing their look. */
 @media (pointer: coarse) {
-  .sm:not(.primary)::before {
+  .sm::before {
     content: "";
     position: absolute;
     inset: -4px -2px;
+  }
+
+  /* The fold's clip-path would clip that hit area too, so a small primary's clip region reaches 4px past its top
+     and bottom edges. Only the hit area lives out there; nothing paints outside the box. */
+  .sm.primary {
+    clip-path: polygon(
+      0 -4px,
+      calc(100% - var(--f)) -4px,
+      calc(100% - var(--f)) 0,
+      100% var(--f),
+      100% calc(100% + 4px),
+      0 calc(100% + 4px)
+    );
   }
 }
 

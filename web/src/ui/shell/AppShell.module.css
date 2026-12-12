@@ -77,6 +77,7 @@
 }
 
 .gear {
+  position: relative;
   width: 36px;
   height: 36px;
   border-radius: var(--r-btn-sm);
@@ -99,6 +100,15 @@
 .gear svg {
   width: 20px;
   height: 20px;
+}
+
+@media (pointer: coarse) {
+  .link::before,
+  .gear::before {
+    content: "";
+    position: absolute;
+    inset: -4px -2px;
+  }
 }
 
 /* ---------- content ---------- */

@@ -1,0 +1,313 @@
+/* The shared book card: card (deal-card layout), grid (cover tile) and list (row). Ported from the Deals board
+   (.deal) and the Books board (.tile, .cv). */
+
+.title {
+  font: 700 var(--fs-card-title-phone) / 1.18 var(--disp);
+  letter-spacing: -0.02em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* The title is the card's one link: its ::after stretches over the whole card. Other controls sit above it. */
+.open {
+  color: inherit;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.open:focus-visible {
+  outline: none;
+}
+
+.open:focus-visible::after {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  border-radius: var(--r-card);
+}
+
+.above {
+  position: relative;
+  z-index: 2;
+}
+
+.by {
+  font: 500 13px/1.3 var(--ui);
+  color: var(--muted);
+  margin-top: 3px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.metaSlot {
+  margin-top: 6px;
+  font: 500 12.5px/1.35 var(--ui);
+  color: var(--muted);
+  min-width: 0;
+}
+
+.chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.price {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.amount {
+  font: 800 var(--fs-price-phone) / 1 var(--ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.amount small {
+  font: 600 12px/1 var(--ui);
+  color: var(--muted);
+  margin-left: 3px;
+  letter-spacing: 0;
+}
+
+.list {
+  font: 500 13px/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+}
+
+.muted .title,
+.muted .by {
+  color: var(--faint);
+}
+
+/* ---------- card ---------- */
+.card {
+  display: flex;
+  flex-direction: column;
+}
+
+.top {
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+}
+
+.info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.card .chips {
+  margin-bottom: 8px;
+  padding-right: 24px; /* clear of the fold */
+}
+
+.card .price {
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.stub {
+  margin-top: 12px;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  min-width: 0;
+  font: 500 12.5px/1.35 var(--ui);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.foot b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* Leading text in the footer ("on Libro.fm · also: Audible $7.49") takes the free space and truncates. */
+.foot > :first-child:not(button):not(a) {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.coverCard {
+  --cover-w: 64px;
+}
+
+.muted .coverCard,
+.muted .cv {
+  filter: grayscale(0.85) opacity(0.5);
+}
+
+/* ---------- grid ---------- */
+.tile {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cv {
+  position: relative;
+  filter: drop-shadow(0 1px 1.5px rgba(16, 22, 40, 0.22)) drop-shadow(0 10px 12px rgba(16, 22, 40, 0.2));
+}
+
+.cv .coverGrid {
+  width: 100%;
+  box-shadow: none;
+}
+
+.cv.folded {
+  --f: 22px;
+}
+
+.cv.folded .coverGrid {
+  clip-path: polygon(0 0, calc(100% - var(--f)) 0, 100% var(--f), 100% 100%, 0 100%);
+}
+
+.cv.new {
+  --fc: var(--accent);
+}
+
+.cv .flapEl {
+  z-index: 2;
+}
+
+.tile .chips {
+  margin-top: 12px;
+}
+
+.tile .title {
+  font-size: 16px;
+  margin-top: 8px;
+}
+
+.tile .price {
+  margin-top: 10px;
+}
+
+.tile .amount {
+  font-size: 19px;
+}
+
+.tile .tileFoot {
+  margin-top: 10px;
+}
+
+/* ---------- list ---------- */
+.row {
+  composes: fold from "../Fold/Fold.module.css";
+  --fold-size: 0px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 10px 14px 10px 10px;
+  border-radius: var(--r-btn);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+.row.new {
+  --fold-size: 16px;
+  --fc: var(--accent);
+}
+
+.row.active {
+  --fold-size: 16px;
+}
+
+.rowText {
+  flex: 1;
+  min-width: 0;
+}
+
+.row .title {
+  font-size: 15.5px;
+  -webkit-line-clamp: 1;
+}
+
+.row .by {
+  -webkit-line-clamp: 1;
+}
+
+.row .chips {
+  flex: none;
+}
+
+.row .price {
+  flex: none;
+  justify-content: flex-end;
+}
+
+.row .amount {
+  font-size: 18px;
+}
+
+.rowFoot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 899px) {
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .row .chips {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .card .title {
+    font-size: var(--fs-card-title-desktop);
+  }
+
+  .card .amount {
+    font-size: var(--fs-price-desktop);
+  }
+
+  .card .amount small {
+    font-size: 13px;
+    margin-left: 4px;
+  }
+
+  .coverCard {
+    --cover-w: 84px;
+  }
+}

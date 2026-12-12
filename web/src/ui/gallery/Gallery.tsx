@@ -2,6 +2,7 @@ import { ArrowUpDown, ArrowUpRight, BellOff, FileUp, Plus, RefreshCw } from "luc
 import { useMemo, useState, type ReactNode } from "react";
 import {
   Badge,
+  BookCard,
   BookCollection,
   BrandMark,
   Button,
@@ -45,46 +46,17 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function DealCardDemo({ flap, title, author, price, list, off, format }: {
-  flap: "new" | "active";
-  title: string;
-  author: string;
-  price: ReactNode;
-  list: string;
-  off: string;
-  format: "audiobook" | "ebook";
-}) {
+function DealFoot({ where, also }: { where: string; also: string }) {
   return (
-    <Card flap={flap} as="article" className={styles.deal}>
-      <div className={styles.dealTop}>
-        <Cover title={title} author={author} width={64} />
-        <div className={styles.dealInfo}>
-          <div className={styles.dealMeta}>
-            <FormatChip format={format} />
-            {flap === "new" && <Badge kind="new" />}
-          </div>
-          <h4 className={styles.dealTitle}>{title}</h4>
-          <p className={styles.dealBy}>{author}</p>
-          <div className={styles.price}>
-            <b>{price}</b>
-            <Stamp kind="discount">{off}</Stamp>
-            <s>{list}</s>
-          </div>
-        </div>
-      </div>
-      <div style={{ marginTop: 12 }}>
-        <Perforation variant="stub" />
-      </div>
-      <div className={styles.foot} style={{ marginTop: 13 }}>
-        <span className={styles.where}>
-          on <b>Kobo</b> · also: Kindle $8.49
-        </span>
-        <Button variant="ghost" size="sm" iconOnly aria-label="Mute" icon={<BellOff aria-hidden="true" />} />
-        <Button variant="tint" size="sm" iconAfter={<ArrowUpRight aria-hidden="true" />}>
-          View
-        </Button>
-      </div>
-    </Card>
+    <>
+      <span>
+        on <b>{where}</b> · also: {also}
+      </span>
+      <Button variant="ghost" size="sm" iconOnly aria-label="Mute" icon={<BellOff aria-hidden="true" />} />
+      <Button variant="tint" size="sm" iconAfter={<ArrowUpRight aria-hidden="true" />}>
+        View
+      </Button>
+    </>
   );
 }
 
@@ -108,7 +80,9 @@ function ToastDemo() {
   return (
     <Button
       variant="line"
-      onClick={() => toast.show({ message: "Removed “Goodreads · book club”", action: { label: "Undo", onAction: () => {} } })}
+      onClick={() =>
+        toast.show({ message: "Removed “Goodreads · book club”", action: { label: "Undo", onAction: () => {} } })
+      }
     >
       Show toast
     </Button>
@@ -189,35 +163,76 @@ function Showcase({ theme }: { theme: "light" | "dark" }) {
           <Button variant="primary" size="lg" block iconAfter={<ArrowUpRight aria-hidden="true" />}>
             View deal on Libro.fm
           </Button>
-          <LinkButton href="https://example.com" variant="line" size="sm" iconAfter={<ArrowUpRight aria-hidden="true" />}>
+          <LinkButton
+            href="https://example.com"
+            variant="line"
+            size="sm"
+            iconAfter={<ArrowUpRight aria-hidden="true" />}
+          >
             External link
           </LinkButton>
         </div>
       </Section>
 
-      <Section title="Cards · tangerine flap = new, bone flap = active">
+      <Section title="Book card · tangerine fold = new, bone fold = active">
         <div className={styles.stack} style={{ alignItems: "stretch", gap: 14 }}>
-          <DealCardDemo
-            flap="new"
+          <BookCard
+            mode="card"
+            fold="new"
+            bookKey="lighthouse"
             title="The Lighthouse Cartographer"
-            author="Mara Ellison"
-            price="$4.99"
-            list="$17.99"
-            off="72% off"
+            authors="Mara Ellison"
             format="audiobook"
+            badges={<Badge kind="new" />}
+            price={{ amount: "$4.99", list: "$17.99", discount: "72% off" }}
+            footer={<DealFoot where="Libro.fm" also="Audible $7.49" />}
           />
-          <DealCardDemo
-            flap="active"
+          <BookCard
+            mode="card"
+            fold="active"
+            bookKey="orchard"
             title="The Quiet Orchard"
-            author="Hana Sato"
-            price={
-              <>
-                ≈ £6.30<small>($7.99)</small>
-              </>
-            }
-            list="$14.99"
-            off="47% off"
+            authors={["Hana Sato", "Iris Calder-Montgomery"]}
             format="ebook"
+            badges={<Badge kind="lowest" />}
+            price={{ amount: "£6.30", original: "$7.99", list: "$14.99", discount: "47% off" }}
+            footer={<DealFoot where="Kobo" also="Kindle $8.49" />}
+          />
+          <BookCard
+            mode="card"
+            title="A Very Long Title That Keeps Going Well Past the Second Line of the Card"
+            authors="Wishlist book · no deal"
+            format="audiobook"
+            meta="On your StoryGraph and Goodreads lists"
+          />
+          <div className={styles.gridDemo}>
+            <BookCard
+              mode="grid"
+              fold="new"
+              bookKey="salt"
+              title="Salt & Static"
+              authors="J. R. Whitlock"
+              format="audiobook"
+              price={{ amount: "$3.99", list: "$19.95", discount: "80% off" }}
+            />
+            <BookCard mode="grid" title="Hollow Crown of Winter" authors="Callum Reyes" format="ebook" />
+            <BookCard
+              mode="grid"
+              muted
+              title="Notes from the Last Ferry"
+              authors="Priya Raman"
+              format="audiobook"
+              meta="Muted"
+            />
+          </div>
+          <BookCard
+            mode="list"
+            fold="active"
+            bookKey="map"
+            title="A Small Map of Everything"
+            authors="Teo Okafor"
+            format="ebook"
+            price={{ amount: "$1.99", list: "$14.99" }}
           />
           <Card flap="none">A plain card with no fold.</Card>
         </div>
@@ -260,10 +275,7 @@ function Showcase({ theme }: { theme: "light" | "dark" }) {
                 </s>
               </div>
             </div>
-            <DueDateCard
-              heading="Best at"
-              lines={[{ text: "Libro.fm" }, { text: "ends 13 Dec", hot: true }]}
-            />
+            <DueDateCard heading="Best at" lines={[{ text: "Libro.fm" }, { text: "ends 13 Dec", hot: true }]} />
           </div>
           <Perforation notchColor="var(--paper)" />
         </div>
@@ -293,7 +305,15 @@ function Showcase({ theme }: { theme: "light" | "dark" }) {
               { value: "all", label: "All active", count: 8 },
             ]}
           />
-          <Stepper label="Minimum discount" value={discount} onValueChange={setDiscount} min={0} max={95} step={5} format={(v) => `${v}%`} />
+          <Stepper
+            label="Minimum discount"
+            value={discount}
+            onValueChange={setDiscount}
+            min={0}
+            max={95}
+            step={5}
+            format={(v) => `${v}%`}
+          />
           <ProgressBar label="Importing" value={0.62} valueText="62%" />
           <ProgressBar label="Waiting" />
         </div>
@@ -492,26 +512,18 @@ function CollectionDemo() {
   const fetchPage = useMemo(() => fakeFetch<FakeBook>(books), [books]);
   const [total, setTotal] = useState<number | null>(null);
   const render = (b: FakeBook, mode: RenderMode) => {
-    if (mode === "grid")
-      return (
-        <div className={styles.gridItem}>
-          <Cover title={b.title} author={b.author} width="100%" />
-          <div>
-            <b>{b.title}</b>
-            <span>{b.author}</span>
-          </div>
-        </div>
-      );
-    const item = (
-      <div className={mode === "list" ? styles.listItem : styles.cardItem}>
-        <Cover title={b.title} author={b.author} width={mode === "list" ? 44 : 64} />
-        <div>
-          <b>{b.title}</b>
-          <span>{b.author}</span>
-        </div>
-      </div>
+    const n = Number(b.id.slice(1));
+    return (
+      <BookCard
+        mode={mode}
+        bookKey={b.id}
+        title={b.title}
+        authors={b.author}
+        format={n % 3 === 0 ? "ebook" : "audiobook"}
+        fold={n % 7 === 0 ? "new" : "none"}
+        price={n % 4 === 0 ? { amount: "$4.99", list: "$17.99", discount: "72% off" } : undefined}
+      />
     );
-    return mode === "card" ? <Card>{item}</Card> : <Card shadow={false}>{item}</Card>;
   };
   return (
     <div className={`${styles.column} ${styles.wide}`}>
