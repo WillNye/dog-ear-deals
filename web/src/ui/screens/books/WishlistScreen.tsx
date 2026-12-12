@@ -16,7 +16,7 @@ import { PageHeader } from "../../shell/PageHeader";
 import styles from "./books.module.css";
 import { CHIRP_NOTE, OriginChips } from "./OriginChips";
 import { ConnectLink, SourceCard, SYNC_NOTE, SyncNowButton } from "./SourceCard";
-import { blockerOf, sourceLabel, sourceStatus } from "./status";
+import { blockerOf, sourceLabel, sourceStatus, wishlistSources } from "./status";
 import { useRunningJob } from "./useEngineFeed";
 import { laneOf, useSync } from "./useSync";
 import { useRestoredRefresh } from "./useRestoredRefresh";
@@ -399,17 +399,18 @@ function Sources({
   now: number;
 }) {
   const fadeRef = useScrollFade<HTMLElement>();
-  if (!meta || (meta.statuses.length === 0 && meta.exports.length === 0)) return null;
-  const readiness = new Map(meta.readiness.map((r) => [r.retailer, r]));
-  const syncing = meta.statuses.some((s) => {
+  const readiness = new Map((meta?.readiness ?? []).map((r) => [r.retailer, r]));
+  const statuses = meta ? wishlistSources(meta.statuses, readiness) : [];
+  if (!meta || (statuses.length === 0 && meta.exports.length === 0)) return null;
+  const syncing = statuses.some((s) => {
     const lane = laneOf(job, s.retailer);
     return lane?.phase === "wishlist" || lane?.phase === "library";
   });
-  const canSync = meta.statuses.some((s) => blockerOf(readiness.get(s.retailer)) === null);
+  const canSync = statuses.some((s) => blockerOf(readiness.get(s.retailer)) === null);
   return (
     <div className={styles.sourcesWrap}>
       <section aria-label="Sources and sync" className={`${styles.scrollRow} ${styles.sources}`} ref={fadeRef}>
-        {meta.statuses.map((s) => {
+        {statuses.map((s) => {
           const rd = readiness.get(s.retailer);
           const lane = laneOf(job, s.retailer);
           const status = sourceStatus("wishlist", s, rd, lane, now);

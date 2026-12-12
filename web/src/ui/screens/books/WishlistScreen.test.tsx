@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WishlistPage, WishlistRow } from "../../../engine/api";
+import type { ProviderCode, RetailerCode, RetailerReadiness, WishlistPage, WishlistRow } from "../../../engine/api";
 import { asDesktop, fakeEngine, loc, renderScreen, sampleEngine } from "./testUtils";
 import { WishlistScreen } from "./WishlistScreen";
 
@@ -134,6 +134,39 @@ describe("WishlistScreen", () => {
     expect(await screen.findByText("No books match.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     await waitFor(() => expect(loc.search).toBe("?show=deal"));
+  });
+
+  it("shows only stores with a wishlist that are tracked or were synced, and Kobo once (the engine sends every retailer)", async () => {
+    const never = { lastOkAt: null, lastFullOkAt: null, lastAttemptAt: null, lastAttemptOk: null, details: null };
+    const synced = { lastOkAt: Date.now() - 3_600_000, lastFullOkAt: null, lastAttemptAt: Date.now() - 3_600_000, lastAttemptOk: true, details: null };
+    const statuses = [
+      { retailer: "audible" as const, ...synced }, // untracked now, but synced before: its stored copy is kept
+      { retailer: "kindle" as const, ...never }, // tracked, but Kindle has no wishlist
+      { retailer: "chirp" as const, ...never },
+      { retailer: "librofm" as const, ...never }, // untracked, never synced
+      { retailer: "kobo_ebook" as const, ...synced },
+      { retailer: "kobo_audiobook" as const, ...synced },
+    ];
+    const ready = (retailer: RetailerCode, provider: ProviderCode, tracked: boolean, status: RetailerReadiness["status"]) =>
+      ({ retailer, provider, tracked, status });
+    const engine = fakeEngine({
+      wishlist: async () => page([row("Quiet Rooms")]),
+      wishlistSyncStatus: async () => statuses,
+      listExports: async () => [],
+      getRunGate: async () => ({
+        state: "ready", nextCheckAt: null, lastSucceededAt: null,
+        retailers: [
+          ready("audible", "amazon", false, "not_connected"), ready("kindle", "amazon", true, "ready"),
+          ready("chirp", "chirp", true, "anonymous"), ready("librofm", "librofm", false, "not_connected"),
+          ready("kobo_ebook", "kobo", true, "ready"), ready("kobo_audiobook", "kobo", true, "ready"),
+        ],
+      }),
+    });
+    renderScreen(<WishlistScreen />, engine, "/wishlist");
+    const strip = await screen.findByRole("region", { name: "Sources and sync" });
+    await waitFor(() => expect(within(strip).getByText("Chirp wishlist")).toBeTruthy());
+    const titles = within(strip).getAllByText(/ wishlist$/).map((e) => e.textContent);
+    expect(titles).toEqual(["Audible wishlist", "Chirp wishlist", "Kobo wishlist"]);
   });
 
   it("keeps Sync now in place, disabled with the reason, while a check runs", async () => {
