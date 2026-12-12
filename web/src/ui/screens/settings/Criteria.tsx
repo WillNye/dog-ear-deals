@@ -1,14 +1,13 @@
 import { ChevronDown, CircleCheck, Info, LoaderCircle, TriangleAlert } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { MIN_DISCOUNT_BOUNDS, REGION_CURRENCY } from "../../../core";
 import type { DealCriteria, Settings } from "../../../engine/api";
 import { Chip, cx, Stepper, useToast } from "../../components";
 import { useEngine } from "../../engine/provider";
 import { useSettingsData } from "./context";
 import c from "./Criteria.module.css";
-import {
-  CURRENCY_TAG, currencySymbol, formatMoney, formatMoneyShort, majorToMinor, minorToInput, parsePriceInput, plural, QUICK_PRICES,
-} from "./format";
+import { currencySymbol, formatMoney, fromMajor, majorUnits, PRICE_CAPS } from "../onboarding/format";
+import { CURRENCY_TAG, parsePriceInput, plural, priceBounds } from "./format";
 import s from "./Settings.module.css";
 import { LoadError, LoadingGroups, Note, SectionHeader } from "./ui";
 import { useEngineQuery } from "./useEngineData";
@@ -49,74 +48,120 @@ function sameCriteria(a: DealCriteria, b: DealCriteria) {
   return a.minDiscountPct === b.minDiscountPct && a.maxPrice.amount === b.maxPrice.amount && a.maxPrice.currency === b.maxPrice.currency;
 }
 
+const criteriaKey = (c: DealCriteria) => `${c.minDiscountPct}|${c.maxPrice.amount}|${c.maxPrice.currency}`;
+
+type FieldErrors = Partial<Record<"maxPrice" | "minDiscountPct", string>>;
+
+/** The engine rejects invalid criteria with field errors (`errors: {field, message}[]`); anything else has none. */
+function fieldErrors(e: unknown): FieldErrors | null {
+  const list = (e as { errors?: unknown } | null)?.errors;
+  if (!Array.isArray(list)) return null;
+  const out: FieldErrors = {};
+  for (const item of list as { field?: unknown; message?: unknown }[]) {
+    if ((item.field === "maxPrice" || item.field === "minDiscountPct") && typeof item.message === "string") out[item.field] = item.message;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 function CriteriaEditor({ saved }: { saved: Settings }) {
   const engine = useEngine();
   const toast = useToast();
   const region = saved.region;
   const currency = REGION_CURRENCY[region];
   const [pct, setPct] = useState(saved.criteria.minDiscountPct);
-  const [priceText, setPriceText] = useState(() => minorToInput(saved.criteria.maxPrice));
+  const [priceText, setPriceText] = useState(() => String(majorUnits(saved.criteria.maxPrice)));
   const [saving, setSaving] = useState(false);
+  /** The save that failed: the hint offers Try again; validation errors show under their field. */
+  const [failed, setFailed] = useState<{ criteria: DealCriteria; fields: FieldErrors | null } | null>(null);
+  // What this editor knows is saved. It moves on a successful save or an Undo at once, without waiting for the
+  // engine's (throttled) refresh, so an Undo never triggers a second save.
+  // The engine's refresh of an earlier write (say, the save an Undo just reversed) can land after the Undo: only a
+  // value this editor never wrote (another tab, a region change) moves the baseline.
+  const [base, setBase] = useState(saved.criteria);
+  const [seen, setSeen] = useState(saved.criteria);
+  const [written, setWritten] = useState<readonly string[]>([]);
+  if (!sameCriteria(seen, saved.criteria)) {
+    setSeen(saved.criteria);
+    if (!written.includes(criteriaKey(saved.criteria))) setBase(saved.criteria);
+  }
   const priceId = useId();
   const errId = useId();
+  const pctErrId = useId();
   const priceRef = useRef<HTMLInputElement>(null);
   const discountRef = useRef<HTMLDivElement>(null);
 
-  const priceMinor = parsePriceInput(priceText, currency);
-  const priceOk = priceMinor !== null && priceMinor > 0;
-  const zero = formatMoney({ amount: 0, currency }, region);
-  const last = formatMoney(saved.criteria.maxPrice, region);
+  const priceMoney = parsePriceInput(priceText, currency);
+  const priceOk = priceMoney !== null;
+  const bounds = priceBounds(currency);
+  const minText = formatMoney(fromMajor(bounds.min, currency), region, { whole: true });
+  const maxText = formatMoney(fromMajor(bounds.max, currency), region, { whole: true });
+  const last = formatMoney(base.maxPrice, region, { whole: true });
+  const symbol = currencySymbol(currency, region);
 
   // What would be saved now: the typed price when it's valid, otherwise the discount alone with the old price.
-  const next: DealCriteria = {
-    minDiscountPct: pct,
-    maxPrice: priceOk ? { amount: priceMinor, currency } : saved.criteria.maxPrice,
-  };
-  const nextRef = useRef(next);
-  const savedRef = useRef(saved.criteria);
-  const toastRef = useRef(toast);
-  useEffect(() => {
-    nextRef.current = next;
-    savedRef.current = saved.criteria;
-    toastRef.current = toast;
-  });
-  const pendingKey = `${next.minDiscountPct}|${next.maxPrice.amount}|${next.maxPrice.currency}`;
-  const dirty = !sameCriteria(next, saved.criteria);
+  const next: DealCriteria = { minDiscountPct: pct, maxPrice: priceMoney ?? base.maxPrice };
+  const dirty = !sameCriteria(next, base);
+  const retrying = failed !== null && sameCriteria(failed.criteria, next);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const t = setTimeout(() => {
-      const prev = savedRef.current;
-      const criteria = nextRef.current;
-      const toast = toastRef.current;
-      setSaving(true);
-      engine
-        .updateSettings({ criteria })
-        .then(
-          () => {
-            const parts: string[] = [];
-            if (criteria.minDiscountPct !== prev.minDiscountPct) parts.push(`at least ${criteria.minDiscountPct}% off`);
-            if (criteria.maxPrice.amount !== prev.maxPrice.amount) parts.push(`under ${formatMoneyShort(criteria.maxPrice, region)}`);
-            toast.show({
-              message: `Saved · deals ${parts.join(", ")}`,
-              action: {
-                label: "Undo",
-                onAction: () => {
-                  setPct(prev.minDiscountPct);
-                  setPriceText(minorToInput(prev.maxPrice));
-                  engine.updateSettings({ criteria: prev }).catch(() => {
-                    toast.show({ message: "We couldn't undo that. Set it back by hand.", tone: "warn" });
-                  });
-                },
+  const save = (criteria: DealCriteria, prev: DealCriteria, undo: boolean) => {
+    setWritten((w) => (w.includes(criteriaKey(criteria)) ? w : [...w, criteriaKey(criteria)]));
+    setSaving(true);
+    setFailed(null);
+    engine
+      .updateSettings({ criteria })
+      .then(
+        () => {
+          setBase(criteria);
+          if (undo) {
+            toast.show({ message: "Undone" });
+            return;
+          }
+          const parts: string[] = [];
+          if (criteria.minDiscountPct !== prev.minDiscountPct) parts.push(`at least ${criteria.minDiscountPct}% off`);
+          if (criteria.maxPrice.amount !== prev.maxPrice.amount) parts.push(`under ${formatMoney(criteria.maxPrice, region, { whole: true })}`);
+          toast.show({
+            message: `Saved · deals ${parts.join(", ")}`,
+            action: {
+              label: "Undo",
+              onAction: () => {
+                setPct(prev.minDiscountPct);
+                setPriceText(String(majorUnits(prev.maxPrice)));
+                setBase(prev);
+                saveRef.current(prev, criteria, true);
               },
+            },
+          });
+        },
+        (e: unknown) => {
+          const fields = fieldErrors(e);
+          setFailed({ criteria, fields });
+          if (!fields) {
+            toast.show({
+              message: undo ? "We couldn't undo that." : "We couldn't save your criteria.",
+              tone: "warn",
+              action: { label: "Try again", onAction: () => saveRef.current(criteria, prev, undo) },
             });
-          },
-          () => toast.show({ message: "We couldn't save your criteria. Try again.", tone: "warn" }),
-        )
-        .finally(() => setSaving(false));
-    }, SAVE_DELAY_MS);
+          }
+        },
+      )
+      .finally(() => setSaving(false));
+  };
+  const saveRef = useRef(save);
+  const nextRef = useRef(next);
+  const baseRef = useRef(base);
+  useEffect(() => {
+    saveRef.current = save;
+    nextRef.current = next;
+    baseRef.current = base;
+  });
+  const pendingKey = criteriaKey(next);
+
+  // Saves as you go, a moment after the last change. A failed save waits for Try again or a new value.
+  useEffect(() => {
+    if (!dirty || retrying) return;
+    const t = setTimeout(() => saveRef.current(nextRef.current, baseRef.current, false), SAVE_DELAY_MS);
     return () => clearTimeout(t);
-  }, [pendingKey, dirty, engine, region]);
+  }, [pendingKey, dirty, retrying]);
 
   const deals = useEngineQuery(
     (e) => e.deals({ mode: "all", sort: "discount", dir: "desc", window: { offset: 0, limit: 1 } }),
@@ -124,8 +169,38 @@ function CriteriaEditor({ saved }: { saved: Settings }) {
   );
 
   const pctText = `${pct}%`;
-  const priceShown = priceOk ? formatMoneyShort({ amount: priceMinor, currency }, region) : `${currencySymbol(region)}${priceText || "0"}`;
-  const discountSavedOnly = !priceOk && pct === saved.criteria.minDiscountPct;
+  const priceShown = priceOk ? formatMoney(priceMoney, region, { whole: true }) : `${symbol}${priceText.trim() || "0"}`;
+  const discountSavedOnly = !priceOk && pct === base.minDiscountPct && pct !== saved.criteria.minDiscountPct;
+  const fieldPrice = retrying ? failed.fields?.maxPrice : undefined;
+  const fieldPct = retrying ? failed.fields?.minDiscountPct : undefined;
+  const priceBad = !priceOk || !!fieldPrice;
+
+  let hint: ReactNode;
+  let hintIcon: ReactNode = <CircleCheck aria-hidden="true" />;
+  if (saving) {
+    hint = "Saving…";
+    hintIcon = <LoaderCircle aria-hidden="true" style={{ color: "var(--muted)" }} />;
+  } else if (retrying && failed.fields) {
+    hint = "Not saved. Fix the highlighted value.";
+    hintIcon = <TriangleAlert aria-hidden="true" className={c.hintBad} />;
+  } else if (retrying) {
+    hintIcon = <TriangleAlert aria-hidden="true" className={c.hintBad} />;
+    hint = (
+      <>
+        Didn't save.{" "}
+        <button type="button" className={c.retry} onClick={() => save(failed.criteria, base, false)}>
+          Try again
+        </button>
+      </>
+    );
+  } else if (!priceOk) {
+    hintIcon = <TriangleAlert aria-hidden="true" className={c.hintBad} />;
+    hint = discountSavedOnly ? "Discount saved. Fix the price to save it too." : "Fix the price to save it.";
+  } else if (dirty) {
+    hint = "Saving in a moment…";
+  } else {
+    hint = "Saved. Changes save as you go.";
+  }
 
   return (
     <div className={c.wrap}>
@@ -134,7 +209,7 @@ function CriteriaEditor({ saved }: { saved: Settings }) {
           Show me deals at least{" "}
           <button
             type="button"
-            className={c.tok}
+            className={cx(c.tok, fieldPct && c.tokBad)}
             aria-label={`Minimum discount ${pctText}. Change`}
             onClick={() => discountRef.current?.querySelector("button")?.focus()}
           >
@@ -144,7 +219,7 @@ function CriteriaEditor({ saved }: { saved: Settings }) {
           off and under{" "}
           <button
             type="button"
-            className={cx(c.tok, !priceOk && c.tokBad)}
+            className={cx(c.tok, priceBad && c.tokBad)}
             aria-label={`Maximum price ${priceOk ? priceShown : "not set"}. Change`}
             onClick={() => priceRef.current?.focus()}
           >
@@ -153,18 +228,8 @@ function CriteriaEditor({ saved }: { saved: Settings }) {
           </button>
           .
           <p className={c.hint} aria-live="polite">
-            {saving ? <LoaderCircle aria-hidden="true" style={{ color: "var(--muted)" }} /> : <CircleCheck aria-hidden="true" />}
-            <span>
-              {saving
-                ? "Saving…"
-                : !priceOk
-                  ? discountSavedOnly
-                    ? "Discount saved. Fix the price to save it too."
-                    : "Fix the price to save it."
-                  : dirty
-                    ? "Saving in a moment…"
-                    : "Saved. Changes save as you go."}
-            </span>
+            {hintIcon}
+            <span>{hint}</span>
           </p>
         </div>
       </div>
@@ -188,6 +253,12 @@ function CriteriaEditor({ saved }: { saved: Settings }) {
             format={(v) => `${v}%`}
           />
         </div>
+        {fieldPct && (
+          <div className={c.emsg} id={pctErrId} role="alert">
+            <TriangleAlert aria-hidden="true" />
+            <div>{fieldPct}</div>
+          </div>
+        )}
         <div className={c.quick} role="group" aria-label="Quick discounts">
           {QUICK_DISCOUNTS.map((v) => (
             <Chip key={v} selected={pct === v} onClick={() => setPct(v)}>
@@ -197,41 +268,42 @@ function CriteriaEditor({ saved }: { saved: Settings }) {
         </div>
       </div>
 
-      <div className={cx(c.ed, !priceOk && c.edBad)}>
+      <div className={cx(c.ed, priceBad && c.edBad)}>
         <div className={c.eh}>
           <label htmlFor={priceId}>Maximum price</label>
           <span>in {CURRENCY_TAG[currency]} · your region</span>
         </div>
-        <div className={cx(c.fld, !priceOk && c.fldBad)}>
+        <div className={cx(c.fld, priceBad && c.fldBad)}>
           <span className={c.cur} aria-hidden="true">
-            {currencySymbol(region)}
+            {symbol}
           </span>
           <input
             ref={priceRef}
             id={priceId}
-            inputMode={currency === "JPY" ? "numeric" : "decimal"}
+            inputMode="numeric"
             autoComplete="off"
             value={priceText}
             onChange={(e) => setPriceText(e.target.value)}
-            aria-invalid={!priceOk}
-            aria-describedby={!priceOk ? errId : undefined}
+            aria-invalid={priceBad}
+            aria-describedby={priceBad ? errId : undefined}
           />
           <span className={c.unit}>{currency}</span>
         </div>
-        {!priceOk && (
+        {priceBad && (
           <div className={c.emsg} id={errId} role="alert">
             <TriangleAlert aria-hidden="true" />
             <div>
-              Enter a price above {zero}.<span>Your last limit, {last}, still applies until then.</span>
+              {fieldPrice ?? `Enter a whole price between ${minText} and ${maxText}.`}
+              <span>Your last limit, {last}, still applies until then.</span>
             </div>
           </div>
         )}
         <div className={c.quick} role="group" aria-label="Quick prices">
-          {QUICK_PRICES[currency].map((v) => {
-            const amount = majorToMinor(v, currency);
+          {PRICE_CAPS[currency].slice(0, 4).map((v) => {
+            const m = fromMajor(v, currency);
             return (
-              <Chip key={v} selected={priceOk && priceMinor === amount} onClick={() => setPriceText(String(v))}>
-                {formatMoneyShort({ amount, currency }, region)}
+              <Chip key={v} selected={priceOk && priceMoney.amount === m.amount} onClick={() => setPriceText(String(v))}>
+                {formatMoney(m, region, { whole: true })}
               </Chip>
             );
           })}

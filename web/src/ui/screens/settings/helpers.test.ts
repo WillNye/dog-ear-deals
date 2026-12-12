@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Settings } from "../../../engine/api";
-import { describeChanges, isDirty, openQuestions } from "./draft";
-import { formatMoney, formatMoneyShort, parsePriceInput } from "./format";
+import { describeChanges, isDirty, openQuestions, turnedOff } from "./draft";
+import { parsePriceInput, priceBounds } from "./format";
 import { missingMemberships, unavailableReason } from "./storeInfo";
 
 const saved: Settings = {
@@ -45,20 +45,32 @@ describe("the unsaved draft", () => {
 });
 
 describe("price input", () => {
-  it("parses what people type", () => {
-    expect(parsePriceInput("8", "USD")).toBe(800);
-    expect(parsePriceInput("7,5", "EUR")).toBe(750);
-    expect(parsePriceInput("$12.99", "USD")).toBe(1299);
-    expect(parsePriceInput("1200", "JPY")).toBe(1200);
-    expect(parsePriceInput("12.5", "JPY")).toBeNull();
-    expect(parsePriceInput("8.999", "USD")).toBeNull();
+  it("takes whole prices inside setup's bounds", () => {
+    expect(parsePriceInput("8", "USD")).toEqual({ amount: 800, currency: "USD" });
+    expect(parsePriceInput("$12", "USD")).toEqual({ amount: 1200, currency: "USD" });
+    expect(parsePriceInput("8.00", "USD")).toEqual({ amount: 800, currency: "USD" });
+    expect(parsePriceInput("1200", "JPY")).toEqual({ amount: 1200, currency: "JPY" });
+    expect(parsePriceInput("600", "INR")).toEqual({ amount: 60000, currency: "INR" });
+  });
+
+  it("refuses fractions, zero, out-of-bounds and text", () => {
+    expect(parsePriceInput("7.50", "USD")).toBeNull();
+    expect(parsePriceInput("0", "USD")).toBeNull();
+    expect(parsePriceInput("501", "USD")).toBeNull();
+    expect(parsePriceInput("50", "JPY")).toBeNull();
     expect(parsePriceInput("", "USD")).toBeNull();
     expect(parsePriceInput("abc", "USD")).toBeNull();
   });
 
-  it("formats in the region's style", () => {
-    expect(formatMoney({ amount: 800, currency: "USD" }, "us")).toBe("$8.00");
-    expect(formatMoneyShort({ amount: 800, currency: "USD" }, "us")).toBe("$8");
-    expect(formatMoneyShort({ amount: 750, currency: "GBP" }, "uk")).toBe("£7.50");
+  it("uses setup's stepper range", () => {
+    expect(priceBounds("USD")).toEqual({ min: 1, max: 500 });
+    expect(priceBounds("JPY")).toEqual({ min: 100, max: 20_000 });
+  });
+});
+
+describe("turning stores off", () => {
+  it("names each store the draft turns off", () => {
+    expect(turnedOff(saved, { tracked: ["audible"] })).toEqual(["kindle", "chirp"]);
+    expect(turnedOff(saved, { tracked: ["audible", "kindle", "chirp", "kobo_ebook"] })).toEqual([]);
   });
 });

@@ -6,6 +6,7 @@ import { AboutPage, PrivacyPage } from "./About";
 import { SettingsDataProvider, useSettingsData } from "./context";
 import { CriteriaPage } from "./Criteria";
 import { DataPage } from "./Data";
+import { LeaveGuard } from "./LeaveGuard";
 import { SettingsHome } from "./Home";
 import { RegionPage } from "./Region";
 import { SaveBar, SavePanel, useSaveFlow } from "./SaveChanges";
@@ -104,6 +105,7 @@ function SettingsLayout() {
       </div>
       {!desktop && flow.dirty && <SaveBar flow={flow} />}
       {flow.sheet}
+      <LeaveGuard dirty={flow.dirty} changes={flow.changes} />
     </div>
   );
 }

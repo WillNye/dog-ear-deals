@@ -6,7 +6,7 @@ import { MEMBERSHIP_LABEL, missingMemberships, sellsIn, type MembershipKey } fro
 /**
  * Unsaved Stores and Region changes. Stores (tracking, memberships) and region wait for an explicit Save behind the
  * unsaved-changes bar (spec §8.7: they trigger housekeeping). The draft lives at module level, so it survives moving
- * between Settings pages and leaving Settings for another tab; a reload drops it (the page warns first).
+ * between Settings pages; leaving Settings by a link asks first, and a reload or closing the tab warns.
  */
 export interface Draft {
   region?: RegionCode;
@@ -16,6 +16,22 @@ export interface Draft {
 
 let draft: Draft = {};
 const listeners = new Set<() => void>();
+/** Set by the save flow: the draft differs from what's saved (a draft can also match the saved values). */
+let unsaved = false;
+
+export function markUnsaved(value: boolean): void {
+  unsaved = value;
+}
+
+// A reload or closing the tab asks first while changes are unsaved, wherever the reader is in the app (the draft
+// outlives the Settings pages).
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeunload", (e) => {
+    if (!unsaved || Object.keys(draft).length === 0) return;
+    e.preventDefault();
+    e.returnValue = "";
+  });
+}
 
 function emit() {
   for (const l of listeners) l();
@@ -31,6 +47,7 @@ export function updateDraft(fn: (d: Draft) => Draft): void {
 }
 
 export function clearDraft(): void {
+  unsaved = false;
   if (Object.keys(draft).length === 0) return;
   draft = {};
   emit();
@@ -99,6 +116,13 @@ export function describeChanges(saved: Settings, d: Draft): string[] {
     }
   }
   return lines;
+}
+
+/** Stores the draft turns off: Save deletes their price history (spec §6.6), so the reader is told first. */
+export function turnedOff(saved: Settings, d: Draft): RetailerCode[] {
+  const n = normalize(saved, d);
+  if (!n.tracked) return [];
+  return RETAILERS.filter((r) => saved.trackedRetailers.includes(r) && !n.tracked!.includes(r));
 }
 
 /** Membership questions still open for the stores that would be tracked (only those sold in the region count). */

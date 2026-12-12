@@ -6,7 +6,8 @@ import { PageHeader } from "../../shell/PageHeader";
 import { useThemePref, type ThemePref } from "../../theme";
 import { useSettingsData } from "./context";
 import { isDirty, useDraft } from "./draft";
-import { CURRENCY_NAME, CURRENCY_TAG, formatDay, formatMoney, formatWhen, plural } from "./format";
+import { formatMoney } from "../onboarding/format";
+import { CURRENCY_NAME, CURRENCY_TAG, formatDay, formatWhen, plural } from "./format";
 import s from "./Settings.module.css";
 import { usePersistence, useLastBackup } from "./storage";
 import { sellsIn } from "./storeInfo";
@@ -171,7 +172,7 @@ export function SettingsHome() {
       <GroupLabel>Checks &amp; this device</GroupLabel>
       <Group>
         <RowLink to="/runs" icon={<History />} title="Runs" sub={lastRun.data ? runLine(lastRun.data.items[0]) : "Every check on this device"} />
-        <RowLink to="/settings/data" icon={<Database />} title="Data" sub={`${persistText} · ${backupText}`} />
+        <RowLink to="/settings/data" icon={<Database />} title="Data" wrapSub sub={`${persistText} · ${backupText}`} />
         <RowLink to="/settings/about" icon={<Info />} title="About" sub="Version, privacy, source code" value={about.data?.siteVersion} />
       </Group>
 

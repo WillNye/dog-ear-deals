@@ -126,7 +126,13 @@ describe("Stores & connections", () => {
     expect(save).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("switch", { name: "Kobo audiobooks" }));
+    expect(screen.getByText("Off · saving deletes its price history")).toBeTruthy();
     fireEvent.click(within(screen.getByRole("region", { name: "Unsaved changes" })).getByRole("button", { name: "Save" }));
+    // Turning a store off deletes its price history: the sheet names it before anything is saved.
+    const dialog = await screen.findByRole("dialog", { name: "Before you save" });
+    expect(dialog.textContent).toContain("Kobo audiobooks’ price history will be deleted.");
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save.mock.calls[0][0].trackedRetailers).not.toContain("kobo_audiobook");
     await waitFor(() => expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull());
@@ -149,7 +155,7 @@ describe("Stores & connections", () => {
     expect(within(question).getByRole("radio", { name: "Yes" }).getAttribute("aria-checked")).toBe("false");
     expect(within(question).getByRole("radio", { name: "No" }).getAttribute("aria-checked")).toBe("false");
 
-    fireEvent.click(screen.getByRole("switch", { name: "Kobo audiobooks" }));
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Audible Plus member?" })).getByRole("radio", { name: "Yes" }));
     const bar = screen.getByRole("region", { name: "Unsaved changes" });
     expect(bar.textContent).toContain("Answer 1 question to save");
     expect((within(bar).getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
@@ -157,7 +163,43 @@ describe("Stores & connections", () => {
     fireEvent.click(within(question).getByRole("radio", { name: "Yes" }));
     expect((within(bar).getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(within(bar).getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(update).toHaveBeenCalledWith({ memberships: { kindleUnlimited: true } }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ memberships: { audiblePlus: true, kindleUnlimited: true } }));
+    expect(await screen.findByText("Yes: books in Kindle Unlimited won't show as deals.")).toBeTruthy();
+  });
+
+  it("moves between Yes and No with the arrow keys", async () => {
+    await engine.updateSettings({ memberships: { kindleUnlimited: null } });
+    renderAt("/settings/stores");
+    const question = await screen.findByRole("radiogroup", { name: "Kindle Unlimited?" });
+    const [yes, no] = within(question).getAllByRole("radio");
+    expect(yes.tabIndex).toBe(0);
+    expect(no.tabIndex).toBe(-1);
+    fireEvent.keyDown(yes, { key: "ArrowRight" });
+    expect(no.getAttribute("aria-checked")).toBe("true");
+    expect(document.activeElement).toBe(no);
+  });
+
+  it("keeps the draft and says so when a save fails", async () => {
+    vi.spyOn(engine, "updateSettings").mockRejectedValue(new Error("db"));
+    renderAt("/settings/stores");
+    fireEvent.click(within(await screen.findByRole("radiogroup", { name: "Audible Plus member?" })).getByRole("radio", { name: "Yes" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "Unsaved changes" })).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("We couldn't save your changes. They're still here; try again.")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Unsaved changes" }).textContent).toContain("1 unsaved change");
+  });
+
+  it("asks before following a link out of Settings with unsaved changes", async () => {
+    renderAt("/settings/stores");
+    fireEvent.click(await screen.findByRole("switch", { name: "Kindle" }));
+    fireEvent.click(screen.getAllByRole("link", { name: /Deals/ })[0]);
+    const dialog = await screen.findByRole("dialog", { name: "Leave without saving?" });
+    expect(dialog.textContent).toContain("Kindle turned off");
+    expect(path).toBe("/settings/stores");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep editing" }));
+    expect(path).toBe("/settings/stores");
+    fireEvent.click(screen.getAllByRole("link", { name: /Deals/ })[0]);
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Leave without saving?" })).getByRole("button", { name: "Discard and leave" }));
+    await waitFor(() => expect(path).toBe("/deals"));
   });
 
   it("disconnects Amazon after saying it removes the device from the Amazon account", async () => {
@@ -166,10 +208,29 @@ describe("Stores & connections", () => {
     const amazon = await screen.findByRole("region", { name: "Amazon" });
     fireEvent.click(within(amazon).getByRole("button", { name: "Disconnect" }));
     const dialog = await screen.findByRole("dialog", { name: "Disconnect Amazon?" });
-    expect(dialog.textContent).toContain("remove “Audible for iPhone” from the devices on your Amazon account");
+    expect(dialog.textContent).toContain("We'll also remove Dog-Ear Deals from your Amazon devices if Amazon lets us");
     fireEvent.click(within(dialog).getByRole("button", { name: "Disconnect Amazon" }));
     await waitFor(() => expect(disconnect).toHaveBeenCalledWith("amazon"));
     await waitFor(() => expect(within(screen.getByRole("region", { name: "Amazon" })).getByText("Not connected")).toBeTruthy());
+  });
+
+  it("says so when a disconnect fails, and keeps the sheet open", async () => {
+    vi.spyOn(engine, "disconnect").mockRejectedValue(new Error("network"));
+    renderAt("/settings/stores");
+    fireEvent.click(within(await screen.findByRole("region", { name: "Libro.fm" })).getByRole("button", { name: "Disconnect" }));
+    const dialog = await screen.findByRole("dialog", { name: "Disconnect Libro.fm?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Disconnect Libro.fm" }));
+    expect(await screen.findByText("We couldn't disconnect Libro.fm. Try again.")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Disconnect Libro.fm?" })).toBeTruthy();
+  });
+
+  it("can still disconnect a store the region doesn't sell", async () => {
+    await engine.saveStructuralSettings({ region: "uk" });
+    engine.sample.setConnectionState("chirp", "connected");
+    renderAt("/settings/stores");
+    const chirp = await screen.findByRole("region", { name: "Chirp" });
+    expect(within(chirp).getByText("Chirp only sells in the US and Canada.")).toBeTruthy();
+    await waitFor(() => expect(within(chirp).getByRole("button", { name: "Disconnect" })).toBeTruthy());
   });
 
   it("signs in to Libro.fm with setup's sheet, showing the store's error first", async () => {
@@ -207,12 +268,14 @@ describe("Deal criteria", () => {
     renderAt("/settings/criteria");
     const price = await screen.findByLabelText("Maximum price");
     fireEvent.change(price, { target: { value: "0" } });
-    expect(screen.getByRole("alert").textContent).toContain("Enter a price above $0.00.");
-    expect(screen.getByRole("alert").textContent).toContain("Your last limit, $8.00, still applies until then.");
+    expect(screen.getByRole("alert").textContent).toContain("Enter a whole price between $1 and $500.");
+    expect(screen.getByRole("alert").textContent).toContain("Your last limit, $8, still applies until then.");
     expect(price.getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByText("Discount saved. Fix the price to save it too.")).toBeTruthy();
-    fireEvent.change(price, { target: { value: "abc" } });
-    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(screen.getByText("Fix the price to save it.")).toBeTruthy();
+    for (const bad of ["abc", "7.50", "501"]) {
+      fireEvent.change(price, { target: { value: bad } });
+      expect(screen.getByRole("alert")).toBeTruthy();
+    }
   });
 
   it("saves as you go: the discount even while the price is invalid, then both", async () => {
@@ -225,18 +288,46 @@ describe("Deal criteria", () => {
     expect(await screen.findByText("Discount saved. Fix the price to save it too.")).toBeTruthy();
     expect(await screen.findByText("Saved · deals at least 50% off")).toBeTruthy();
 
-    fireEvent.change(price, { target: { value: "12.50" } });
-    await waitFor(() => expect(update).toHaveBeenCalledWith({ criteria: { minDiscountPct: 50, maxPrice: { amount: 1250, currency: "USD" } } }), { timeout: 2000 });
-    expect((await engine.getSettings()).criteria.maxPrice.amount).toBe(1250);
+    fireEvent.change(price, { target: { value: "12" } });
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ criteria: { minDiscountPct: 50, maxPrice: { amount: 1200, currency: "USD" } } }), { timeout: 2000 });
+    expect((await engine.getSettings()).criteria.maxPrice.amount).toBe(1200);
   });
 
-  it("undoes a save from the toast", async () => {
+  it("offers Try again when a save fails, and doesn't hang on 'Saving in a moment'", async () => {
+    const real = engine.updateSettings.bind(engine);
+    const update = vi.spyOn(engine, "updateSettings").mockRejectedValueOnce(new Error("db"));
+    renderAt("/settings/criteria");
+    fireEvent.click(await screen.findByRole("button", { name: "50%" }));
+    expect(await screen.findByText(/Didn't save\./, {}, { timeout: 2000 })).toBeTruthy();
+    expect(screen.getByText("We couldn't save your criteria.")).toBeTruthy();
+    expect(screen.queryByText("Saving in a moment…")).toBeNull();
+    update.mockImplementation(real);
+    fireEvent.click(within(screen.getByText(/Didn't save\./).closest("p")!).getByRole("button", { name: "Try again" }));
+    await waitFor(async () => expect((await engine.getSettings()).criteria.minDiscountPct).toBe(50));
+    expect(await screen.findByText("Saved. Changes save as you go.")).toBeTruthy();
+  });
+
+  it("shows the engine's validation message under its field", async () => {
+    vi.spyOn(engine, "updateSettings").mockRejectedValue(
+      Object.assign(new Error("invalid"), { errors: [{ field: "minDiscountPct", message: "Pick a discount between 5% and 95%." }] }),
+    );
+    renderAt("/settings/criteria");
+    fireEvent.click(await screen.findByRole("button", { name: "50%" }));
+    expect(await screen.findByText("Pick a discount between 5% and 95%.", {}, { timeout: 2000 })).toBeTruthy();
+    expect(screen.getByText("Not saved. Fix the highlighted value.")).toBeTruthy();
+    expect(screen.queryByText("We couldn't save your criteria.")).toBeNull();
+  });
+
+  it("undoes a save from the toast, with one save each way", async () => {
+    const update = vi.spyOn(engine, "updateSettings");
     renderAt("/settings/criteria");
     fireEvent.click(await screen.findByRole("button", { name: "70%" }));
     const undo = await screen.findByRole("button", { name: "Undo" }, { timeout: 2000 });
     fireEvent.click(undo);
     await waitFor(async () => expect((await engine.getSettings()).criteria.minDiscountPct).toBe(30));
     expect(screen.getByRole("group", { name: "Minimum discount" }).textContent).toContain("30%");
+    await new Promise((r) => setTimeout(r, 900));
+    expect(update).toHaveBeenCalledTimes(2);
   });
 
   it("follows the region's currency", async () => {
@@ -261,6 +352,9 @@ describe("Region", () => {
     const dialog = await screen.findByRole("dialog", { name: "Before you save" });
     expect(dialog.textContent).toContain("You'll need to reconnect Amazon");
     expect(dialog.textContent).toContain("We'll stop checking Audible, Kindle, Chirp and Libro.fm");
+    expect(dialog.textContent).toContain("Kindle’s price history will be deleted.");
+    expect(dialog.textContent).toContain("We'll also remove Dog-Ear Deals from your Amazon devices if Amazon lets us.");
+    expect(dialog.textContent).toContain("Prices you've already collected stay in each book's history.");
     expect(save).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(save).toHaveBeenCalledWith({ region: "br" }));
@@ -268,6 +362,41 @@ describe("Region", () => {
     expect(after.region).toBe("br");
     expect(after.criteria.maxPrice.currency).toBe("BRL");
     expect((await engine.listConnections()).find((c) => c.provider === "amazon")?.state).toBe("disconnected");
+  });
+
+  it("waits for a running check to stop before saving a region change", async () => {
+    const save = vi.spyOn(engine, "saveStructuralSettings");
+    const cancel = vi.spyOn(engine, "cancelJob").mockResolvedValue();
+    vi.spyOn(engine, "getJob").mockResolvedValue({ id: "j1", kind: "check", runId: 1, startedAt: 0, status: "running", retailers: [] } as never);
+    renderAt("/settings/region");
+    fireEvent.click(await screen.findByRole("radio", { name: /Canada/ }));
+    const bar = screen.getByRole("region", { name: "Unsaved changes" });
+    expect(await within(bar).findByText("A check is running. Stop it first.")).toBeTruthy();
+    expect(within(bar).queryByRole("button", { name: "Save" })).toBeNull();
+    fireEvent.click(within(bar).getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(cancel).toHaveBeenCalled());
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("moves through regions with the arrow keys", async () => {
+    renderAt("/settings/region");
+    const us = await screen.findByRole("radio", { name: /United States/ });
+    expect(us.tabIndex).toBe(0);
+    fireEvent.keyDown(us, { key: "ArrowDown" });
+    const next = document.activeElement as HTMLElement;
+    expect(next.getAttribute("role")).toBe("radio");
+    expect(next.getAttribute("aria-checked")).toBe("true");
+    expect(next).not.toBe(us);
+  });
+
+  it("offers Try again when the preview fails", async () => {
+    const preview = vi.spyOn(engine, "previewStructuralChange").mockRejectedValueOnce(new Error("db"));
+    renderAt("/settings/region");
+    fireEvent.click(await screen.findByRole("radio", { name: /Canada/ }));
+    expect(await screen.findByText(/We couldn't check what this change does\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/Prices switch to Canadian dollars/)).toBeTruthy();
+    expect(preview).toHaveBeenCalledTimes(2);
   });
 
   it("drops the draft when the saved region is picked again", async () => {
@@ -318,6 +447,85 @@ describe("Data", () => {
     await waitFor(() => expect(path).not.toBe("/settings/data"));
   });
 
+  it("deletes once however many times Enter is pressed", async () => {
+    let finish: () => void = () => {};
+    const del = vi.spyOn(engine, "deleteAllData").mockImplementation(() => new Promise<void>((r) => (finish = r)));
+    renderAt("/settings/data");
+    fireEvent.click(await screen.findByRole("button", { name: "Delete all data…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete all data?" });
+    const field = within(dialog).getByLabelText("Type DELETE to confirm");
+    fireEvent.change(field, { target: { value: "DELETE" } });
+    const form = field.closest("form")!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(del).toHaveBeenCalledTimes(1);
+    expect((field as HTMLInputElement).disabled).toBe(true);
+    await act(async () => finish());
+    expect(del).toHaveBeenCalledTimes(1);
+  });
+
+  it("says so when delete fails", async () => {
+    vi.spyOn(engine, "deleteAllData").mockRejectedValue(new Error("db"));
+    renderAt("/settings/data");
+    fireEvent.click(await screen.findByRole("button", { name: "Delete all data…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete all data?" });
+    fireEvent.change(within(dialog).getByLabelText("Type DELETE to confirm"), { target: { value: "DELETE" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete everything" }));
+    expect(await within(dialog).findByText(/We couldn't delete everything/)).toBeTruthy();
+    expect(path).toBe("/settings/data");
+  });
+
+  it("blocks Delete and Import while a check runs, with Stop", async () => {
+    vi.spyOn(engine, "getJob").mockResolvedValue({ id: "j1", kind: "check", runId: 1, startedAt: 0, status: "running", retailers: [] } as never);
+    const cancel = vi.spyOn(engine, "cancelJob").mockResolvedValue();
+    renderAt("/settings/data");
+    expect((await screen.findAllByText("A check is running. Stop it first.")).length).toBeGreaterThan(0);
+    expect((screen.getByRole("button", { name: "Delete all data…" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /Import backup/ }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getAllByRole("button", { name: "Stop check" })[0]);
+    await waitFor(() => expect(cancel).toHaveBeenCalledTimes(1));
+  });
+
+  it("tells the truth when a restore fails", async () => {
+    const { blob, filename } = await engine.exportBackup();
+    const file = new File([blob], filename, { type: "application/json" });
+    const restore = vi.spyOn(engine, "restoreBackup").mockRejectedValueOnce(new Error("db"));
+    renderAt("/settings/data");
+    fireEvent.change(await screen.findByTestId("backup-file"), { target: { files: [file] } });
+    let dialog = await screen.findByRole("dialog", { name: "Replace everything with this backup?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Replace everything" }));
+    expect(await within(dialog).findByText("We couldn't import that backup. Nothing on this device was changed.")).toBeTruthy();
+
+    // Cancel clears the error for the next file.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    // A restore that removed the Amazon sign-in before failing says so.
+    restore.mockImplementationOnce(async () => {
+      await engine.disconnect("amazon");
+      throw new Error("db");
+    });
+    fireEvent.change(screen.getByTestId("backup-file"), { target: { files: [file] } });
+    dialog = await screen.findByRole("dialog", { name: "Replace everything with this backup?" });
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Replace everything" }));
+    expect(
+      await within(dialog).findByText(
+        "We couldn't import that backup. Your lists, deals and settings weren't changed, but Amazon was disconnected. Reconnect in Stores & connections.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ["newer_version", "That backup comes from a newer version of Dog-Ear Deals. Reload this page to update, then try again."],
+    ["corrupt", "That backup is damaged, so it can't be read."],
+  ] as const)("explains a %s backup", async (error, copy) => {
+    vi.spyOn(engine, "previewBackup").mockResolvedValue({ ok: false, error });
+    renderAt("/settings/data");
+    fireEvent.change(await screen.findByTestId("backup-file"), { target: { files: [new File(["{}"], "b.json")] } });
+    expect(await screen.findByText(copy)).toBeTruthy();
+  });
+
   it("reports when the browser keeps data only in memory", async () => {
     vi.spyOn(engine, "storageInfo").mockResolvedValue({ driver: "memory", usageBytes: null, quotaBytes: null });
     renderAt("/settings/data");
@@ -332,6 +540,15 @@ describe("About", () => {
     expect(screen.getByText("v1")).toBeTruthy();
     const source = screen.getByRole("link", { name: /Dog-Ear Deals on GitHub/ });
     expect(source.getAttribute("href")).toBe("https://github.com/WillNye/dog-ear-deals");
+    expect(document.body.textContent).not.toMatch(/proxy|token|OPFS|WASM/i);
+  });
+
+  it("links to the privacy page", async () => {
+    renderAt("/settings/about");
+    fireEvent.click(await screen.findByRole("link", { name: /Privacy/ }));
+    expect(await screen.findByRole("heading", { name: "Privacy" })).toBeTruthy();
+    expect(screen.getByText("Your lists, deals and sign-ins stay in this browser.")).toBeTruthy();
+    expect(path).toBe("/settings/about/privacy");
     expect(document.body.textContent).not.toMatch(/proxy|token|OPFS|WASM/i);
   });
 });

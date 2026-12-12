@@ -87,3 +87,22 @@
   margin-top: 2px;
   color: var(--accent-text-strong);
 }
+
+.retry {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text-strong);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.retry::before {
+  content: "";
+  position: absolute;
+  inset: -14px -8px;
+}

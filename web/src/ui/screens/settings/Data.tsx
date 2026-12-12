@@ -1,11 +1,13 @@
 import { Download, KeyRound, LockKeyhole, ShieldAlert, ShieldCheck, Trash2, TriangleAlert, Upload } from "lucide-react";
 import { useId, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { PROVIDER_LABEL } from "../../../core";
 import { useNavigate } from "react-router-dom";
-import type { BackupError, BackupPreview } from "../../../engine/api";
+import type { BackupError, BackupPreview, EngineApi, ProviderCode } from "../../../engine/api";
 import { Button, cx, ErrorCard, formatCount, Sheet, useIsDesktop, useToast } from "../../components";
 import { useEngine } from "../../engine/provider";
 import d from "./Data.module.css";
 import { clearDraft } from "./draft";
+import { JobNotice, useActiveJob, type ActiveJob } from "./JobGuard";
 import { formatBytes, formatDate, formatDay, formatTime, plural } from "./format";
 import s from "./Settings.module.css";
 import { setLastBackup, useLastBackup, usePersistence } from "./storage";
@@ -19,6 +21,10 @@ const BACKUP_ERROR: Record<BackupError["error"], string> = {
 };
 
 const DELETE_WORD = "DELETE";
+
+/** Everything Delete removes and a restore replaces, in one list so every place says the same. */
+const EVERYTHING = "your lists, wishlist, owned books, deals, price history, check history, settings and store sign-ins";
+const AMAZON_DEVICE = "We also remove Dog-Ear Deals from your Amazon devices if Amazon lets us.";
 
 /** Data (mockup 04): storage persistence, backup export and import, delete everything. */
 export function DataPage() {
@@ -37,6 +43,9 @@ export function DataPage() {
   const [importError, setImportError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ file: File; info: BackupPreview } | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [protecting, setProtecting] = useState(false);
+  const job = useActiveJob();
+  const blocked = job.reason !== null;
 
   const exportBackup = async () => {
     setExporting(true);
@@ -119,8 +128,20 @@ export function DataPage() {
           ? "Your browser said not yet. Adding Dog-Ear Deals to your home screen usually helps; then try again."
           : "Your browser may delete Dog-Ear Deals if your device runs low on space."}
         <span className={d.storeAction} style={{ display: "block" }}>
-          <Button size="sm" variant="primary" onClick={() => void request().then((ok) => setPersistAsked(ok ? null : "no"))}>
-            Protect it
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={protecting}
+            aria-busy={protecting || undefined}
+            onClick={() => {
+              if (protecting) return;
+              setProtecting(true);
+              void request()
+                .then((ok) => setPersistAsked(ok ? null : "no"))
+                .finally(() => setProtecting(false));
+            }}
+          >
+            {protecting ? "Asking your browser…" : "Protect it"}
           </Button>
         </span>
       </StoreStatus>
@@ -179,9 +200,10 @@ export function DataPage() {
           title={reading ? "Reading the backup…" : "Import backup"}
           sub="Replaces everything on this device"
           onClick={() => fileRef.current?.click()}
-          disabled={reading}
+          disabled={reading || blocked}
         />
       </Group>
+      <JobNotice active={job} />
       <input
         ref={fileRef}
         type="file"
@@ -211,8 +233,18 @@ export function DataPage() {
       <div className={s.fw}>
         <div className={d.danger}>
           <b>Delete all data</b>
-          <p>Removes your exports, deals, price history, settings and sign-ins from this device. This can't be undone.</p>
-          <Button variant="danger" block className={d.destroy} icon={<Trash2 aria-hidden="true" />} onClick={() => setDeleteOpen(true)}>
+          <p>Removes {EVERYTHING} from this device. This can't be undone.</p>
+          {blocked ? (
+            <JobNotice active={job} className={d.dangerJob} />
+          ) : null}
+          <Button
+            variant="danger"
+            block
+            className={d.destroy}
+            icon={<Trash2 aria-hidden="true" />}
+            onClick={() => setDeleteOpen(true)}
+            disabled={blocked}
+          >
             Delete all data…
           </Button>
         </div>
@@ -220,6 +252,7 @@ export function DataPage() {
 
       <ImportSheet
         preview={preview}
+        job={job}
         onClose={() => setPreview(null)}
         onDone={() => {
           setPreview(null);
@@ -233,6 +266,7 @@ export function DataPage() {
       />
       <DeleteSheet
         open={deleteOpen}
+        job={job}
         onClose={() => setDeleteOpen(false)}
         onDone={() => {
           setDeleteOpen(false);
@@ -267,37 +301,87 @@ const COUNT_ROWS: [keyof BackupPreview["counts"], string, string][] = [
   ["run", "check", "checks"],
 ];
 
-function ImportSheet({ preview, onClose, onDone }: { preview: { file: File; info: BackupPreview } | null; onClose: () => void; onDone: () => void }) {
+/** Compares what a failed restore left behind with what was there before, so the message says only what's true. */
+async function restoreFailure(engine: EngineApi, before: Snapshot | null): Promise<string> {
+  const after = await snapshot(engine);
+  if (!before || !after) {
+    return "We couldn't import that backup, and we can't tell whether anything changed. Check your lists and stores before you try again.";
+  }
+  if (before.tbr !== after.tbr || before.exports !== after.exports) {
+    return "We couldn't finish importing that backup, so part of it may be in. Try again to replace everything with it.";
+  }
+  const lost = before.connected.filter((p) => !after.connected.includes(p));
+  if (lost.length > 0) {
+    const names = lost.map((p) => PROVIDER_LABEL[p]).join(" and ");
+    return `We couldn't import that backup. Your lists, deals and settings weren't changed, but ${names} ${lost.length === 1 ? "was" : "were"} disconnected. Reconnect in Stores & connections.`;
+  }
+  return "We couldn't import that backup. Nothing on this device was changed.";
+}
+
+interface Snapshot {
+  tbr: number;
+  exports: number;
+  connected: ProviderCode[];
+}
+
+function snapshot(engine: EngineApi): Promise<Snapshot | null> {
+  return Promise.resolve()
+    .then(() => Promise.all([engine.tbrTotals(), engine.listExports(), engine.listConnections()]))
+    .then(
+      ([totals, exports, connections]) => ({
+        tbr: totals.tbr,
+        exports: exports.length,
+        connected: connections.filter((c) => c.state !== "disconnected").map((c) => c.provider),
+      }),
+      () => null,
+    );
+}
+
+function ImportSheet({ preview, job, onClose, onDone }: {
+  preview: { file: File; info: BackupPreview } | null;
+  job: ActiveJob;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const engine = useEngine();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const restore = () => {
-    if (!preview) return;
+  const running = useRef(false);
+  const blocked = job.reason !== null;
+  const restore = async () => {
+    if (!preview || running.current || blocked) return;
+    running.current = true;
     setBusy(true);
     setError(null);
-    engine
-      .restoreBackup(preview.file)
-      .then(onDone, () => setError("We couldn't import that backup. Nothing on this device was changed."))
-      .finally(() => setBusy(false));
+    const before = await snapshot(engine);
+    try {
+      await engine.restoreBackup(preview.file);
+      onDone();
+    } catch {
+      setError(await restoreFailure(engine, before));
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  };
+  const close = () => {
+    if (busy) return;
+    setError(null);
+    onClose();
   };
   const at = preview?.info.exportedAt;
   return (
     <Sheet
       open={preview !== null}
-      onOpenChange={(o) => {
-        if (!o && !busy) {
-          setError(null);
-          onClose();
-        }
-      }}
+      onOpenChange={(o) => !o && close()}
       title="Replace everything with this backup?"
       description={at ? `Backup from ${formatDate(at)}, ${formatTime(at)}` : undefined}
       footer={
         <div className={s.sheetActions}>
-          <Button variant="ghost" onClick={onClose} disabled={busy}>
+          <Button variant="ghost" onClick={close} disabled={busy}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={restore} disabled={busy}>
+          <Button variant="primary" onClick={() => void restore()} disabled={busy || blocked}>
             {busy ? "Importing…" : "Replace everything"}
           </Button>
         </div>
@@ -319,8 +403,9 @@ function ImportSheet({ preview, onClose, onDone }: { preview: { file: File; info
           <p className={d.warnBox}>
             <TriangleAlert aria-hidden="true" />
             <span>
-              <b>Everything on this device is replaced.</b> Your lists, wishlist, deals, price history and settings here
-              now are swapped for the ones in the backup.
+              <b>Everything on this device is replaced.</b> Your lists, wishlist, owned books, deals, price history, check
+              history and settings here now are swapped for the ones in the backup, and your store sign-ins here are
+              removed. {AMAZON_DEVICE}
             </span>
           </p>
           <p className={d.warnBox}>
@@ -330,6 +415,7 @@ function ImportSheet({ preview, onClose, onDone }: { preview: { file: File; info
               and hide books you own.
             </span>
           </p>
+          {blocked && <JobNotice active={job} />}
           {error && (
             <p className={d.sheetText} role="alert" style={{ color: "var(--accent-text-strong)", marginTop: 12 }}>
               {error}
@@ -341,13 +427,15 @@ function ImportSheet({ preview, onClose, onDone }: { preview: { file: File; info
   );
 }
 
-function DeleteSheet({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
+function DeleteSheet({ open, job, onClose, onDone }: { open: boolean; job: ActiveJob; onClose: () => void; onDone: () => void }) {
   const engine = useEngine();
   const id = useId();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ready = typed.trim().toUpperCase() === DELETE_WORD;
+  const running = useRef(false);
+  const blocked = job.reason !== null;
+  const ready = typed.trim().toUpperCase() === DELETE_WORD && !blocked;
   const close = () => {
     if (busy) return;
     setTyped("");
@@ -355,16 +443,24 @@ function DeleteSheet({ open, onClose, onDone }: { open: boolean; onClose: () => 
     onClose();
   };
   const confirm = () => {
-    if (!ready) return;
+    // Enter in the field submits too: one delete at a time, however fast the keys come.
+    if (!ready || busy || running.current) return;
+    running.current = true;
     setBusy(true);
     setError(null);
     engine
       .deleteAllData()
-      .then(() => {
-        setTyped("");
-        onDone();
-      }, () => setError("We couldn't delete everything. Try again."))
-      .finally(() => setBusy(false));
+      .then(
+        () => {
+          setTyped("");
+          onDone();
+        },
+        () => setError("We couldn't delete everything, so some of it may still be here. Try again."),
+      )
+      .finally(() => {
+        running.current = false;
+        setBusy(false);
+      });
   };
   return (
     <Sheet
@@ -383,8 +479,8 @@ function DeleteSheet({ open, onClose, onDone }: { open: boolean; onClose: () => 
       }
     >
       <p className={d.sheetText}>
-        This removes everything Dog-Ear Deals keeps in this browser: your lists, wishlist, deals, price history, check
-        history, settings and store sign-ins. <b>It can't be undone.</b>
+        This removes everything Dog-Ear Deals keeps in this browser: {EVERYTHING}. {AMAZON_DEVICE}{" "}
+        <b>It can't be undone.</b>
       </p>
       <p className={d.sheetText} style={{ color: "var(--muted)" }}>
         Want a copy first? Cancel and export a backup, then come back.
@@ -405,8 +501,10 @@ function DeleteSheet({ open, onClose, onDone }: { open: boolean; onClose: () => 
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
+          disabled={busy}
         />
       </form>
+      {blocked && <JobNotice active={job} />}
       {error && (
         <p className={d.sheetText} role="alert" style={{ color: "var(--accent-text-strong)", marginTop: 12 }}>
           {error}

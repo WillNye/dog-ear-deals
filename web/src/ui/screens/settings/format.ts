@@ -1,35 +1,8 @@
-import { CURRENCY_DIGITS, REGION_CURRENCY, REGION_INTL_LOCALE } from "../../../core";
 import { formatCount } from "../../components/formatCount";
-import type { CurrencyCode, Minor, Money, RegionCode } from "../../../engine/api";
+import type { CurrencyCode, Money } from "../../../engine/api";
+import { fromMajor } from "../onboarding/format";
 
-// Local money and date formatting. The core helpers (formatMoney and friends) are still Plan 3 stubs that throw.
-
-const scale = (c: CurrencyCode) => 10 ** CURRENCY_DIGITS[c];
-
-/** "$8.00" in the region's own style ("8,00 €" in France). */
-export function formatMoney(m: Money, region: RegionCode): string {
-  return new Intl.NumberFormat(REGION_INTL_LOCALE[region], { style: "currency", currency: m.currency }).format(
-    m.amount / scale(m.currency),
-  );
-}
-
-/** "$8" for whole amounts, "$7.50" otherwise: the short form used inside sentences and quick picks. */
-export function formatMoneyShort(m: Money, region: RegionCode): string {
-  const whole = m.amount % scale(m.currency) === 0;
-  return new Intl.NumberFormat(REGION_INTL_LOCALE[region], {
-    style: "currency",
-    currency: m.currency,
-    minimumFractionDigits: whole ? 0 : CURRENCY_DIGITS[m.currency],
-    maximumFractionDigits: CURRENCY_DIGITS[m.currency],
-  }).format(m.amount / scale(m.currency));
-}
-
-/** The symbol the region writes before or after a price ("$", "€", "£", "R$"). */
-export function currencySymbol(region: RegionCode): string {
-  const currency = REGION_CURRENCY[region];
-  const parts = new Intl.NumberFormat(REGION_INTL_LOCALE[region], { style: "currency", currency }).formatToParts(1);
-  return parts.find((p) => p.type === "currency")?.value ?? currency;
-}
+// Money formatting comes from setup (screens/onboarding/format), so both editors write prices the same way.
 
 /** Short, unambiguous symbol for summaries: "prices in US$". */
 export const CURRENCY_TAG: Readonly<Record<CurrencyCode, string>> = {
@@ -42,34 +15,26 @@ export const CURRENCY_NAME: Readonly<Record<CurrencyCode, string>> = {
   NZD: "New Zealand dollars", EUR: "euros", JPY: "Japanese yen", INR: "Indian rupees", BRL: "Brazilian reais",
 };
 
-/** Quick price picks per currency, in whole units (the mockup's $5 · $8 · $10 · $15). */
-export const QUICK_PRICES: Readonly<Record<CurrencyCode, readonly number[]>> = {
-  USD: [5, 8, 10, 15], CAD: [5, 10, 12, 15], GBP: [5, 8, 10, 15], AUD: [8, 12, 15, 20], NZD: [8, 12, 15, 20],
-  EUR: [5, 8, 10, 15], JPY: [500, 800, 1200, 1500], INR: [300, 600, 800, 1000], BRL: [20, 40, 50, 80],
-};
-
-export function majorToMinor(major: number, currency: CurrencyCode): Minor {
-  return Math.round(major * scale(currency));
-}
-
-/** The price field's text for a saved amount: "8" or "7.50" (always with a dot; the field accepts a comma too). */
-export function minorToInput(m: Money): string {
-  const digits = CURRENCY_DIGITS[m.currency];
-  const major = m.amount / scale(m.currency);
-  return m.amount % scale(m.currency) === 0 ? String(major) : major.toFixed(digits);
+/**
+ * The price cap's bounds, in whole units: setup's price stepper rule (1 to 500, or 100 to 20,000 yen). Rupees get the
+ * yen range too, since the default rupee cap (600) is already above 500. Setup keeps its bounds inline in
+ * CriteriaSentence; a shared PRICE_CAP_BOUNDS next to MIN_DISCOUNT_BOUNDS in core would serve both.
+ */
+export function priceBounds(currency: CurrencyCode): { min: number; max: number } {
+  return currency === "JPY" || currency === "INR" ? { min: currency === "JPY" ? 100 : 10, max: 20_000 } : { min: 1, max: 500 };
 }
 
 /**
- * Parses what the reader typed into the price field. Accepts "8", "8.5", "8,50", "$8" and spaces. Returns null when
- * it isn't a number with at most the currency's decimals.
+ * Parses what the reader typed into the price field: whole units only, like setup's stepper. Accepts "8", "$8" and
+ * spaces. Returns null when it isn't a whole number inside the bounds.
  */
-export function parsePriceInput(text: string, currency: CurrencyCode): Minor | null {
-  const cleaned = text.replace(/[^\d.,]/g, "").replace(",", ".");
-  if (!cleaned) return null;
-  const digits = CURRENCY_DIGITS[currency];
-  const pattern = digits === 0 ? /^\d{1,7}$/ : /^\d{0,7}(\.\d{0,2})?$/;
-  if (!pattern.test(cleaned) || cleaned === ".") return null;
-  return majorToMinor(Number(cleaned), currency);
+export function parsePriceInput(text: string, currency: CurrencyCode): Money | null {
+  const cleaned = text.replace(/[\s$€£¥₹]|R\$|[A-Z]/g, "").replace(/[.,]0+$/, "");
+  if (!/^\d{1,6}$/.test(cleaned)) return null;
+  const major = Number(cleaned);
+  const { min, max } = priceBounds(currency);
+  if (major < min || major > max) return null;
+  return fromMajor(major, currency);
 }
 
 const DAY = 86_400_000;

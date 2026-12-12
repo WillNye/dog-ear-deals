@@ -13,11 +13,11 @@ import {
   CHIRP_WISHLIST_NOTE, CHIRP_WISHLIST_SIGN_IN, MEMBERSHIP_LABEL, PROVIDER_ORDER, RETAILER_MEMBERSHIP, providerSellsIn, regionShort, retailerList, sellsIn,
   unavailableReason, type MembershipKey,
 } from "./storeInfo";
-import { LoadError, LoadingGroups, SectionHeader, StatusPill, UnsavedTag, type PillState } from "./ui";
+import { LoadError, LoadingGroups, radioGroupKeys, SectionHeader, StatusPill, UnsavedTag, type PillState } from "./ui";
 
 const PROVIDER_SUB: Record<ProviderCode, string> = {
   amazon: "Audible + Kindle · one shared sign-in",
-  kobo: "eBooks + Audiobooks · one shared sign-in",
+  kobo: "eBooks + audiobooks · one shared sign-in",
   librofm: "Audiobooks",
   chirp: "Audiobooks",
 };
@@ -148,6 +148,14 @@ function StoreCard({ provider, connection, saved, eff, onConnect, onDisconnect }
   let action: ReactNode = null;
   if (!available) {
     pill = ["na", `Not in ${regionShort(eff.region)}`];
+    // A sign-in kept from another region can still be forgotten.
+    if (state !== "disconnected") {
+      action = (
+        <Button size="sm" className={st.actionSoft} onClick={onDisconnect}>
+          Disconnect
+        </Button>
+      );
+    }
   } else if (state === "connected") {
     pill = ["ok", "Connected"];
     action = (
@@ -276,6 +284,7 @@ function RetailerRow({ retailer, provider, saved, eff, anonymousChirp }: {
   const label = single ? `Track ${RETAILER_LABEL[retailer]}` : RETAILER_LABEL[retailer];
   let sub: string;
   if (!available) sub = "Not in your region";
+  else if (!on && changed) sub = "Off · saving deletes its price history";
   else if (!on) sub = "Off · not checked";
   else if (anonymousChirp) sub = "We can’t see what you already own on Chirp.";
   else sub = single ? "Wishlist & library" : `${FORMAT_SHORT[RETAILER_FORMAT[retailer]]} · wishlist & library`;
@@ -291,25 +300,36 @@ function RetailerRow({ retailer, provider, saved, eff, anonymousChirp }: {
   );
 }
 
+/** What a "Yes" changes, said under every answered question. */
+const MEMBERSHIP_EFFECT: Record<MembershipKey, string> = {
+  audiblePlus: "Yes: books in Audible Plus won't show as deals.",
+  kindleUnlimited: "Yes: books in Kindle Unlimited won't show as deals.",
+  koboPlus: "Yes: books in Kobo Plus won't show as deals.",
+};
+
 function MembershipRow({ membership, saved, eff }: { membership: MembershipKey; saved: Settings; eff: Effective }) {
   const labelId = useId();
   const value = eff.memberships[membership];
   const changed = value !== saved.memberships[membership];
   const open = value === null;
+  const keys = radioGroupKeys([true, false] as const, value, (v) => setMembership(membership, v));
   return (
     <div className={cx(st.srow, st.mem, open && st.memOpen)}>
       <div className={st.sn}>
         <b id={labelId}>{MEMBERSHIP_LABEL[membership]}</b>
-        {open && <span>Answer this so we don't show deals you already get free.</span>}
+        <span>
+          {open ? "Answer this so we don't show deals you already get free." : MEMBERSHIP_EFFECT[membership]}
+        </span>
       </div>
       {changed && !open && <UnsavedTag />}
-      <span className={st.yn} role="radiogroup" aria-labelledby={labelId}>
-        {([true, false] as const).map((v) => (
+      <span className={st.yn} role="radiogroup" aria-labelledby={labelId} onKeyDown={keys.onKeyDown}>
+        {([true, false] as const).map((v, i) => (
           <button
             key={String(v)}
             type="button"
             role="radio"
             aria-checked={value === v}
+            tabIndex={keys.tabIndex(i)}
             onClick={() => setMembership(membership, v)}
           >
             {v ? "Yes" : "No"}
@@ -347,7 +367,10 @@ function HowItWorksSheet({ open, onOpenChange }: { open: boolean; onOpenChange: 
           Libro.fm and Chirp passwords are sent once, to sign you in, and never kept. Amazon and Kobo sign-ins happen
           on their own pages, so we never see those passwords at all.
         </p>
-        <p>Disconnecting forgets the sign-in on this device. For Amazon, it also removes the device we added to your account.</p>
+        <p>
+          Disconnecting forgets the sign-in on this device. For Amazon, we also remove the device we added to your account
+          if Amazon lets us.
+        </p>
       </div>
     </Sheet>
   );
@@ -355,7 +378,7 @@ function HowItWorksSheet({ open, onOpenChange }: { open: boolean; onOpenChange: 
 
 const DISCONNECT_COPY: Record<ProviderCode, string> = {
   amazon:
-    "We'll forget your Amazon sign-in on this device and remove “Audible for iPhone” from the devices on your Amazon account. Audible and Kindle stay turned on, but we can't check them until you connect again.",
+    "We'll forget your Amazon sign-in on this device. We'll also remove Dog-Ear Deals from your Amazon devices if Amazon lets us (it's listed as “Audible for iPhone”); if it's still there later, you can remove it in Amazon's device settings. Audible and Kindle stay turned on, but we can't check them until you connect again.",
   kobo: "We'll forget your Kobo sign-in on this device. Kobo eBooks and Kobo audiobooks stay turned on, but we can't check them until you connect again.",
   librofm: "We'll forget your Libro.fm sign-in on this device. Libro.fm stays turned on, but we can't check it until you connect again.",
   chirp:
@@ -368,7 +391,7 @@ function DisconnectSheet({ provider, onClose }: { provider: ProviderCode | null;
   const [busy, setBusy] = useState(false);
   const label = provider ? PROVIDER_LABEL[provider] : "";
   const confirm = () => {
-    if (!provider) return;
+    if (!provider || busy) return;
     setBusy(true);
     engine
       .disconnect(provider)

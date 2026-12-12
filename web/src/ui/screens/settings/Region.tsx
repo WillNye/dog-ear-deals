@@ -1,14 +1,18 @@
-import { Check, CircleDollarSign, Globe, PlugZap, StoreIcon, X } from "lucide-react";
+import { Check, CircleDollarSign, Globe, History, PlugZap, StoreIcon, X } from "lucide-react";
+import { useId } from "react";
 import { PROVIDER_LABEL, REGION_CURRENCY, REGION_LABEL, REGIONS } from "../../../core";
 import type { ProviderCode, RegionCode } from "../../../engine/api";
 import { cx } from "../../components";
 import { useSettingsData } from "./context";
 import { effective, updateDraft, useDraft } from "./draft";
-import { CURRENCY_NAME, formatMoney } from "./format";
+import { formatMoney } from "../onboarding/format";
+import { CURRENCY_NAME } from "./format";
 import r from "./Region.module.css";
 import s from "./Settings.module.css";
 import { PROVIDER_ORDER, providerSellsIn, retailerList, unavailableReason } from "./storeInfo";
-import { Group, GroupLabel, LoadError, LoadingGroups, Note, SectionHeader, UnsavedTag } from "./ui";
+import { JobNotice, useActiveJob } from "./JobGuard";
+import { AMAZON_REGION_COPY, KEEP_PRICES_COPY, priceHistoryLine } from "./SaveChanges";
+import { Group, GroupLabel, LoadError, LoadingGroups, Note, radioGroupKeys, SectionHeader, UnsavedTag } from "./ui";
 import { useEngineQuery } from "./useEngineData";
 
 const PROVIDER_FORMATS: Record<ProviderCode, string> = {
@@ -30,10 +34,12 @@ export function RegionPage() {
   const target = saved ? effective(saved, draft).region : null;
   const changing = !!saved && target !== saved.region;
   const preview = useEngineQuery(
-    (e) => (changing && target ? e.previewStructuralChange({ region: target }) : Promise.resolve(null)),
+    async (e) => (changing && target ? { target, preview: await e.previewStructuralChange({ region: target }) } : null),
     ["settings", "connections"],
     changing ? target ?? "" : "",
   );
+  const job = useActiveJob();
+  const labelId = useId();
 
   const header = (
     <SectionHeader
@@ -59,7 +65,10 @@ export function RegionPage() {
   }
 
   const amazonConnected = connections.data?.some((c) => c.provider === "amazon" && c.state !== "disconnected") ?? false;
-  const p = changing ? preview.data : null;
+  // Only the answer for the region now picked: a slow answer for the previous pick is never shown under this one.
+  const p = changing && preview.data?.target === target ? preview.data.preview : null;
+  const previewFailed = changing && !p && !!preview.error;
+  const keys = radioGroupKeys(REGIONS, target, pickRegion);
 
   return (
     <div className={r.wrap}>
@@ -68,7 +77,14 @@ export function RegionPage() {
         <div className={s.fw}>
           <div className={r.impact} role="status">
             <b className={r.impactTitle}>Switching to {REGION_LABEL[target]}</b>
-            {!p ? (
+            {previewFailed ? (
+              <p className={r.impactLine}>
+                We couldn't check what this change does.{" "}
+                <button type="button" className={r.retry} onClick={preview.reload}>
+                  Try again
+                </button>
+              </p>
+            ) : !p ? (
               <p className={r.impactLine}>Checking what changes…</p>
             ) : (
               <ul className={r.impactList}>
@@ -76,8 +92,7 @@ export function RegionPage() {
                   <li>
                     <PlugZap aria-hidden="true" />
                     <span>
-                      <b>You'll need to reconnect Amazon.</b> Amazon accounts belong to one country's store, so saving signs
-                      you out of Amazon.
+                      <b>You'll need to reconnect Amazon.</b> {AMAZON_REGION_COPY}
                     </span>
                   </li>
                 )}
@@ -86,7 +101,8 @@ export function RegionPage() {
                     <StoreIcon aria-hidden="true" />
                     <span>
                       <b>We'll stop checking {retailerList(p.untracked)}.</b> {p.untracked.length === 1 ? "It doesn't" : "They don't"}{" "}
-                      sell in {REGION_LABEL[target]}.
+                      sell in {REGION_LABEL[target]}.{" "}
+                      {p.untracked.map((u) => priceHistoryLine(u)).join(" ")}
                     </span>
                   </li>
                 )}
@@ -99,22 +115,26 @@ export function RegionPage() {
                     </span>
                   </li>
                 )}
-                {!p.amazonReconnect && p.untracked.length === 0 && p.criteria.maxPrice.currency === saved.criteria.maxPrice.currency && (
-                  <li>
-                    <Check aria-hidden="true" />
-                    <span>Nothing else changes. Save to switch.</span>
-                  </li>
-                )}
+                <li>
+                  <History aria-hidden="true" />
+                  <span>
+                    {KEEP_PRICES_COPY}
+                    {!p.amazonReconnect && p.untracked.length === 0 && p.criteria.maxPrice.currency === saved.criteria.maxPrice.currency
+                      ? " Nothing else changes. Save to switch."
+                      : ""}
+                  </span>
+                </li>
               </ul>
             )}
+            <JobNotice active={job} />
           </div>
         </div>
       )}
 
-      <GroupLabel id="region-label">Where you shop</GroupLabel>
+      <GroupLabel id={labelId}>Where you shop</GroupLabel>
       <Group>
-        <div role="radiogroup" aria-labelledby="region-label">
-          {REGIONS.map((code) => {
+        <div role="radiogroup" aria-labelledby={labelId} onKeyDown={keys.onKeyDown}>
+          {REGIONS.map((code, i) => {
             const selected = code === target;
             return (
               <button
@@ -122,6 +142,7 @@ export function RegionPage() {
                 type="button"
                 role="radio"
                 aria-checked={selected}
+                tabIndex={keys.tabIndex(i)}
                 className={cx(s.row, r.option, selected && r.selected)}
                 onClick={() => pickRegion(code)}
               >
@@ -161,7 +182,7 @@ export function RegionPage() {
       </Group>
       <Note icon={<PlugZap />}>
         {amazonConnected
-          ? "Changing region signs you out of Amazon, so you'll reconnect it after you save. Region changes wait for Save."
+          ? "Changing region signs you out of Amazon and removes Dog-Ear Deals from your Amazon devices if Amazon lets us, so you'll reconnect it after you save. Region changes wait for Save."
           : "Region changes wait for Save. If you connect Amazon later, it uses this region's store."}
       </Note>
     </div>
