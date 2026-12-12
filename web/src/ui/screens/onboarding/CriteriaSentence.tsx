@@ -1,0 +1,151 @@
+import { ChevronDown, TriangleAlert } from "lucide-react";
+import { useId, useState } from "react";
+import { MIN_DISCOUNT_BOUNDS } from "../../../core";
+import type { DealCriteria, RegionCode } from "../../../engine/api";
+import { Stepper, cx } from "../../components";
+import styles from "./Criteria.module.css";
+import { PRICE_CAPS, criteriaText, formatMoney, fromMajor, majorUnits } from "./format";
+
+const QUICK_PCT = [20, 30, 40, 50, 70];
+
+export interface CriteriaSentenceProps {
+  criteria: DealCriteria;
+  region: RegionCode;
+  /** Saves the new criteria; reject with an Error whose message is shown inline. */
+  onSave: (next: DealCriteria) => Promise<unknown>;
+  /** lg: the criteria card on the summary; sm: a compact sentence. */
+  size?: "lg" | "sm";
+  className?: string;
+}
+
+/** "Show me deals at least [30%] off and under [$8]." Each value opens its editor underneath. */
+export function CriteriaSentence({ criteria, region, onSave, size = "lg", className }: CriteriaSentenceProps) {
+  const [open, setOpen] = useState<"pct" | "price" | null>(null);
+  const [draft, setDraft] = useState<DealCriteria | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const editorId = useId();
+  const value = draft ?? criteria;
+  const text = criteriaText(value, region);
+  const currency = value.maxPrice.currency;
+
+  const commit = async (next: DealCriteria) => {
+    setDraft(next);
+    setError(null);
+    try {
+      await onSave(next);
+      setDraft(null);
+    } catch (e) {
+      setDraft(null);
+      setError(e instanceof Error && e.message ? e.message : "That didn’t save. Try again.");
+    }
+  };
+  const toggle = (which: "pct" | "price") => setOpen((o) => (o === which ? null : which));
+  const major = majorUnits(value.maxPrice);
+
+  return (
+    <div className={cx(styles.wrap, size === "sm" && styles.sm, className)}>
+      <p className={styles.sent}>
+        Show me deals at least{" "}
+        <button
+          type="button"
+          className={cx(styles.val, open === "pct" && styles.valOn)}
+          aria-expanded={open === "pct"}
+          aria-controls={editorId}
+          aria-label={`Minimum discount, ${text.pct}. Change`}
+          onClick={() => toggle("pct")}
+        >
+          <span className="tnum">{text.pct}</span>
+          <ChevronDown aria-hidden="true" />
+        </button>{" "}
+        off and under{" "}
+        <button
+          type="button"
+          className={cx(styles.val, open === "price" && styles.valOn)}
+          aria-expanded={open === "price"}
+          aria-controls={editorId}
+          aria-label={`Price cap, ${text.price}. Change`}
+          onClick={() => toggle("price")}
+        >
+          <span className="tnum">{text.price}</span>
+          <ChevronDown aria-hidden="true" />
+        </button>
+        .
+      </p>
+
+      <div id={editorId} hidden={open === null}>
+        {open === "pct" && (
+          <div className={styles.editor}>
+            <div className={styles.erow}>
+              <div>
+                <b>Minimum discount</b>
+                <span className="tnum">
+                  {MIN_DISCOUNT_BOUNDS.min}–{MIN_DISCOUNT_BOUNDS.max}%
+                </span>
+              </div>
+              <Stepper
+                label="Minimum discount"
+                value={value.minDiscountPct}
+                min={MIN_DISCOUNT_BOUNDS.min}
+                max={MIN_DISCOUNT_BOUNDS.max}
+                step={5}
+                format={(v) => `${v}%`}
+                onValueChange={(v) => void commit({ ...value, minDiscountPct: v })}
+              />
+            </div>
+            <div className={styles.quick} role="group" aria-label="Quick picks">
+              {QUICK_PCT.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  className={cx(styles.chip, value.minDiscountPct === p && styles.chipOn)}
+                  aria-pressed={value.minDiscountPct === p}
+                  onClick={() => void commit({ ...value, minDiscountPct: p })}
+                >
+                  <span className="tnum">{p}%</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {open === "price" && (
+          <div className={styles.editor}>
+            <div className={styles.erow}>
+              <div>
+                <b>Price cap</b>
+                <span>The most you’d pay</span>
+              </div>
+              <Stepper
+                label="Price cap"
+                value={major}
+                min={1}
+                max={currency === "JPY" ? 20000 : 500}
+                step={currency === "JPY" ? 100 : 1}
+                format={(v) => formatMoney(fromMajor(v, currency), region, { whole: true })}
+                onValueChange={(v) => void commit({ ...value, maxPrice: fromMajor(v, currency) })}
+              />
+            </div>
+            <div className={styles.quick} role="group" aria-label="Quick picks">
+              {PRICE_CAPS[currency].map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  className={cx(styles.chip, major === p && styles.chipOn)}
+                  aria-pressed={major === p}
+                  onClick={() => void commit({ ...value, maxPrice: fromMajor(p, currency) })}
+                >
+                  <span className="tnum">{formatMoney(fromMajor(p, currency), region, { whole: true })}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+      {error && (
+        <p className={styles.err} role="alert">
+          <TriangleAlert aria-hidden="true" />
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
