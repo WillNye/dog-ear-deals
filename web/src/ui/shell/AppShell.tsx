@@ -7,6 +7,7 @@ import { ToastProvider } from "../components/Toast/Toast";
 import { RunStatusProvider } from "../screens/runs";
 import styles from "./AppShell.module.css";
 import { EngineStart } from "./EngineStart";
+import { TurnstileSheet } from "./TurnstileSheet";
 import { HeaderRunPill } from "./HeaderRunPill";
 import { TAB_NAV, TOP_NAV } from "./navItems";
 
@@ -103,6 +104,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
         <Frame>
           <EngineStart>{children ?? <Outlet />}</EngineStart>
         </Frame>
+        <TurnstileSheet />
       </RunStatusProvider>
     </ToastProvider>
   );
@@ -116,6 +118,7 @@ export function BareShell({ children }: { children?: ReactNode }) {
       <main id="main" tabIndex={-1} className={styles.bare}>
         <EngineStart>{children ?? <Outlet />}</EngineStart>
       </main>
+      <TurnstileSheet />
     </ToastProvider>
   );
 }

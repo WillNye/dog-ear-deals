@@ -35,7 +35,7 @@ import {
 } from "./labStore";
 import { opfsCheck, type OpfsResult } from "./opfsCheck";
 import { clearShareInbox, readShareInbox } from "./shareInbox";
-import { TurnstileTokens } from "./turnstile";
+import { TurnstileTokens } from "../ui/engine/turnstile";
 
 export interface LabDeps {
   proxyUrl: string;
