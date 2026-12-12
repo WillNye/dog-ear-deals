@@ -1,11 +1,20 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { StrictMode, useEffect } from "react";
+import { StrictMode, useEffect, type ReactNode } from "react";
 import { MemoryRouter, Route, Routes, useNavigate, type NavigateFunction } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EngineApi, EngineStatus } from "../../engine/api";
 import { EngineProvider, useEngine } from "../engine/provider";
 import { createSampleEngine } from "../engine/sample";
+import { START_TIMEOUT_MS } from "../engine/start";
 import { AppShell, BareShell } from "./AppShell";
+import { RunStatusContext } from "./RunStatusContext";
+
+// A run-status provider with a status of its own, to see where the header pill reads from.
+vi.mock("../screens/runs", () => ({
+  RunStatusProvider: ({ children }: { children: ReactNode }) => (
+    <RunStatusContext.Provider value={{ status: { kind: "paused", label: "Paused by test" } }}>{children}</RunStatusContext.Provider>
+  ),
+}));
 
 const STATUS: EngineStatus = {
   ready: true, driver: "memory", schemaVersion: 1, proxyDisabled: false, job: null, error: null,
@@ -129,6 +138,36 @@ describe("engine start", () => {
     } finally {
       Object.defineProperty(window, "location", { configurable: true, value: original });
     }
+  });
+
+  it("shows Reload when starting takes too long, and still opens the app if the start finishes late", async () => {
+    vi.useFakeTimers();
+    const d = deferred<EngineStatus>();
+    const { engine } = fakeEngine(() => d.promise);
+    renderShell(engine);
+    await act(async () => {});
+    act(() => vi.advanceTimersByTime(START_TIMEOUT_MS - 1));
+    expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByRole("alert").textContent).toContain("Dog-Ear Deals couldn’t start.");
+    expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();
+    await act(async () => d.resolve(STATUS));
+    expect(screen.getByRole("heading", { name: "Deals" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps the app frame mounted when the start finishes", async () => {
+    const d = deferred<EngineStatus>();
+    const { engine } = fakeEngine(() => d.promise);
+    renderShell(engine);
+    const nav = screen.getAllByRole("navigation", { name: "Main" })[0];
+    const main = document.getElementById("main");
+    // The header pill reads the run-status provider even while the engine starts.
+    expect(screen.getByText("Paused by test")).toBeTruthy();
+    await act(async () => d.resolve(STATUS));
+    await screen.findByRole("heading", { name: "Deals" });
+    expect(screen.getAllByRole("navigation", { name: "Main" })[0]).toBe(nav);
+    expect(document.getElementById("main")).toBe(main);
   });
 
   it("resumes a Kobo pairing code left waiting before a reload", async () => {

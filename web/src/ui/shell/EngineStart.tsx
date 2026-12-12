@@ -35,16 +35,15 @@ function StartFailed() {
 export interface EngineStartProps {
   /** What needs a started engine: the routes and anything that reads data. */
   children: ReactNode;
-  /** Wraps the splash and the error card (e.g. in the app frame, so navigation shows while the engine starts). */
-  frame?: (content: ReactNode) => ReactNode;
 }
 
 /**
  * Starts the engine once (engine.init) before rendering `children`: a delayed skeleton while it opens, and an error
- * card with Reload if it can't. A reload resumes an interrupted check or a Kobo code still waiting.
+ * card with Reload if it can't (or hasn't answered after 20 s; a late start still opens the app). A reload resumes an
+ * interrupted check or a Kobo code still waiting. Only what it wraps waits: the frame around it stays mounted.
  */
-export function EngineStart({ children, frame = (c) => c }: EngineStartProps) {
+export function EngineStart({ children }: EngineStartProps) {
   const start = useEngineStart();
   if (start.status === "ready") return <>{children}</>;
-  return <>{frame(start.status === "failed" ? <StartFailed /> : <Splash />)}</>;
+  return start.status === "failed" ? <StartFailed /> : <Splash />;
 }

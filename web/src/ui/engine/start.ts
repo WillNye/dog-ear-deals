@@ -14,10 +14,13 @@ export type EngineStartState =
 
 interface Start {
   state: EngineStartState;
-  done: Promise<EngineStartState>;
+  listeners: Set<() => void>;
 }
 
 const starts = new WeakMap<EngineApi, Start>();
+
+/** How long starting may take before the Reload card shows. A start that finishes later still recovers. */
+export const START_TIMEOUT_MS = 20_000;
 
 let tokens: TurnstileTokens | null = null;
 
@@ -41,32 +44,33 @@ function getTurnstileToken(): Promise<string> {
   return tokens.getToken();
 }
 
-/** Starts `engine` (once; later calls get the same start). */
+const STARTING: EngineStartState = { status: "starting" };
+
+/**
+ * Starts `engine` (once; later calls get the same start). If init hasn't answered after START_TIMEOUT_MS the start
+ * counts as failed (the Reload card); if it then succeeds after all, the start becomes ready and the app opens.
+ */
 export function startEngine(engine: EngineApi): Start {
   const existing = starts.get(engine);
   if (existing) return existing;
-  const start: Start = {
-    state: { status: "starting" },
-    done: Promise.resolve()
-      .then(() => engine.init({ getTurnstileToken }))
-      .then(
-        (status): EngineStartState =>
-          status.error ? { status: "failed", message: status.error } : { status: "ready" },
-        (err: unknown): EngineStartState => ({
-          status: "failed",
-          message: err instanceof Error ? err.message : String(err),
-        }),
-      )
-      .then((state) => {
-        start.state = state;
-        return state;
-      }),
-  };
+  const start: Start = { state: STARTING, listeners: new Set() };
   starts.set(engine, start);
+  const set = (state: EngineStartState) => {
+    start.state = state;
+    start.listeners.forEach((l) => l());
+  };
+  const timer = setTimeout(() => {
+    if (start.state.status === "starting") set({ status: "failed", message: "timeout" });
+  }, START_TIMEOUT_MS);
+  Promise.resolve()
+    .then(() => engine.init({ getTurnstileToken }))
+    .then(
+      (status) => set(status.error ? { status: "failed", message: status.error } : { status: "ready" }),
+      (err: unknown) => set({ status: "failed", message: err instanceof Error ? err.message : String(err) }),
+    )
+    .finally(() => clearTimeout(timer));
   return start;
 }
-
-const STARTING: EngineStartState = { status: "starting" };
 
 /**
  * Starts the provided engine (after the first commit) and reports how that went. An engine that has already started
@@ -76,12 +80,10 @@ export function useEngineStart(): EngineStartState {
   const engine = useEngine();
   const subscribe = useCallback(
     (onChange: () => void) => {
-      let live = true;
-      void startEngine(engine).done.then(() => {
-        if (live) onChange();
-      });
+      const start = startEngine(engine);
+      start.listeners.add(onChange);
       return () => {
-        live = false;
+        start.listeners.delete(onChange);
       };
     },
     [engine],

@@ -89,17 +89,21 @@ function Frame({ children }: { children: ReactNode }) {
 }
 
 /**
- * The app frame with toasts. Screens render into <main> through the router Outlet (or children) once the engine has
- * started; until then <main> shows the start splash (or its error), with navigation already in place.
+ * The app frame with toasts and the run status. Screens render into <main> through the router Outlet (or children)
+ * once the engine has started; until then <main> shows the start splash (or its error), with navigation already in
+ * place. The frame never remounts when the start finishes.
+ *
+ * RunStatusProvider wraps the whole frame (the header pill reads it), so it mounts before the engine has started:
+ * when Lane 6 feeds it from the engine, it must wait for useEngineStart() to report "ready" before calling the engine.
  */
 export function AppShell({ children }: { children?: ReactNode }) {
   return (
     <ToastProvider>
-      <EngineStart frame={(content) => <Frame>{content}</Frame>}>
-        <RunStatusProvider>
-          <Frame>{children ?? <Outlet />}</Frame>
-        </RunStatusProvider>
-      </EngineStart>
+      <RunStatusProvider>
+        <Frame>
+          <EngineStart>{children ?? <Outlet />}</EngineStart>
+        </Frame>
+      </RunStatusProvider>
     </ToastProvider>
   );
 }
