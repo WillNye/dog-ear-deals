@@ -14,10 +14,12 @@ export interface EngineQuery<T> {
 /**
  * Runs `fetcher` now, again whenever a `data` event names one of `topics` (throttled by the shared
  * useEngineRefresh), and on `reload()`. Stale responses (an older request finishing after a newer one) are dropped.
+ * A new `key` is a different query: the old answer isn't shown for it (it reads as loading until its own arrives).
  */
 export function useEngineQuery<T>(fetcher: (engine: EngineApi) => Promise<T>, topics: readonly DataTopic[], key = ""): EngineQuery<T> {
   const engine = useEngine();
-  const [state, setState] = useState<{ data: T | undefined; error: unknown; loading: boolean }>({
+  const [state, setState] = useState<{ key: string; data: T | undefined; error: unknown; loading: boolean }>({
+    key,
     data: undefined,
     error: null,
     loading: true,
@@ -35,10 +37,10 @@ export function useEngineQuery<T>(fetcher: (engine: EngineApi) => Promise<T>, to
     Promise.resolve()
       .then(() => fetchRef.current(engine))
       .then((data) => {
-        if (mine === seq.current) setState({ data, error: null, loading: false });
+        if (mine === seq.current) setState({ key, data, error: null, loading: false });
       })
       .catch((error: unknown) => {
-        if (mine === seq.current) setState((s) => ({ data: s.data, error, loading: false }));
+        if (mine === seq.current) setState((s) => ({ key, data: s.key === key ? s.data : undefined, error, loading: false }));
       });
   }, [engine, tick, key, revision]);
 
@@ -46,7 +48,8 @@ export function useEngineQuery<T>(fetcher: (engine: EngineApi) => Promise<T>, to
     setState((s) => (s.error ? { ...s, error: null, loading: s.data === undefined } : s));
     setTick((n) => n + 1);
   }, []);
-  return { ...state, reload };
+  if (state.key !== key) return { data: undefined, error: null, loading: true, reload };
+  return { data: state.data, error: state.error, loading: state.loading, reload };
 }
 
 /** The current time, refreshed every `everyMs` while `active`. Keeps Date.now() out of render. */

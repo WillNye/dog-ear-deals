@@ -21,6 +21,8 @@ export interface RunPanelProps {
   deals: { total: number; fresh: number };
   gate: RunGate | null;
   paused: boolean;
+  /** The latest milestone for screen readers (start, a store finishing, the end, the pause). */
+  announcement: { text: string; n: number } | null;
 }
 
 function BrandPage() {
@@ -32,8 +34,13 @@ function BrandPage() {
   );
 }
 
-/** The run panel: live progress, the finished result, the gate before a run, or the paused sign. */
-export function RunPanel({ open, onOpenChange, jobs, deals, gate, paused }: RunPanelProps) {
+type View = { title: string; description?: ReactNode; hideTitle?: boolean; footer?: ReactNode; body: ReactNode };
+
+/**
+ * The run panel: live progress, the finished result, the gate before a run, or the paused sign. One Sheet stays
+ * mounted while the mode changes (idle → live → finished), so it never re-animates and focus returns to the pill.
+ */
+export function RunPanel({ open, onOpenChange, jobs, deals, gate, paused, announcement }: RunPanelProps) {
   const [dismissed, setDismissed] = useState<string | null>(null);
   const job = jobs.job;
   const active = isJobActive(job);
@@ -50,27 +57,36 @@ export function RunPanel({ open, onOpenChange, jobs, deals, gate, paused }: RunP
   else if (paused) mode = "paused";
   else if (showFinished) mode = "finished";
 
-  if (mode === "paused") {
-    return (
-      <Sheet open={open} onOpenChange={handleOpenChange} title="Closed for the month" hideTitle footer={<PausedActions onClose={close} />}>
-        <ClosedForMonth gate={gate} />
-      </Sheet>
-    );
-  }
-  if ((mode === "live" || mode === "finished") && job) {
-    return (
-      <JobSheet
-        open={open}
-        onOpenChange={handleOpenChange}
-        job={job}
-        deals={deals}
-        resumed={jobs.resumed.includes(job.id)}
-        canRetry={gate?.state === "ready"}
-        onClose={close}
-      />
-    );
-  }
-  return <IdleSheet open={open} onOpenChange={handleOpenChange} gate={gate} onClose={close} />;
+  const jobView = useJobView({
+    open: open && (mode === "live" || mode === "finished"),
+    job: mode === "live" || mode === "finished" ? job : null,
+    deals,
+    resumed: !!job && jobs.resumed.includes(job.id),
+    canRetry: gate?.state === "ready",
+    onClose: close,
+  });
+  const idleView = useIdleView({ open: open && mode === "idle", gate, onClose: close });
+  const view: View =
+    mode === "paused"
+      ? { title: "Closed for the month", hideTitle: true, footer: <PausedActions onClose={close} />, body: <ClosedForMonth gate={gate} /> }
+      : (jobView ?? idleView);
+
+  return (
+    <Sheet open={open} onOpenChange={handleOpenChange} title={view.title} hideTitle={view.hideTitle} description={view.description} footer={view.footer}>
+      {view.body}
+      {/* Inside the dialog: while it is open, everything outside it is hidden from screen readers. */}
+      <LiveRegion announcement={announcement} />
+    </Sheet>
+  );
+}
+
+/** A polite, visually hidden status line. Keyed by count so the same words can be said twice. */
+export function LiveRegion({ announcement }: { announcement: { text: string; n: number } | null }) {
+  return (
+    <div role="status" aria-live="polite" className="visually-hidden">
+      {announcement && <span key={announcement.n}>{announcement.text}</span>}
+    </div>
+  );
 }
 
 // ---- live and finished ---------------------------------------------------------------------------------------------
@@ -92,9 +108,8 @@ function jobTitle(job: JobSnapshot): string {
   }
 }
 
-function JobSheet({
+function useJobView({
   open,
-  onOpenChange,
   job,
   deals,
   resumed,
@@ -102,24 +117,24 @@ function JobSheet({
   onClose,
 }: {
   open: boolean;
-  onOpenChange: (o: boolean) => void;
-  job: JobSnapshot;
+  job: JobSnapshot | null;
   deals: { total: number; fresh: number };
   resumed: boolean;
   /** The gate would let a check start now (Retry is offered only then; otherwise the next check retries). */
   canRetry: boolean;
   onClose: () => void;
-}) {
+}): View | null {
   const engine = useEngine();
   const startCheck = useStartCheck();
   const navigate = useNavigate();
   const desktop = useIsDesktop();
   const active = isJobActive(job);
   const now = useNow(1000, open && active);
+  const [cancelError, setCancelError] = useState(false);
+  if (!job) return null;
   // The same words and Retry as the Deals banner: "Kobo didn’t answer this time." / Retry Kobo.
   const retry = active ? null : runWarning(job);
-  const [cancelError, setCancelError] = useState(false);
-  const { done, total } = retailersDone(job);
+  const { done, total, skipped } = retailersDone(job);
   const finishedAt = job.summary ? job.startedAt + job.summary.durationMs : null;
 
   const description = active
@@ -159,8 +174,8 @@ function JobSheet({
     </div>
   );
 
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={jobTitle(job)} description={description} footer={footer}>
+  const body = (
+    <>
       {resumed && (
         <div className={cx(styles.note, styles.noteOk)} style={{ marginTop: 0, marginBottom: 12 }}>
           <RotateCcw aria-hidden="true" />
@@ -177,7 +192,9 @@ function JobSheet({
               {active ? `${plural(deals.total, "deal")} so far` : deals.total > 0 ? `${plural(deals.total, "deal")} found` : "No deals this time"}
             </b>
             <span>
-              {formatCount(done)} of {formatCount(total)} retailers done{deals.fresh > 0 ? ` · ${formatCount(deals.fresh)} new` : ""}
+              {formatCount(done)} of {formatCount(total)} retailers done
+              {skipped > 0 ? ` · ${formatCount(skipped)} skipped` : ""}
+              {deals.fresh > 0 ? ` · ${formatCount(deals.fresh)} new` : ""}
             </span>
           </div>
           <div className={styles.segs} aria-hidden="true">
@@ -209,11 +226,7 @@ function JobSheet({
               size="md"
               variant="tint"
               icon={<RefreshCw aria-hidden="true" />}
-              onClick={() => {
-                const skip = retry.retry ?? [];
-                onClose();
-                void startCheck(skip);
-              }}
+              onClick={() => void startCheck(retry.retry ?? [])}
             >
               {retry.retryLabel}
             </Button>
@@ -228,7 +241,11 @@ function JobSheet({
           <WarningList warnings={job.warnings} className={styles.flushList} onNavigate={onClose} />
         </div>
       )}
-      {cancelError && <p className={styles.inlineError}>We couldn’t cancel just now. Try again.</p>}
+      {cancelError && (
+        <p className={styles.inlineError} role="alert">
+          We couldn’t cancel just now. Try again.
+        </p>
+      )}
       {active && !desktop && (
         <p className={styles.note}>
           <Smartphone aria-hidden="true" />
@@ -237,8 +254,9 @@ function JobSheet({
           </span>
         </p>
       )}
-    </Sheet>
+    </>
   );
+  return { title: jobTitle(job), description, footer, body };
 }
 
 // ---- idle: ready, cooldown, nothing to check ------------------------------------------------------------------------
@@ -287,7 +305,7 @@ function LastRun({ onNavigate }: { onNavigate: () => void }) {
   );
 }
 
-function IdleSheet({ open, onOpenChange, gate, onClose }: { open: boolean; onOpenChange: (o: boolean) => void; gate: RunGate | null; onClose: () => void }) {
+function useIdleView({ open, gate, onClose }: { open: boolean; gate: RunGate | null; onClose: () => void }): View {
   const engine = useEngine();
   const navigate = useNavigate();
   const now = useNow(30_000, open);
@@ -321,7 +339,8 @@ function IdleSheet({ open, onOpenChange, gate, onClose }: { open: boolean; onOpe
       </div>
     );
   } else if (gate.state === "cooldown" && gate.nextCheckAt) {
-    title = `Next check available in ${countdown(gate.nextCheckAt, now)}`;
+    // Keep "in 3h 12m" on one line (it wrapped as "3h / 12m" at 375px).
+    title = `Next check available in\u00a0${countdown(gate.nextCheckAt, now).replace(/ /g, "\u00a0")}`;
     description = "We wait 8 hours between checks to go easy on the stores.";
     body = (
       <>
@@ -430,11 +449,7 @@ function IdleSheet({ open, onOpenChange, gate, onClose }: { open: boolean; onOpe
     );
   }
 
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={title} description={description} footer={footer}>
-      {body}
-    </Sheet>
-  );
+  return { title, description, footer, body };
 }
 
 // ---- paused: closed for the month --------------------------------------------------------------------------------------

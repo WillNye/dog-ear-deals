@@ -19,23 +19,19 @@ export function StatusPill({ tone, children }: { tone: "ok" | "warn" | "off" | "
 
 const SIGN_IN_CODES = new Set(["expired", "auth_expired", "not_connected"]);
 
-// Engine text is shown only when it reads as plain copy; anything technical gets our own words.
-const INTERNAL = /\b(proxy|token|opfs|wasm|libby)\b/i;
-const TECHNICAL = /\b[A-Z]\w*Error\b|\berror:|\bexception\b|\bundefined\b|\bnull\b|stack trace|https?:|[{}<>]|\b[45]\d\d\b|status code|failed to fetch/i;
-const NETWORK = /\b(relay|network|fetch|offline)\b/i;
+// Engine text (warnings, store notes) is written for people, so it is shown as is, counts and all, unless it names
+// something we never say in the UI. Then, or when there is none, our own words for the code stand in.
+const BANNED = /\b(proxy|token|opfs|wasm|libby)\b/i;
 export const NETWORK_TEXT = "We couldn’t reach the stores. Check your connection, then try again.";
 
-/** Engine text if it reads as plain copy, else `fallback`. Connection trouble always gets the same sentence. */
+/** The engine's own text when it is fit to show, else `fallback`. Never rewrites counts. */
 export function friendly(message: string | null | undefined, fallback: string): string {
   const m = (message ?? "").trim();
-  if (!m) return fallback;
-  if (NETWORK.test(m)) return NETWORK_TEXT;
-  if (INTERNAL.test(m) || TECHNICAL.test(m) || m.length > 200) return fallback;
-  return m;
+  return !m || BANNED.test(m) ? fallback : m;
 }
 
-/** Our own words for a warning, by code, when the engine's message isn't usable. */
-function warningFallback(w: RunWarning, who: string): string {
+/** Our own words for a warning, by its code. */
+export function warningText(w: RunWarning, who: string): string {
   switch (w.code) {
     case "expired":
     case "auth_expired":
@@ -44,14 +40,35 @@ function warningFallback(w: RunWarning, who: string): string {
       return `${who} isn’t connected, so it was skipped.`;
     case "paused":
       return "Checks are paused for now. Your list is saved.";
+    case "network":
+      return NETWORK_TEXT;
     default:
       return w.retailer ? `${who} didn’t answer this time. We’ll try again on the next check.` : "Part of this check didn’t finish. We’ll try again on the next check.";
   }
 }
 
-/** A failed run's line on the Runs page. */
+const RUN_FAILED_TEXT = "It stopped before the end. Deals from your last complete check are still here.";
+/** Run-level error codes the engine may store in Run.error. */
+const RUN_ERRORS: Record<string, string> = {
+  network: NETWORK_TEXT,
+  offline: NETWORK_TEXT,
+  relay_unreachable: NETWORK_TEXT,
+  paused: "Checks are paused for now. Your list is saved.",
+  interrupted: "Stopped when the page closed.",
+};
+
+/**
+ * A failed run's line on the Runs page. Run.error is either a code (mapped above, unknown codes get a plain
+ * sentence) or engine text: shown as is when it is fit to show, except that trouble reaching the relay always gets
+ * the one connection sentence, and an exception ("TypeError: …") never shows.
+ */
 export function runErrorText(error: string | null): string {
-  return friendly(error, "It stopped before the end. Deals from your last complete check are still here.");
+  const e = (error ?? "").trim();
+  if (!e) return RUN_FAILED_TEXT;
+  if (/^[a-z][a-z0-9_]*$/.test(e)) return RUN_ERRORS[e] ?? RUN_FAILED_TEXT;
+  if (/^\w*(Error|Exception)\b/.test(e)) return RUN_FAILED_TEXT;
+  if (/\b(relay|network|offline)\b/i.test(e)) return NETWORK_TEXT;
+  return friendly(e, RUN_FAILED_TEXT);
 }
 
 /** Warnings and errors of a run, one row each. Sign-in problems link to Stores & connections. */
@@ -65,7 +82,7 @@ export function WarningList({ warnings, className, onNavigate }: { warnings: Run
           <li key={`${w.code}-${w.retailer ?? ""}-${i}`} className={styles.wi}>
             <span className={styles.wr}>{who}</span>
             <p>
-              {friendly(w.message, warningFallback(w, who))}
+              {friendly(w.message, warningText(w, who))}
               {provider && SIGN_IN_CODES.has(w.code) && (
                 <>
                   {" "}

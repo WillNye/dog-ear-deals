@@ -36,7 +36,7 @@ describe("RunStatusProvider and the run panel", () => {
     renderWith(engine);
     const pill = await screen.findByRole("button", { name: /Next check in 3h 1[23]m/ });
     fireEvent.click(pill);
-    expect(await screen.findByRole("dialog", { name: /Next check available in 3h 1[23]m/ })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: /Next check available in\s3h\s1[23]m/ })).toBeTruthy();
   });
 
   it("starts a check, skipping a store the user chose to skip", async () => {
@@ -86,6 +86,40 @@ describe("RunStatusProvider and the run panel", () => {
     expect(engine.cancelJob).toHaveBeenCalled();
     act(() => emit({ type: "job", job: snap({ status: "cancelling" }) }));
     expect((within(dialog).getByRole("button", { name: "Cancelling…" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("keeps one dialog open from idle to live, and announces the start, stores and finish", async () => {
+    const { engine, emit, listeners } = fakeRunEngine();
+    await renderLive(engine, listeners);
+    fireEvent.click(screen.getByRole("button", { name: "Ready to check" }));
+    const idle = await screen.findByRole("dialog", { name: "Check for deals" });
+    const start = within(idle).getAllByRole("button", { name: "Check for deals" }).at(-1)!;
+    fireEvent.click(start);
+    await waitFor(() => expect(engine.startCheck).toHaveBeenCalled());
+    const first = snap({ retailers: snap().retailers.map((r) => ({ ...r, phase: "prices" as const, done: 1, total: 9 })) });
+    act(() => emit({ type: "job", job: first }));
+    // The same dialog element, now titled for the live check: no remount, no replayed animation.
+    expect(screen.getByRole("dialog", { name: "Checking for deals" })).toBe(idle);
+    const live = within(idle).getByRole("status");
+    expect(live.textContent).toBe("Checking for deals.");
+    act(() => emit({ type: "job", job: snap({ retailers: first.retailers.map((r, i) => (i === 0 ? { ...r, phase: "done" as const, deals: 2 } : r)) }) }));
+    expect(live.textContent).toBe("Audible done · 2 deals. 1 of 4 retailers done.");
+    act(() =>
+      emit({
+        type: "job",
+        job: snap({ status: "succeeded", dealsFound: 3, retailers: first.retailers.map((r) => ({ ...r, phase: "done" as const })) }),
+      }),
+    );
+    // The panel is open, so no toast: the live region says it.
+    expect(live.textContent).toBe("Check finished · 3 deals.");
+    expect(screen.getByRole("dialog", { name: "Check finished" })).toBe(idle);
+  });
+
+  it("says when checks are paused", async () => {
+    const { engine, emit, listeners } = fakeRunEngine();
+    await renderLive(engine, listeners);
+    act(() => emit({ type: "proxy", disabled: true }));
+    expect(screen.getAllByRole("status").map((r) => r.textContent)).toContain("Checks are paused for the rest of the month. Your deals are still here.");
   });
 
   it("shows a resumed run", async () => {

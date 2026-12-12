@@ -96,8 +96,9 @@ function RunCard({ run, latest, now, onOpenPanel }: { run: RunRow; latest: boole
 export function RunsPage() {
   const engine = useEngine();
   const { openPanel } = useRunStatus();
-  const now = useNow(60_000);
   const [runs, setRuns] = useState<RunRow[] | null>(null);
+  // A running check's duration ticks by the second; otherwise "2 days ago" needs only the minute.
+  const now = useNow(runs?.some((r) => r.status === "running") ? 1000 : 60_000);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState(false);
   const [limit, setLimit] = useState(PAGE);
@@ -168,6 +169,11 @@ export function RunsPage() {
             <RunCard key={run.id} run={run} latest={i === 0} now={now} onOpenPanel={openPanel} />
           ))}
         </ul>
+        {error && (
+          <p className={styles.inlineError} role="alert">
+            We couldn’t load older checks. Try again.
+          </p>
+        )}
         {runs.length < total && (
           <Button
             className={styles.more}
