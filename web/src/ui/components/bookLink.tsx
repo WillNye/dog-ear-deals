@@ -44,11 +44,6 @@ export function bookPath(key: string, format?: ConcreteFormat): string {
   return `/book/${encodeURIComponent(key)}${format ? `?format=${format}` : ""}`;
 }
 
-/** The path to a book's details, opening on `format` when given. */
-export function bookPathFor(book: BookKey, format?: ConcreteFormat): string {
-  return bookPath(encodeBookKey(book), format);
-}
-
 /** The screen behind the current one, when a book sheet is open. */
 export function backgroundOf(location: Location): Location | undefined {
   return (location.state as BookRouteState | null)?.backgroundLocation;

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { BookLink, bookPath, bookPathFor, decodeBookKey, encodeBookKey, useOpenBook } from "./bookLink";
+import { BookLink, bookPath, decodeBookKey, encodeBookKey, useOpenBook } from "./bookLink";
 
 const BOOKS = [
   { title: "The Lighthouse Cartographer", authors: "Mara Ellison, Ines Duarte" },
@@ -60,14 +60,13 @@ describe("book route key", () => {
       return <output>{back ? JSON.stringify([back.title, back.authors]) : "none"}</output>;
     }
     render(
-      <MemoryRouter initialEntries={[bookPathFor(b)]}>
+      <MemoryRouter initialEntries={[bookPath(encodeBookKey(b))]}>
         <Routes>
           <Route path="/book/:key" element={<Show />} />
         </Routes>
       </MemoryRouter>,
     );
     expect(screen.getByRole("status").textContent).toBe(JSON.stringify([b.title, b.authors]));
-    expect(bookPathFor(b)).toBe(bookPath(encodeBookKey(b)));
   });
 });
 
@@ -79,8 +78,8 @@ describe("opening a book on a format", () => {
   }
 
   it("adds ?format= only when one is given", () => {
-    expect(bookPathFor(book)).toBe(`/book/${encodeBookKey(book)}`);
-    expect(bookPathFor(book, "ebook")).toBe(`/book/${encodeBookKey(book)}?format=ebook`);
+    expect(bookPath(encodeBookKey(book))).toBe(`/book/${encodeURIComponent(encodeBookKey(book))}`);
+    expect(bookPath(encodeBookKey(book), "ebook")).toBe(`/book/${encodeURIComponent(encodeBookKey(book))}?format=ebook`);
   });
 
   it("passes the format through BookLink and useOpenBook", () => {

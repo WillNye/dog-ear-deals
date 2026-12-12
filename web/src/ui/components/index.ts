@@ -3,7 +3,7 @@ export { Badge, type BadgeKind, type BadgeProps } from "./Badge/Badge";
 export { BookCard, type BookCardProps, type BookPrice } from "./BookCard/BookCard";
 export { cardPrice, noRateText, offerPrice, priceText, shortPrice, type PriceText } from "./price";
 export {
-  BookLink, backgroundOf, bookPath, bookPathFor, decodeBookKey, encodeBookKey, useOpenBook, type BookLinkProps,
+  BookLink, backgroundOf, bookPath, decodeBookKey, encodeBookKey, useOpenBook, type BookLinkProps,
   type BookRouteState,
 } from "./bookLink";
 export { BrandMark, Wordmark, type BrandMarkProps, type WordmarkProps } from "./Brand/Brand";
