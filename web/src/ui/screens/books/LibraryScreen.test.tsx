@@ -78,7 +78,8 @@ describe("LibraryScreen", () => {
     });
     renderScreen(<LibraryScreen />, engine, "/library?store=kindle");
     expect(await screen.findByText("Not synced yet")).toBeTruthy();
-    expect(screen.getAllByText("Never synced").length).toBeGreaterThan(0);
+    // The headline already says it: no "Never synced" line under it.
+    expect(screen.queryByText("Never synced")).toBeNull();
     await screen.findByText(/once we can read your library/);
     const buttons = screen.getAllByRole("button", { name: "Sync now: every wishlist and library" });
     expect(buttons.length).toBe(1);
@@ -168,6 +169,9 @@ describe("LibraryScreen", () => {
     };
     act(() => engine.emit({ type: "job", job }));
     expect(await screen.findByText("230 books so far…")).toBeTruthy();
+    // Announced politely in the one-store view too.
+    const live = [...document.querySelectorAll("[aria-live=polite]")].map((el) => el.textContent);
+    expect(live).toContain("Syncing your Audible library");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(engine.cancelJob).toHaveBeenCalled());
 

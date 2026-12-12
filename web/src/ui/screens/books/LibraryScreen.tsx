@@ -195,6 +195,12 @@ export function LibraryScreen() {
     storeOptions.push({ value: store, label: RETAILER_LABEL[store], count: undefined });
   }
 
+  // One polite announcement for both views, mounted all the time so a change of store doesn't drop it.
+  const syncing = store
+    ? laneOf(job, store)?.phase === "library"
+    : stores.some((s) => laneOf(job, s.retailer)?.phase === "library");
+  const syncingText = syncing ? (store ? `Syncing your ${RETAILER_LABEL[store]} library` : "Syncing your libraries") : "";
+
   const empty = libraryEmpty({
     store,
     blocker: selected ? blockerFor(selected) : store ? blockerOf(readiness.get(store)) : null,
@@ -207,6 +213,9 @@ export function LibraryScreen() {
   return (
     <>
       <PageHeader title="Library" />
+      <span className="visually-hidden" aria-live="polite">
+        {syncingText}
+      </span>
 
       {meta && stores.length > 0 && (
         <div className={cx(styles.scrollRow, styles.storeTabs)} ref={setTabsRef}>
@@ -353,7 +362,6 @@ function Summary({
     );
 
   if (!store) {
-    const syncing = stores.some((s) => laneOf(job, s.retailer)?.phase === "library");
     return (
       <div className={styles.lcountWrap}>
         <Card className={styles.lcount}>
@@ -385,9 +393,6 @@ function Summary({
             );
           })}
         </section>
-        <span className="visually-hidden" aria-live="polite">
-          {syncing ? "Syncing your libraries" : ""}
-        </span>
       </div>
     );
   }
@@ -403,6 +408,7 @@ function Summary({
   let big: string;
   let sub: string;
   let word = true; // a state, not a count: set smaller
+  let showStatus = blocker !== "anonymous";
   if (lane && lane.phase === "library") {
     big = "Syncing…";
     sub = `Reading your ${label} library`;
@@ -411,6 +417,8 @@ function Summary({
     sub = `${UNKNOWN_NOTE}. Sign in and we'll skip deals on books you already have.`;
   } else if (count === 0 && !selected?.sync.lastOkAt) {
     big = "Not synced yet";
+    // "Never synced" under it would say it twice; a failed attempt or a sign-in problem still shows.
+    if (status.text === "Never synced") showStatus = false;
     sub =
       blocker === "expired" || blocker === "not_connected"
         ? `Sign in to ${label} and we'll read your library on the next sync.`
@@ -429,7 +437,7 @@ function Summary({
         <div className={cx(styles.lcountN, word && styles.lcountWord)}>
           <b>{big}</b>
           <span>{sub}</span>
-          {blocker !== "anonymous" && (
+          {showStatus && (
             <span className={cx(styles.srcStatus, styles[`tone_${status.tone}`])}>
               {status.tone === "ok" && <i className={styles.dot} aria-hidden="true" />}
               {status.tone === "busy" && <i className={styles.spin} aria-hidden="true" />}
