@@ -456,7 +456,8 @@ describe("ready", () => {
     });
     renderAt("/setup/ready");
     expect(await screen.findByRole("heading", { level: 1, name: /Nothing to check yet/ }, SLOW)).toBeTruthy();
-    expect(screen.getByText(/sign in to Amazon/)).toBeTruthy();
+    // The heading shows while the list is still loading too: wait for the words that need it.
+    expect(await screen.findByText(/sign in to Amazon/, {}, SLOW)).toBeTruthy();
     const add = screen.getByRole("button", { name: /Add your list/ });
     const connect = screen.getByRole("button", { name: "Connect Amazon" });
     // Add your list is the primary action; connecting comes after it.
