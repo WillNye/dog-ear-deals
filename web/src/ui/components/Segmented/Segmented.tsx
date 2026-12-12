@@ -1,5 +1,6 @@
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { cx } from "../cx";
+import { formatCount } from "../formatCount";
 import styles from "./Segmented.module.css";
 
 export interface SegmentedOption<V extends string = string> {
@@ -40,7 +41,7 @@ export function Segmented<V extends string = string>({
       {options.map((o) => (
         <ToggleGroup.Item key={o.value} value={o.value} className={styles.item}>
           <span className={styles.text}>{o.label}</span>
-          {o.count !== undefined && <i className={styles.count}>{o.count}</i>}
+          {o.count !== undefined && <i className={styles.count}>{formatCount(o.count)}</i>}
         </ToggleGroup.Item>
       ))}
     </ToggleGroup.Root>

@@ -198,6 +198,24 @@ describe("form controls", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("Segmented formats counts with thousands separators", () => {
+    render(
+      <Segmented
+        label="Store"
+        value="all"
+        onValueChange={() => {}}
+        options={[
+          { value: "all", label: "All", count: 1675 },
+          { value: "audible", label: "Audible", count: 1240 },
+          { value: "kobo", label: "Kobo", count: 37 },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("radio", { name: /All/ }).textContent).toBe("All1,675");
+    expect(screen.getByRole("radio", { name: /Audible/ }).textContent).toBe("Audible1,240");
+    expect(screen.getByRole("radio", { name: /Kobo/ }).textContent).toBe("Kobo37");
+  });
+
   it("Stepper steps within bounds", () => {
     function S() {
       const [v, setV] = useState(90);
@@ -256,6 +274,23 @@ describe("form controls", () => {
     fireEvent.keyDown(trigger, { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitemradio", { name: /Ebook/ }));
     expect(onChange).toHaveBeenCalledWith("ebook");
+  });
+  it("FilterMenu formats option counts with thousands separators", async () => {
+    render(
+      <FilterMenu
+        label="Source"
+        value="all"
+        onValueChange={() => {}}
+        options={[
+          { value: "all", label: "All sources", count: 12500 },
+          { value: "x", label: "Goodreads", count: 87 },
+        ]}
+      />,
+    );
+    const trigger = screen.getByRole("button", { name: /Source/ });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    expect((await screen.findByRole("menuitemradio", { name: /All sources/ })).textContent).toContain("12,500");
   });
 });
 

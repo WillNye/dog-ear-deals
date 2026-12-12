@@ -1,17 +1,12 @@
 import { CURRENCY_DIGITS, REGION_INTL_LOCALE } from "../../../core";
 import type { BookKey, DisplayPrice, Money, RegionCode } from "../../../engine/api";
-import type { BookPrice } from "../../components";
+import { formatCount, type BookPrice } from "../../components";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-const count = new Intl.NumberFormat("en");
-
-/** "1,240". */
-export function formatCount(n: number): string {
-  return count.format(n);
-}
+export { formatCount };
 
 /** "1 book", "1,240 books". */
 export function books(n: number): string {

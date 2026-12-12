@@ -11,6 +11,7 @@ export * from "./collection";
 export { Cover, type CoverProps } from "./Cover/Cover";
 export { COVER_PALETTES, coverPaletteIndex } from "./Cover/coverPalette";
 export { cx } from "./cx";
+export { formatCount } from "./formatCount";
 export { DueDateCard, type DueDateCardProps, type DueDateLine } from "./DueDateCard/DueDateCard";
 export { EmptyState, type EmptyStateProps } from "./EmptyState/EmptyState";
 export { SleepyPage } from "./EmptyState/SleepyPage";

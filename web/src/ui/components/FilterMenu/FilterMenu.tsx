@@ -3,6 +3,7 @@ import { Check, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { Chip } from "../Chip/Chip";
 import { cx } from "../cx";
+import { formatCount } from "../formatCount";
 import styles from "./FilterMenu.module.css";
 
 export interface FilterOption {
@@ -82,7 +83,7 @@ export function FilterMenu(props: FilterMenuProps) {
                       {checked && <Check />}
                     </span>
                     <span className={styles.text}>{o.label}</span>
-                    {o.count !== undefined && <span className={styles.count}>{o.count}</span>}
+                    {o.count !== undefined && <span className={styles.count}>{formatCount(o.count)}</span>}
                   </Menu.CheckboxItem>
                 );
               })}
@@ -103,7 +104,7 @@ export function FilterMenu(props: FilterMenuProps) {
                     {props.value === o.value && <Check />}
                   </span>
                   <span className={styles.text}>{o.label}</span>
-                  {o.count !== undefined && <span className={styles.count}>{o.count}</span>}
+                  {o.count !== undefined && <span className={styles.count}>{formatCount(o.count)}</span>}
                 </Menu.RadioItem>
               ))}
             </Menu.RadioGroup>
