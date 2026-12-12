@@ -1,0 +1,261 @@
+/* Stores & connections: one folded card per store (mockup .stc). */
+.relay {
+  margin-bottom: 14px;
+}
+
+.cols {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+
+  .col {
+    gap: 18px;
+  }
+}
+
+.stc {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: 20px;
+  background: var(--surface);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+  overflow: hidden;
+}
+
+.alert {
+  --fc: var(--accent);
+}
+
+.na {
+  background: var(--paper);
+}
+
+.sh {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 22px 12px 14px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.nm {
+  flex: 1;
+  min-width: 0;
+}
+
+.nmTitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  font: 700 18px/1.15 var(--disp);
+  letter-spacing: -0.02em;
+}
+
+.nmSub {
+  display: block;
+  font: 500 12px/1.35 var(--ui);
+  color: var(--muted);
+  margin-top: 5px;
+}
+
+.sh :global(button),
+.sh a {
+  flex: none;
+}
+
+.actionSoft {
+  background: var(--ink-soft);
+}
+
+.srow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  min-height: 54px;
+}
+
+.srow + .srow {
+  border-top: 1px solid var(--hair);
+}
+
+.sn {
+  flex: 1;
+  min-width: 0;
+}
+
+.sn b,
+.sn label {
+  display: block;
+  font: 700 14.5px/1.2 var(--ui);
+  cursor: pointer;
+}
+
+.sn span {
+  display: block;
+  font: 500 12px/1.35 var(--ui);
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.disabled .sn label {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.mem {
+  position: relative;
+  flex-wrap: wrap;
+  padding-left: 74px;
+  min-height: 52px;
+  background: var(--paper);
+}
+
+.mem::before {
+  content: "";
+  position: absolute;
+  left: 38px;
+  top: -2px;
+  width: 14px;
+  height: 24px;
+  border-left: 1.5px solid var(--check-off);
+  border-bottom: 1.5px solid var(--check-off);
+  border-bottom-left-radius: 7px;
+}
+
+.mem .sn b {
+  font: 600 13.5px/1.25 var(--ui);
+  cursor: default;
+}
+
+.memOpen {
+  background: var(--accent-soft);
+}
+
+.memOpen .sn span {
+  color: var(--accent-text-strong);
+  font-weight: 600;
+}
+
+/* Yes / No: a mini segmented control. Nothing is preselected for an unanswered question. */
+.yn {
+  display: inline-flex;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 10px;
+  background: var(--sunk);
+  flex: none;
+}
+
+.yn button {
+  position: relative;
+  height: 32px;
+  min-width: 50px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font: 600 13px/1 var(--ui);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+/* 44px hit area without changing the look. */
+.yn button::before {
+  content: "";
+  position: absolute;
+  inset: -6px -2px;
+}
+
+.yn button[aria-checked="true"] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: 0 1px 2px var(--lift), 0 2px 8px var(--lift);
+}
+
+.memOpen .yn {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px rgba(194, 65, 12, 0.35);
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--hair);
+}
+
+.tip {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--paper);
+  font: 500 12.5px/1.45 var(--ui);
+  color: var(--muted);
+}
+
+.tip b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.tipTag {
+  flex: none;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--paper);
+  font: 800 10px/20px var(--ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tipIcon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-top: 1px;
+  color: var(--text);
+}
+
+.warnTip {
+  background: var(--accent-soft);
+}
+
+.warnTip .tipIcon {
+  color: var(--accent-text);
+}
+
+.howBody p + p {
+  margin-top: 12px;
+}
+
+.howBody p {
+  font: 500 15px/1.5 var(--ui);
+}
+
+.howBody b {
+  font-weight: 700;
+}

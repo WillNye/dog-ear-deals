@@ -1,0 +1,89 @@
+.wrap {
+  max-width: 640px;
+}
+
+.option {
+  min-height: 58px;
+}
+
+.selected {
+  background: var(--paper);
+}
+
+.selected b {
+  font-weight: 700;
+}
+
+.check {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--accent-text);
+  stroke-width: 2.6;
+}
+
+.okIcon {
+  background: var(--mint);
+  color: var(--mint-text);
+}
+
+.noIcon {
+  color: var(--muted);
+}
+
+/* Reasons ("Chirp only sells in the US and Canada.") wrap instead of truncating. */
+.wrapText {
+  white-space: normal !important;
+}
+
+.impact {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: 22px;
+  --fc: var(--accent);
+  padding: 14px 22px 14px 14px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  margin-bottom: 4px;
+}
+
+.impactTitle {
+  display: block;
+  font: 800 18px/1.2 var(--disp);
+  letter-spacing: -0.02em;
+}
+
+.impactLine {
+  margin-top: 6px;
+  font: 500 13px/1.45 var(--ui);
+  color: var(--muted);
+}
+
+.impactList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.impactList li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font: 500 13.5px/1.45 var(--ui);
+  color: var(--muted);
+}
+
+.impactList b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.impactList svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent-text-strong);
+}
