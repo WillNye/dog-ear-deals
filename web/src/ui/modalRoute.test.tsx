@@ -1,9 +1,12 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useEffect } from "react";
 import { MemoryRouter, useLocation, useNavigate, type NavigateFunction } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { useOpenBook } from "./components/bookLink";
+import { encodeBookKey } from "./components/bookLink";
+import { requireInit } from "./engine/notReady";
 import { EngineProvider, type EngineApi } from "./engine/provider";
+import { createSampleEngine } from "./engine/sample";
 import { AppRoutes } from "./routes";
 
 let openBook: ((key: string) => void) | null = null;
@@ -26,10 +29,10 @@ const STUB_ENGINE = {
   init: async () => ({ ready: true, driver: "memory", schemaVersion: 1, proxyDisabled: false, job: null, error: null }),
 } as unknown as EngineApi;
 
-function renderApp(url: string) {
+function renderApp(url: string | { pathname: string; state: unknown }, engine: EngineApi = STUB_ENGINE) {
   render(
     <MemoryRouter initialEntries={[url]}>
-      <EngineProvider engine={STUB_ENGINE}>
+      <EngineProvider engine={engine}>
         <AppRoutes />
         <Probe />
       </EngineProvider>
@@ -79,5 +82,29 @@ describe("book details route", () => {
     renderApp("/book/b9");
     expect(await screen.findByRole("heading", { level: 1, name: "Book details" })).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("after a reload with the sheet open, asks the engine nothing until it has started", async () => {
+    // HashRouter keeps the background location in history.state across a reload, so the sheet renders at once.
+    const sample = createSampleEngine({ storage: null, preset: "onboarded", reset: true });
+    const book = (await sample.wishlist({ sort: "title", dir: "asc", window: { offset: 0, limit: 1 } })).items[0];
+    let open!: () => void;
+    const gate = new Promise<void>((r) => (open = r));
+    const init = sample.init.bind(sample);
+    sample.init = async (o) => {
+      await gate;
+      return init(o);
+    };
+    const { engine, early } = requireInit(sample);
+    renderApp({ pathname: `/book/${encodeBookKey(book)}`, state: { backgroundLocation: { pathname: "/wishlist", search: "", hash: "", state: null, key: "bg" } } }, engine);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(early).toEqual([]);
+    act(() => open());
+    const dialog = await screen.findByRole("dialog", { name: "Book details" });
+    expect(await within(dialog).findByRole("heading", { name: book.title })).toBeTruthy();
+    expect(early).toEqual([]);
+    sample.sample.dispose();
   });
 });

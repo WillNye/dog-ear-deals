@@ -13,6 +13,7 @@ import { RunsScreen } from "./screens/runs";
 import { SettingsScreen } from "./screens/settings";
 import { AppShell, BareShell } from "./shell/AppShell";
 import { BookSheet } from "./shell/BookSheet";
+import { useEngineStart } from "./engine/start";
 
 // Dev-only: the constant check lets production builds drop the gallery entirely.
 const Gallery = import.meta.env.DEV ? lazy(() => import("./gallery/Gallery")) : null;
@@ -62,12 +63,23 @@ export function AppRoutes() {
             <Route path="*" element={<HomeRedirect />} />
           </Route>
         </Routes>
-        {background && (
-          <Routes>
-            <Route path="/book/:key" element={<BookSheet />} />
-          </Routes>
-        )}
+        {background && <SheetRoutes />}
       </ToastProvider>
     </NavTypeContext.Provider>
+  );
+}
+
+/**
+ * The sheets over a background screen. They render beside the shell, not inside its EngineStart, so they wait for the
+ * engine here: after a reload with a sheet open (the background location survives in history.state), the sheet must
+ * not ask the engine anything before init has finished. The shell underneath shows the start splash meanwhile.
+ */
+function SheetRoutes() {
+  const started = useEngineStart().status === "ready";
+  if (!started) return null;
+  return (
+    <Routes>
+      <Route path="/book/:key" element={<BookSheet />} />
+    </Routes>
   );
 }
