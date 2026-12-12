@@ -384,7 +384,8 @@ describe("connect", () => {
       getSettings: async () => settings({ trackedRetailers: ["kobo_ebook", "kobo_audiobook"] }),
     });
     renderAt("/setup/connect?connect=kobo", { engine });
-    expect(await screen.findByText("That code expired before Kobo heard back.")).toBeTruthy();
+    // The sheet's clock ticks once a second, so "expired" can take up to a second to show.
+    expect(await screen.findByText("That code expired before Kobo heard back.", {}, SLOW)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Get a new code" }));
     await waitFor(() => expect(koboBegin).toHaveBeenCalledTimes(2));
   });
