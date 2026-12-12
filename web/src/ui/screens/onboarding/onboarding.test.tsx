@@ -656,6 +656,49 @@ describe("first check", () => {
     expect(screen.getByText("The 3 deals found so far are saved.")).toBeTruthy();
   });
 
+  it("skips a tracked store that isn't connected instead of failing to start, and says so", async () => {
+    let listener: ((e: EngineEvent) => void) | null = null;
+    const startCheck = vi.fn(async () => ({ ok: true as const, jobId: "j1" }));
+    const engine = fakeEngine({
+      subscribe: async (l: (e: EngineEvent) => void) => {
+        listener = l;
+        return 1;
+      },
+      getRunGate: async (): Promise<RunGate> => ({
+        state: "ready", nextCheckAt: null, lastSucceededAt: null,
+        retailers: [
+          { retailer: "librofm", provider: "librofm", tracked: true, status: "ready" },
+          { retailer: "kobo_ebook", provider: "kobo", tracked: true, status: "not_connected" },
+          { retailer: "kobo_audiobook", provider: "kobo", tracked: false, status: "not_connected" },
+        ],
+      }),
+      startCheck,
+      getJob: async () =>
+        job({
+          retailers: [
+            { retailer: "librofm", phase: "prices", done: 4, total: 189, deals: 0, note: null },
+            { retailer: "kobo_ebook", phase: "skipped", done: 0, total: null, deals: 0, note: null },
+          ],
+        }),
+      tbrTotals: async () => ({ tbr: 189, multiList: 0, muted: 0 }),
+    });
+    render(
+      <EngineProvider engine={engine}>
+        <ToastProvider>
+          <MemoryRouter initialEntries={[{ pathname: "/setup/check", state: { start: true } }]}>
+            <Routes>
+              <Route path="/setup/*" element={<OnboardingScreen />} />
+            </Routes>
+          </MemoryRouter>
+        </ToastProvider>
+      </EngineProvider>,
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: /Checking your TBR/ })).toBeTruthy();
+    expect(startCheck).toHaveBeenCalledWith({ skip: ["kobo_ebook"] });
+    expect(await screen.findByText("Kobo isn’t connected, so we skipped it.")).toBeTruthy();
+    expect(listener).not.toBeNull();
+  });
+
   it("shows a loading state, then an error card if the engine fails", async () => {
     const engine = fakeEngine({ getSettings: () => Promise.reject(new Error("boom")) });
     renderAt("/setup/check", { engine });

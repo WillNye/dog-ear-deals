@@ -1,14 +1,16 @@
 import { Loader2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import type { DealCard, JobSnapshot, RunGate, Settings } from "../../../engine/api";
-import { Button, Skeleton, Stamp, cx, useIsDesktop, formatCount, useNow } from "../../components";
+import type { DealCard, JobSnapshot, RetailerReadiness, RunGate, Settings } from "../../../engine/api";
+import { Button, Skeleton, Stamp, cx, useIsDesktop, formatCount, useNow, useToast } from "../../components";
+import { needsConnection, refusalMessage, withUnconnected } from "../../engine/checks";
 import { useEngine } from "../../engine/provider";
 import { useEngineEvents } from "../../engine/events";
 import styles from "./Check.module.css";
 import { CheckEnding } from "./CheckEnding";
 import { StatusIcon } from "./StatusIcon";
 import { DealRow } from "./DealRow";
+import { SkippedForConnection } from "./SkippedForConnection";
 import { formatClock } from "./format";
 import { Frame, Hl } from "./Frame";
 import { Announcer, useAnnounce } from "./announce";
@@ -22,6 +24,8 @@ type View =
   | { kind: "error" };
 
 const FINISHED: ReadonlySet<JobSnapshot["status"]> = new Set(["succeeded", "failed", "cancelled"]);
+/** The refusals FirstCheck has an ending for; any other answer ends on the error card. */
+const BLOCKED: ReadonlySet<string> = new Set(["cooldown", "paused", "nothing_to_check"]);
 const MOMENT_MS = 5000;
 
 /**
@@ -40,7 +44,10 @@ function FirstCheckScreen() {
   const engine = useEngine();
   const navigate = useNavigate();
   const location = useLocation();
+  const toast = useToast();
   const [view, setView] = useState<View>({ kind: "loading" });
+  /** Tracked stores that need a connection: the check skips them this time (the reader chose Later for them). */
+  const [unconnected, setUnconnected] = useState<RetailerReadiness[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [deals, setDeals] = useState<DealCard[]>([]);
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
@@ -57,14 +64,20 @@ function FirstCheckScreen() {
         const [s, gate] = await Promise.all([engine.getSettings(), engine.getRunGate()]);
         setSettings(s);
         setFirstRun(gate.lastSucceededAt === null);
+        setUnconnected(needsConnection(gate));
         if (start) {
-          const r = await engine.startCheck({ skip });
+          // Stores the reader left for later are skipped this time, never refused over (the engine would refuse).
+          const r = await engine.startCheck({ skip: withUnconnected(skip, gate) });
           if (r.ok) jobId.current = r.jobId;
           else if (r.reason !== "busy") {
             const last = await engine.getJob();
-            // A check that just finished (cooldown) still shows its ending; otherwise explain why nothing ran.
-            if (last && r.reason === "cooldown") setView({ kind: "job", job: last });
-            else setView({ kind: "blocked", gate: { ...gate, state: r.reason } });
+            // A check that just finished (cooldown) still shows its ending, with the engine's answer on top (a retry
+            // it didn't take); otherwise explain why nothing ran.
+            if (last && r.reason === "cooldown") {
+              setView({ kind: "job", job: last });
+              if (skip.length) toast.show(refusalMessage(r, gate, Date.now(), (to) => navigate(to)));
+            } else if (BLOCKED.has(r.reason)) setView({ kind: "blocked", gate: { ...gate, state: r.reason } });
+            else setView({ kind: "error" });
             return;
           }
         }
@@ -78,7 +91,7 @@ function FirstCheckScreen() {
         setView({ kind: "error" });
       }
     },
-    [engine, navigate],
+    [engine, navigate, toast],
   );
 
   const wantStart = !!(location.state as { start?: boolean } | null)?.start;
@@ -157,19 +170,21 @@ function FirstCheckScreen() {
       deals={deals}
       fresh={fresh}
       firstDealAt={firstRun ? firstDealAt : null}
+      unconnected={unconnected}
       onCancel={() => void engine.cancelJob()}
     />
   );
 }
 
 function Running({
-  job, settings, deals, fresh, firstDealAt, onCancel,
+  job, settings, deals, fresh, firstDealAt, unconnected, onCancel,
 }: {
   job: JobSnapshot;
   settings: Settings;
   deals: DealCard[];
   fresh: ReadonlySet<string>;
   firstDealAt: number | null;
+  unconnected: readonly RetailerReadiness[];
   onCancel: () => void;
 }) {
   const now = useNow(1000);
@@ -293,6 +308,8 @@ function Running({
           {elapsed}
         </em>
       </p>
+      {/* No Connect link mid-check: leaving this screen would pause it. The ending offers one. */}
+      <SkippedForConnection job={job} needs={unconnected} />
       <div className={cx(styles.cols, desktop && styles.colsDesk)}>
         <div className={styles.runWrap}>
           <section className={styles.runc} aria-label="Progress by store">

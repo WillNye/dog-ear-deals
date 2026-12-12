@@ -65,6 +65,25 @@ describe("RunStatusProvider and the run panel", () => {
     await waitFor(() => expect(engine.startCheck).toHaveBeenCalledWith({ skip: ["kobo_ebook", "kobo_audiobook"] }));
   });
 
+  it("never starts with a store left needing a connection: one not skipped by hand is skipped anyway", async () => {
+    const { engine } = fakeRunEngine({
+      getRunGate: vi.fn(async () =>
+        gate({
+          retailers: [
+            { retailer: "librofm", provider: "librofm", tracked: true, status: "not_connected" },
+            { retailer: "audible", provider: "amazon", tracked: true, status: "ready" },
+          ],
+        }),
+      ),
+    });
+    renderWith(engine);
+    fireEvent.click(await screen.findByRole("button", { name: "Ready to check" }));
+    const dialog = await screen.findByRole("dialog", { name: "Check for deals" });
+    expect(within(dialog).getByText("Libro.fm isn’t connected")).toBeTruthy();
+    fireEvent.click(within(dialog).getAllByRole("button", { name: "Check for deals" }).at(-1)!);
+    await waitFor(() => expect(engine.startCheck).toHaveBeenCalledWith({ skip: ["librofm"] }));
+  });
+
   it("streams progress per store, counts deals that arrive before their snapshot, and cancels", async () => {
     const { engine, emit, listeners } = fakeRunEngine();
     await renderLive(engine, listeners);

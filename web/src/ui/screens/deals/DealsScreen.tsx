@@ -417,7 +417,7 @@ export function DealsScreen() {
       )}
 
       {setupDone && <InstallNudgeCard className={styles.nudge} />}
-      <RunWarnings />
+      <RunWarnings gate={gate} />
 
       {ctx.data ? (
         <BookCollection<DealCard>

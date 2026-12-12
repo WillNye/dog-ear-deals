@@ -1,14 +1,18 @@
 import { RefreshCw, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button, ErrorCard } from "../../components";
-import { runWarning, useStartCheck } from "../../engine/checks";
+import type { RunGate } from "../../../engine/api";
+import { canRetry, runWarning, useStartCheck } from "../../engine/checks";
 import { useEngine } from "../../engine/provider";
 import { useRunJob, useRunStatus } from "../../shell/RunStatusContext";
 import styles from "./DealsScreen.module.css";
 import { useDismissedWarnings } from "./liveDeals";
 
-/** After a check that left stores out: "Kobo didn’t answer this time." with Retry Kobo and Details. Dismissible per check. */
-export function RunWarnings() {
+/**
+ * After a check that left stores out: "Kobo didn’t answer this time." with Retry Kobo and Details. Dismissible per
+ * check. Retry shows exactly when the run panel shows it (canRetry), and goes through the same useStartCheck.
+ */
+export function RunWarnings({ gate }: { gate: RunGate | null }) {
   const engine = useEngine();
   const job = useRunJob();
   const navigate = useNavigate();
@@ -23,7 +27,7 @@ export function RunWarnings() {
         title={warning.title}
         actions={
           <>
-            {warning.retry && (
+            {warning.retry && canRetry(gate) && (
               <Button variant="primary" size="sm" icon={<RefreshCw aria-hidden="true" />} onClick={() => void startCheck(warning.retry ?? [])}>
                 {warning.retryLabel}
               </Button>

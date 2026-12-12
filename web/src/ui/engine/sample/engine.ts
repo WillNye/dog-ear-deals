@@ -229,6 +229,14 @@ export function createSampleEngine(opts: SampleEngineOptions = {}): SampleEngine
     return { state: "ready", nextCheckAt: null, ...base };
   };
 
+  /** True when the stores a check with `skip` would price all failed in the last successful check. */
+  const retriesFailedOnly = (g: RunGate, skip: readonly RetailerCode[]): boolean => {
+    const last = V.lastSucceeded(state)?.summary;
+    if (!last || !skip.length) return false;
+    const priced = g.retailers.filter((r) => r.tracked && !skip.includes(r.retailer) && (r.status === "ready" || r.status === "anonymous"));
+    return priced.length > 0 && priced.every((r) => last.retailers[r.retailer]?.status === "failed");
+  };
+
   const connectionView = (p: ProviderCode): ConnectionView => {
     const c = state.connections[p];
     const t = now();
@@ -910,7 +918,8 @@ export function createSampleEngine(opts: SampleEngineOptions = {}): SampleEngine
     },
     async startCheck(o): Promise<StartResult> {
       const g = gate(o.skip);
-      if (g.state !== "ready") return { ok: false, reason: g.state };
+      // Like the real engine: a retry of only the stores that failed in the last check may run during the cooldown.
+      if (g.state !== "ready" && !(g.state === "cooldown" && retriesFailedOnly(g, o.skip))) return { ok: false, reason: g.state };
       const t = now();
       const run: Run = { id: state.nextRunId++, startedAt: t, updatedAt: t, finishedAt: null, status: "running", error: null, summary: null, resume: null };
       state.runs.push(run);

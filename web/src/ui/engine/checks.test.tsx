@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import type { EngineApi, JobSnapshot, RetailerProgress, RunGate } from "../../engine/api";
 import { ToastProvider } from "../components";
-import { countdown, gateMessage, retailersDone, runWarning, useStartCheck } from "./checks";
+import { canRetry, countdown, gateMessage, retailersDone, runWarning, useStartCheck } from "./checks";
 import { EngineProvider } from "./provider";
 
 const r = (retailer: RetailerProgress["retailer"], phase: RetailerProgress["phase"]): RetailerProgress => ({
@@ -68,6 +68,22 @@ describe("run warning", () => {
   });
 });
 
+function At() {
+  const l = useLocation();
+  return <span data-testid="at">{l.pathname + l.search}</span>;
+}
+
+describe("retry", () => {
+  it("is offered when the engine may take it: ready, or cooling down (a retry of failed stores)", () => {
+    expect(canRetry(gate("ready"))).toBe(true);
+    expect(canRetry(gate("cooldown", 1))).toBe(true);
+    expect(canRetry(gate("busy"))).toBe(false);
+    expect(canRetry(gate("paused"))).toBe(false);
+    expect(canRetry(gate("nothing_to_check"))).toBe(false);
+    expect(canRetry(null)).toBe(false);
+  });
+});
+
 describe("useStartCheck", () => {
   function Start({ skip }: { skip?: RetailerProgress["retailer"][] }) {
     const start = useStartCheck();
@@ -79,6 +95,7 @@ describe("useStartCheck", () => {
         <MemoryRouter>
           <ToastProvider>
             <Start skip={skip} />
+            <At />
           </ToastProvider>
         </MemoryRouter>
       </EngineProvider>,
@@ -91,12 +108,50 @@ describe("useStartCheck", () => {
     await waitFor(() => expect(startCheck).toHaveBeenCalledWith({ skip: ["kindle"] }));
   });
 
-  it("says why instead of starting during the cooldown", async () => {
-    const startCheck = vi.fn();
-    renderWith({ getRunGate: async () => gate("cooldown", Date.now() + 42 * 60_000), startCheck });
+  it("asks the engine instead of blocking on the gate, and shows the engine's answer", async () => {
+    // A retry of failed stores may be allowed during the cooldown: only the engine knows, so it is always asked.
+    const startCheck = vi.fn(async () => ({ ok: false as const, reason: "cooldown" as const }));
+    renderWith({ getRunGate: async () => gate("cooldown", Date.now() + 42 * 60_000), startCheck }, ["kindle"]);
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(await screen.findByText("Next check available in 42m.")).toBeTruthy();
-    expect(startCheck).not.toHaveBeenCalled();
+    expect(startCheck).toHaveBeenCalledWith({ skip: ["kindle"] });
+  });
+
+  it("starts during the cooldown when the engine takes the retry", async () => {
+    const startCheck = vi.fn(async () => ({ ok: true as const, jobId: "j" }));
+    renderWith({ getRunGate: async () => gate("cooldown", Date.now() + 42 * 60_000), startCheck }, ["kindle"]);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await waitFor(() => expect(startCheck).toHaveBeenCalledWith({ skip: ["kindle"] }));
+    expect(screen.queryByText(/Next check/)).toBeNull();
+  });
+
+  it("skips tracked stores that need a connection, says which, and links straight to connecting it", async () => {
+    const startCheck = vi.fn(async () => ({ ok: true as const, jobId: "j" }));
+    const g: RunGate = {
+      ...gate("ready"),
+      retailers: [
+        { retailer: "audible", provider: "amazon", tracked: true, status: "ready" },
+        { retailer: "kobo_ebook", provider: "kobo", tracked: true, status: "not_connected" },
+        { retailer: "kobo_audiobook", provider: "kobo", tracked: true, status: "not_connected" },
+        { retailer: "librofm", provider: "librofm", tracked: false, status: "not_connected" },
+        { retailer: "chirp", provider: "chirp", tracked: true, status: "anonymous" },
+      ],
+    };
+    renderWith({ getRunGate: async () => g, startCheck });
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(await screen.findByText("Kobo isn’t connected, so we skipped it.")).toBeTruthy();
+    expect(startCheck).toHaveBeenCalledWith({ skip: ["kobo_ebook", "kobo_audiobook"] });
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(screen.getByTestId("at").textContent).toBe("/settings/stores?connect=kobo"));
+  });
+
+  it("says a store's sign-in expired, and that nothing could be checked when it was the only one", async () => {
+    const g: RunGate = { ...gate("ready"), retailers: [{ retailer: "audible", provider: "amazon", tracked: true, status: "expired" }] };
+    const startCheck = vi.fn(async () => ({ ok: false as const, reason: "nothing_to_check" as const }));
+    renderWith({ getRunGate: async () => g, startCheck });
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(await screen.findByText("Amazon’s sign-in expired, so there’s nothing to check yet.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reconnect" })).toBeTruthy();
   });
 
   it("says so when the engine can't be asked", async () => {

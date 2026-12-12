@@ -13,7 +13,9 @@ import { clock, duration, firstOfNextMonth, runWhen } from "./format";
 import { RetailerRow, stepsFor, WarningList } from "./RunParts";
 import styles from "./Runs.module.css";
 import { FINISHED_PHASES, type JobState } from "./runState";
-import { countdown, gateMessage, retailersDone, runWarning, START_FAILED, useStartCheck } from "../../engine/checks";
+import {
+  canRetry, countdown, refusalMessage, retailersDone, runWarning, START_FAILED, useStartCheck, withUnconnected,
+} from "../../engine/checks";
 
 export interface RunPanelProps {
   open: boolean;
@@ -63,7 +65,7 @@ export function RunPanel({ open, onOpenChange, jobs, deals, gate, paused, announ
     job: mode === "live" || mode === "finished" ? job : null,
     deals,
     resumed: !!job && jobs.resumed.includes(job.id),
-    canRetry: gate?.state === "ready",
+    canRetry: canRetry(gate),
     onClose: close,
   });
   const idleView = useIdleView({ open: open && mode === "idle", gate, onClose: close });
@@ -121,7 +123,7 @@ function useJobView({
   job: JobSnapshot | null;
   deals: { total: number; fresh: number };
   resumed: boolean;
-  /** The gate would let a check start now (Retry is offered only then; otherwise the next check retries). */
+  /** The engine may take a retry now (canRetry: Retry is offered only then; otherwise the next check retries). */
   canRetry: boolean;
   onClose: () => void;
 }): View | null {
@@ -397,7 +399,7 @@ function useIdleView({ open, gate, onClose }: { open: boolean; gate: RunGate | n
         )}
         {prompts.length > 0 && (
           <p className={styles.note} style={{ background: "none", padding: "8px 2px 0", marginTop: 0 }}>
-            Skipping never untracks the store.
+            A store that isn’t connected is skipped this time. Skipping never untracks it.
           </p>
         )}
         {anonymous.some((r) => r.provider === "chirp") && (
@@ -426,12 +428,14 @@ function useIdleView({ open, gate, onClose }: { open: boolean; gate: RunGate | n
         onClick={() => {
           setStarting(true);
           setStartError(null);
+          // A store that still needs a connection is skipped this time, as the cards above say, whether or not
+          // "Skip this time" was tapped: the engine never starts a check while one is left unanswered.
           engine
-            .startCheck({ skip: skipRetailers })
+            .startCheck({ skip: withUnconnected(skipRetailers, gate) })
             .then((r) => {
               if (r.ok) setSkip([]);
               // The same words as Deals' toast ("Next check available in 3h 12m.").
-              else setStartError(gateMessage({ ...gate, state: r.reason }, Date.now(), () => go("/settings/lists"))?.message ?? START_FAILED);
+              else setStartError(refusalMessage(r, gate, Date.now(), go).message);
             })
             .catch(() => setStartError(START_FAILED))
             .finally(() => setStarting(false));

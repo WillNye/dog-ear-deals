@@ -5,6 +5,7 @@ import type { CurrencyCode, DealCard, JobSnapshot, Money, RetailerCode, RunGate,
 import {
   Button, Cover, ErrorCard, Sheet, Skeleton, cx, formatMoney, fromMajor, majorUnits, formatCount, useNow, listJoin,
 } from "../../components";
+import { canRetry, needsConnection } from "../../engine/checks";
 import { useEngine } from "../../engine/provider";
 import styles from "./Check.module.css";
 import { CriteriaSentence } from "./CriteriaSentence";
@@ -18,6 +19,7 @@ import { InstallNudgeCard } from "./InstallNudge";
 import { NothingToCheck } from "./NothingToCheck";
 import { Cta } from "./parts";
 import { SKIP_LABEL, storeResults, type StoreResult } from "./progress";
+import { SkippedForConnection } from "./SkippedForConnection";
 
 export type CheckEndingProps =
   | { kind: "job"; job: JobSnapshot; settings: Settings; liveDeals: DealCard[]; onRetry: (skip?: RetailerCode[]) => void }
@@ -196,10 +198,11 @@ function JobEnding({ job, settings, liveDeals, onRetry }: Extract<CheckEndingPro
       failed={failed}
       checked={checked}
       total={counted.length}
-      canRetry={gate.data.state === "ready"}
+      canRetry={canRetry(gate.data)}
       onRetry={() => onRetry(retrySkip(failed))}
     />
   );
+  const skippedNote = <SkippedForConnection job={job} needs={needsConnection(gate.data)} connect />;
   const busyNote = busy.map((b) => (
     <p key={b.store} className={styles.soft}>
       <Info aria-hidden="true" />
@@ -260,6 +263,7 @@ function JobEnding({ job, settings, liveDeals, onRetry }: Extract<CheckEndingPro
         </p>
         {failCard}
         {busyNote}
+        {skippedNote}
         <Results results={results} bestAt={bestByStore(items)} />
       </Frame>
     );
@@ -301,6 +305,7 @@ function JobEnding({ job, settings, liveDeals, onRetry }: Extract<CheckEndingPro
       </dl>
       {failCard}
       {busyNote}
+      {skippedNote}
       {nextAt && (
         <div className={styles.nextWrap}>
           <div className={styles.nextc}>

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { MemoryRouter, NavigationType } from "react-router-dom";
 import { configure } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BookDetail, DealsPage, DealsQuery } from "../../../engine/api";
+import type { BookDetail, DealsPage, DealsQuery, JobSnapshot } from "../../../engine/api";
 import { createSampleEngine } from "../../engine/sample";
 import { DealsScreen } from "./DealsScreen";
 import { clearCollectionCache, encodeBookKey, NavTypeContext, ToastProvider } from "../../components";
@@ -248,7 +248,30 @@ describe("DealsScreen states", () => {
     await findCard("Book 001");
     fireEvent.click(screen.getByRole("button", { name: "Check for deals" }));
     expect(await screen.findByText(/Next check available in 3h 1\dm\./)).toBeTruthy();
-    expect(start).not.toHaveBeenCalled();
+    // The engine was asked: it has the last word.
+    expect(start).toHaveBeenCalledWith({ skip: [] });
+  });
+
+  it("Check for deals skips a tracked store that isn't connected, and says so with a Connect", async () => {
+    const engine = fakeEngine({
+      all: [card(1)],
+      latest: [card(1)],
+      gate: {
+        state: "ready",
+        retailers: [
+          { retailer: "kindle", provider: "amazon", tracked: true, status: "ready" },
+          { retailer: "kobo_ebook", provider: "kobo", tracked: true, status: "not_connected" },
+        ],
+      },
+    });
+    const start = vi.spyOn(engine, "startCheck");
+    renderWith(<DealsScreen />, engine);
+    await findCard("Book 001");
+    fireEvent.click(screen.getByRole("button", { name: "Check for deals" }));
+    expect(await screen.findByText("Kobo isn’t connected, so we skipped it.")).toBeTruthy();
+    expect(start).toHaveBeenCalledWith({ skip: ["kobo_ebook"] });
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(lastUrl()).toBe("/settings/stores?connect=kobo"));
   });
 
   it("Check for deals starts a check when the gate is ready", async () => {
@@ -339,6 +362,34 @@ describe("DealsScreen states", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: "Retry Kobo" }));
     await waitFor(() => expect(start).toHaveBeenCalledWith({ skip: ["kindle", "audible"] }));
+  });
+
+  const koboFailed = (id: string): JobSnapshot => ({
+    id, kind: "check", runId: 5, startedAt: Date.now(), status: "succeeded", warnings: [], dealsFound: 0, summary: null,
+    retailers: [
+      { retailer: "kindle", phase: "done", done: 1, total: 1, deals: 0, note: null },
+      { retailer: "kobo_ebook", phase: "failed", done: 0, total: 1, deals: 0, note: null },
+    ],
+  });
+
+  it("offers Retry exactly when the run panel does: not while checks are paused", async () => {
+    const engine = fakeEngine({ all: [card(1)], latest: [card(1)], gate: { state: "paused" } });
+    renderWith(<DealsScreen />, engine);
+    await findCard("Book 001");
+    act(() => engine.emit({ type: "job", job: koboFailed("j4") }));
+    expect(await screen.findByText("Kobo didn’t answer this time.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Retry Kobo" })).toBeNull();
+  });
+
+  it("Retry during the cooldown asks the engine and shows its answer", async () => {
+    const engine = fakeEngine({ all: [card(1)], latest: [card(1)] });
+    const start = vi.spyOn(engine, "startCheck");
+    renderWith(<DealsScreen />, engine);
+    await findCard("Book 001");
+    act(() => engine.emit({ type: "job", job: koboFailed("j5") }));
+    fireEvent.click(await screen.findByRole("button", { name: "Retry Kobo" }));
+    await waitFor(() => expect(start).toHaveBeenCalledWith({ skip: ["kindle"] }));
+    expect(await screen.findByText(/Next check available in 3h 1\dm\./)).toBeTruthy();
   });
 
   it("opens a deal from the URL directly (reload) and shows when it has ended", async () => {

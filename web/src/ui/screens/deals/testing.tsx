@@ -116,7 +116,11 @@ export function fakeEngine(opts: {
       state: "cooldown", nextCheckAt: madeAt + 3 * 3_600_000 + 12 * 60_000, lastSucceededAt: madeAt - 2 * 3_600_000 - 60_000,
       retailers: [], ...opts.gate,
     }),
-    startCheck: async () => ({ ok: true as const, jobId: "j1" }),
+    // Like the engine: starts only when the gate is ready (tests override it to take a retry during the cooldown).
+    startCheck: async () => {
+      const state = opts.gate?.state ?? "cooldown";
+      return state === "ready" ? { ok: true as const, jobId: "j1" } : { ok: false as const, reason: state };
+    },
     tbrTotals: async () => ({ tbr: 64, multiList: 0, muted: 0 }),
     deals: (q: DealsQuery) => {
       calls.push(q);

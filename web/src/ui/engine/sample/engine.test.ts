@@ -196,6 +196,25 @@ describe("runs", () => {
     expect(final.summary?.retailers.kindle?.status).toBe("partial");
   });
 
+  it("takes a retry of only the stores that failed during the cooldown, like the real engine", async () => {
+    const { e, events } = await make({ preset: "onboarded", cooldown: false, runOutcome: "warning" });
+    e.sample.setConnectionState("kobo", "connected");
+    await e.startCheck({ skip: [] });
+    const first = await waitFor(() => finished(events));
+    e.sample.setCooldown(true);
+    e.sample.setRunOutcome("ok");
+    expect((await e.getRunGate()).state).toBe("cooldown");
+    // A whole new check waits for the cooldown; so does a retry that includes a store that answered.
+    expect(await e.startCheck({ skip: [] })).toEqual({ ok: false, reason: "cooldown" });
+    const failed = first.retailers.filter((r) => r.phase === "failed").map((r) => r.retailer);
+    const others = first.retailers.filter((r) => r.phase !== "failed").map((r) => r.retailer);
+    expect(await e.startCheck({ skip: others.slice(1) })).toEqual({ ok: false, reason: "cooldown" });
+    const retry = await e.startCheck({ skip: others });
+    expect(retry.ok).toBe(true);
+    const done = await waitFor(() => jobs(events).find((j) => j.id === (retry as { jobId: string }).jobId && j.status === "succeeded"));
+    expect(done.retailers.filter((r) => r.phase !== "skipped").map((r) => r.retailer)).toEqual(failed);
+  });
+
   it("can fail a check", async () => {
     const { e, events } = await make({ preset: "onboarded", cooldown: false, runOutcome: "failed" });
     await e.startCheck({ skip: [] });

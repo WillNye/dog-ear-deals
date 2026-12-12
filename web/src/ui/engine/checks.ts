@@ -5,9 +5,10 @@
  */
 import { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import type { JobSnapshot, RetailerCode, RunGate } from "../../engine/api";
+import { PROVIDER_LABEL } from "../../core";
+import type { JobSnapshot, ProviderCode, RetailerCode, RetailerReadiness, RunGate, StartResult } from "../../engine/api";
 import { listJoin, storeName, useToast, type ToastOptions } from "../components";
-import { isJobActive } from "./events";
+import { ask, isJobActive } from "./events";
 import { useEngine } from "./provider";
 
 const MINUTE = 60_000;
@@ -58,8 +59,71 @@ export function gateMessage(gate: RunGate, now: number, addBooks: () => void): T
 export const START_FAILED = "We couldn’t start a check. Try again in a moment.";
 
 /**
- * Starts a check, or explains (as a toast) why it can't start. Resolves when the engine has answered. `skip` leaves
- * stores out this time (Retry Kobo skips every other store).
+ * Whether to offer Retry for stores that didn't answer. The engine has the last word (a retry of only the failed
+ * stores is allowed during the cooldown), so Retry shows whenever the gate could take it, and the answer is shown.
+ */
+export function canRetry(gate: RunGate | null): boolean {
+  return gate?.state === "ready" || gate?.state === "cooldown";
+}
+
+/** Tracked stores the engine can't price until they're connected (never connected, or the sign-in expired). */
+export function needsConnection(gate: RunGate | null): RetailerReadiness[] {
+  return (gate?.retailers ?? []).filter((r) => r.tracked && (r.status === "not_connected" || r.status === "expired"));
+}
+
+/** `skip` plus every store that needs a connection: a check skips those this time (it never untracks them). */
+export function withUnconnected(skip: readonly RetailerCode[], gate: RunGate | null): RetailerCode[] {
+  return [...new Set([...skip, ...needsConnection(gate).map((r) => r.retailer)])];
+}
+
+/** Where connecting `providers` starts: the store's own sign-in sheet when there is one, else the stores page. */
+export function connectPath(providers: readonly ProviderCode[]): string {
+  return providers.length === 1 ? `/settings/stores?connect=${providers[0]}` : "/settings/stores";
+}
+
+/**
+ * Which stores a check left out because they need a connection, in words: "Kobo isn’t connected, so we skipped it."
+ * With `nothingLeft`, nothing else could be checked: "…so there’s nothing to check yet."
+ */
+export function skippedForConnection(needs: readonly RetailerReadiness[], nothingLeft = false): { message: string; action: string; providers: ProviderCode[] } | null {
+  const providers = [...new Set(needs.map((r) => r.provider))];
+  if (!providers.length) return null;
+  const expired = needs.every((r) => r.status === "expired");
+  const end = nothingLeft ? "there’s nothing to check yet." : providers.length === 1 ? "we skipped it." : "we skipped them.";
+  const names = listJoin(providers.map((p) => PROVIDER_LABEL[p]));
+  let message: string;
+  if (providers.length === 1) message = expired ? `${names}’s sign-in expired, so ${end}` : `${names} isn’t connected, so ${end}`;
+  else message = expired ? `The sign-ins for ${names} expired, so ${end}` : `${names} aren’t connected, so ${end}`;
+  return { message, action: expired ? "Reconnect" : "Connect", providers };
+}
+
+/**
+ * Why the engine refused to start a check, as a toast. The refusal's reason is the engine's answer; the gate only
+ * adds the details (when the cooldown ends). Never null: an answer the UI has no words for gets START_FAILED.
+ */
+export function refusalMessage(
+  res: Extract<StartResult, { ok: false }>,
+  gate: RunGate | null,
+  now: number,
+  go: (to: string) => void,
+): ToastOptions {
+  const reason = res.reason as string;
+  const base: RunGate = gate ?? { state: "ready", nextCheckAt: null, lastSucceededAt: null, retailers: [] };
+  if (reason === "nothing_to_check" || reason === "needs_connection") {
+    const said = skippedForConnection(needsConnection(gate), true);
+    if (said) return { message: said.message, tone: "warn", action: { label: said.action, onAction: () => go(connectPath(said.providers)) } };
+  }
+  if (reason === "cooldown" || reason === "paused" || reason === "busy" || reason === "nothing_to_check") {
+    const msg = gateMessage({ ...base, state: reason }, now, () => go("/settings/lists"));
+    if (msg) return msg;
+  }
+  return { message: START_FAILED, tone: "warn" };
+}
+
+/**
+ * Starts a check, or shows (as a toast) the engine's answer when it won't start. It never blocks on the gate first:
+ * the engine decides. Stores that need a connection are skipped this time, and the toast says which. `skip` leaves
+ * more stores out (Retry Kobo skips every other store). Resolves when the engine has answered.
  */
 export function useStartCheck(): (skip?: RetailerCode[]) => Promise<void> {
   const engine = useEngine();
@@ -67,19 +131,16 @@ export function useStartCheck(): (skip?: RetailerCode[]) => Promise<void> {
   const navigate = useNavigate();
   return useCallback(
     async (skip: RetailerCode[] = []) => {
-      const addBooks = () => navigate("/settings/lists");
+      // The gate only says who needs a connection; if it can't be read, the engine still gets asked.
+      const gate = await ask(() => engine.getRunGate()).catch(() => null);
       try {
-        const gate = await engine.getRunGate();
-        const why = gateMessage(gate, Date.now(), addBooks);
-        if (why) {
-          toast.show(why);
+        const res = await ask(() => engine.startCheck({ skip: withUnconnected(skip, gate) }));
+        if (!res.ok) {
+          toast.show(refusalMessage(res, gate, Date.now(), (to) => navigate(to)));
           return;
         }
-        const res = await engine.startCheck({ skip });
-        if (!res.ok) {
-          const msg = gateMessage({ ...gate, state: res.reason }, Date.now(), addBooks);
-          if (msg) toast.show(msg);
-        }
+        const said = skippedForConnection(needsConnection(gate).filter((r) => !skip.includes(r.retailer)));
+        if (said) toast.show({ message: said.message, action: { label: said.action, onAction: () => navigate(connectPath(said.providers)) } });
       } catch {
         toast.show({ message: START_FAILED, tone: "warn" });
       }
