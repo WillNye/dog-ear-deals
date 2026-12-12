@@ -1,12 +1,15 @@
 import { Route, Routes } from "react-router-dom";
-import { StubScreen } from "../StubScreen";
+import { ListDetail } from "./ListDetail";
+import { ListsPage } from "./ListsPage";
 
-/** Mounted at /settings/lists/* ("Your lists"; :id is a sub-route). Lane 6 replaces this stub. */
+export { wishlistHref } from "./apps";
+
+/** Mounted at /settings/lists/* ("Your lists"); :id is one list's details. */
 export function ListsScreen() {
   return (
     <Routes>
-      <Route index element={<StubScreen title="Your lists" />} />
-      <Route path=":id" element={<StubScreen title="Your lists" />} />
+      <Route index element={<ListsPage />} />
+      <Route path=":id" element={<ListDetail />} />
     </Routes>
   );
 }
