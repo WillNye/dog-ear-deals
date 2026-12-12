@@ -166,11 +166,6 @@
   --cover-w: 64px;
 }
 
-.muted .coverCard,
-.muted .cv {
-  filter: grayscale(0.85) opacity(0.5);
-}
-
 /* ---------- grid ---------- */
 .tile {
   position: relative;

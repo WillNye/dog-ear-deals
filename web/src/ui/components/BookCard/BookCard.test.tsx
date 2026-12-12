@@ -107,4 +107,17 @@ describe("BookCard", () => {
     expect(screen.getByText("$5.95")).toBeTruthy();
     expect(screen.getByText("Ebook")).toBeTruthy();
   });
+
+  it.each(["card", "grid", "list"] as const)("mutes the cover in %s mode only when the book is muted", (mode) => {
+    const { container, rerender } = inRouter(
+      <BookCard mode={mode} muted title="Notes from the Last Ferry" authors="Priya Raman" />,
+    );
+    expect(container.querySelector("[data-palette]")?.getAttribute("data-muted")).toBe("true");
+    rerender(
+      <MemoryRouter initialEntries={["/deals"]}>
+        <BookCard mode={mode} title="Notes from the Last Ferry" authors="Priya Raman" />
+      </MemoryRouter>,
+    );
+    expect(container.querySelector("[data-palette]")?.hasAttribute("data-muted")).toBe(false);
+  });
 });

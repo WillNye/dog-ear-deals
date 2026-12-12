@@ -166,3 +166,24 @@
     linear-gradient(#5b6d80, #43515f);
   color: #eef2f5;
 }
+
+/* Muted books (the mockup's .cv.mute): desaturated and faded. Dark mode fades less, so the cover still reads
+   against the dark page. */
+.muted {
+  filter: grayscale(0.85);
+  opacity: 0.5;
+}
+
+:global([data-theme="dark"]) .muted {
+  opacity: 0.62;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .muted {
+    opacity: 0.62;
+  }
+}
+
+:global([data-theme="light"]) .muted {
+  opacity: 0.5;
+}

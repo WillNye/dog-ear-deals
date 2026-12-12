@@ -152,7 +152,7 @@ export function BookCard({
             animateIn && foldStyles.animateIn,
           )}
         >
-          <Cover title={title} author={by} imageUrl={coverUrl} width="100%" className={styles.coverGrid} />
+          <Cover title={title} author={by} imageUrl={coverUrl} width="100%" muted={muted} className={styles.coverGrid} />
           {folded && <span aria-hidden="true" className={cx(foldStyles.flap, styles.flapEl)} />}
         </div>
         {chips}
@@ -171,7 +171,7 @@ export function BookCard({
         className={cx(styles.row, fold !== "none" && styles[fold], muted && styles.muted, className)}
         data-fold={fold}
       >
-        <Cover title={title} author={by} imageUrl={coverUrl} width={44} />
+        <Cover title={title} author={by} imageUrl={coverUrl} width={44} muted={muted} />
         <div className={styles.rowText}>
           {heading}
           <p className={styles.by}>{by}</p>
@@ -193,7 +193,7 @@ export function BookCard({
       data-fold={fold}
     >
       <div className={styles.top}>
-        <Cover title={title} author={by} imageUrl={coverUrl} className={styles.coverCard} />
+        <Cover title={title} author={by} imageUrl={coverUrl} muted={muted} className={styles.coverCard} />
         <div className={styles.info}>
           {chips}
           {heading}

@@ -18,20 +18,23 @@ export interface CoverProps {
    * (aria-hidden). Pass alt to expose the cover as an image.
    */
   alt?: string;
+  /** Muted book: desaturated and faded, like the mockup's `.cv.mute`. */
+  muted?: boolean;
   className?: string;
 }
 
 /** A 2:3 book cover: the image when there is one, otherwise a typographic cover with a palette hashed from the title. */
-export function Cover({ title, author, imageUrl, width, palette, alt, className }: CoverProps) {
+export function Cover({ title, author, imageUrl, width, palette, alt, muted, className }: CoverProps) {
   const [broken, setBroken] = useState(false);
   const style =
     width === undefined
       ? undefined
       : ({ "--cover-w": typeof width === "number" ? `${width}px` : width } as CSSProperties);
   const a11y = alt ? { role: "img", "aria-label": alt } : { "aria-hidden": true };
+  const mutedAttr = muted ? { "data-muted": "true" } : undefined;
   if (imageUrl && !broken) {
     return (
-      <div className={cx(styles.cover, className)} style={style} {...a11y}>
+      <div className={cx(styles.cover, muted && styles.muted, className)} style={style} {...a11y} {...mutedAttr}>
         <img
           className={styles.img}
           src={imageUrl}
@@ -46,11 +49,12 @@ export function Cover({ title, author, imageUrl, width, palette, alt, className 
   const idx = (((palette ?? coverPaletteIndex(title)) % 8) + 8) % 8;
   return (
     <div
-      className={cx(styles.cover, styles[`c${idx + 1}`], className)}
+      className={cx(styles.cover, styles[`c${idx + 1}`], muted && styles.muted, className)}
       style={style}
       lang="en"
       data-palette={idx}
       {...a11y}
+      {...mutedAttr}
     >
       <div className={styles.art}>
         <span className={styles.ct}>{title}</span>
