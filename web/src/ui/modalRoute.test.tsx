@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { MemoryRouter, useLocation, useNavigate, type NavigateFunction } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { useOpenBook } from "./components/bookLink";
-import { EngineProvider } from "./engine/provider";
+import { EngineProvider, type EngineApi } from "./engine/provider";
 import { AppRoutes } from "./routes";
 
 let openBook: ((key: string) => void) | null = null;
@@ -24,7 +24,7 @@ function Probe() {
 function renderApp(url: string) {
   render(
     <MemoryRouter initialEntries={[url]}>
-      <EngineProvider engine={{}}>
+      <EngineProvider engine={{} as EngineApi}>
         <AppRoutes />
         <Probe />
       </EngineProvider>

@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { EngineProvider, useEngine } from "./provider";
+import { EngineProvider, useEngine, type EngineApi } from "./provider";
 
 function Show() {
   const engine = useEngine() as { name?: string } | undefined;
@@ -10,7 +10,7 @@ function Show() {
 describe("EngineProvider", () => {
   it("provides an injected engine", () => {
     render(
-      <EngineProvider engine={{ name: "fake" }}>
+      <EngineProvider engine={{ name: "fake" } as unknown as EngineApi}>
         <Show />
       </EngineProvider>,
     );

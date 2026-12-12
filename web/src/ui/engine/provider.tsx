@@ -1,14 +1,16 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
-// TODO(contract): replace with the EngineApi interface from docs/superpowers/plans/2026-12-11-web-contracts.md.
-export type EngineApi = unknown;
+import type { EngineApi } from "../../engine/api";
+import { createSampleEngine } from "./sample";
+
+export type { EngineApi };
 
 /**
  * The one switch that chooses the engine. Lane S points this at `new SampleEngine()`; Plan 5 swaps in the real
  * engine-worker client.
  */
 function createDefaultEngine(): EngineApi {
-  return undefined; // TODO(contract): return new SampleEngine();
+  return createSampleEngine();
 }
 
 const NO_PROVIDER = Symbol("no EngineProvider");
