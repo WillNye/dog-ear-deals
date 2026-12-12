@@ -140,7 +140,7 @@ export function useStartCheck(): (skip?: RetailerCode[]) => Promise<void> {
           return;
         }
         const said = skippedForConnection(needsConnection(gate).filter((r) => !skip.includes(r.retailer)));
-        if (said) toast.show({ message: said.message, action: { label: said.action, onAction: () => navigate(connectPath(said.providers)) } });
+        if (said) toast.show({ message: said.message, tone: "warn", action: { label: said.action, onAction: () => navigate(connectPath(said.providers)) } });
       } catch {
         toast.show({ message: START_FAILED, tone: "warn" });
       }
