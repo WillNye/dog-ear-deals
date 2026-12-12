@@ -31,7 +31,7 @@ export interface ParsedExport {
   notToRead: BookKey[];     // rows present but not to-read (read, currently reading, DNF…), deduped
   skippedRows: number;      // rows with an empty title or author
 }
-export type ParseExportError = "not_csv" | "empty" | "missing_columns";
+export type ParseExportError = "not_csv" | "empty" | "missing_columns" | "unterminated_quote";
 export type ParseExportResult =
   | { ok: true; parsed: ParsedExport }
   | { ok: false; error: ParseExportError; missingColumns?: string[] };
