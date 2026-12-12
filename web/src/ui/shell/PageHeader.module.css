@@ -4,26 +4,30 @@
   margin-bottom: 14px;
 }
 
+/* If the title and pill can't share a line, the pill drops under it rather than squeezing the title. */
 .row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
   min-height: 50px;
   min-width: 0;
 }
 
+/* The title never breaks inside a word ("Setting / s"): it keeps its longest word's width, and only a word wider than
+   the whole row breaks. */
 .titleWrap {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  min-width: 0;
+  max-width: 100%;
 }
 
 .title {
   font: 800 var(--fs-title-phone) / 1 var(--disp);
   letter-spacing: -0.045em;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   min-width: 0;
 }
 
@@ -33,7 +37,8 @@
 
 .pill {
   flex: none;
-  max-width: 58%;
+  max-width: 100%;
+  margin-left: auto;
 }
 
 .lede {

@@ -102,6 +102,12 @@
   transition: width 300ms ease-out;
 }
 
+@media (max-width: 479px) {
+  .compact [data-long] {
+    display: none;
+  }
+}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);

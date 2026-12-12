@@ -163,6 +163,16 @@ describe("RunPill", () => {
     fireEvent.click(screen.getByRole("button", { name: /Checking… 1 of 4/ }));
     expect(onClick).toHaveBeenCalled();
   });
+
+  it("can drop the words around the count on a phone, keeping the full name", () => {
+    render(<RunPill status={{ kind: "checking", done: 2, total: 6 }} onClick={() => {}} compact />);
+    const pill = screen.getByRole("button", { name: "Checking… 2 of 6 retailers" });
+    expect(pill.getAttribute("title")).toBe("Checking… 2 of 6 retailers");
+    // The words are in their own spans, which the compact pill hides on narrow screens.
+    const words = [...pill.querySelectorAll("[data-long]")].map((s) => s.textContent);
+    expect(words).toEqual(["Checking… ", " retailers"]);
+    expect(pill.textContent).toBe("Checking… 2 of 6 retailers");
+  });
 });
 
 describe("form controls", () => {
