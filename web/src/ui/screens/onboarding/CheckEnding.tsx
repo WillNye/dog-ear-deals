@@ -1,0 +1,413 @@
+import { CalendarClock, Info, Lightbulb, Lock } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
+import type { CurrencyCode, DealCard, JobSnapshot, Money, RetailerCode, RunGate, Settings } from "../../../engine/api";
+import { Button, Cover, ErrorCard, Sheet, Skeleton, cx } from "../../components";
+import { useEngine } from "../../engine/provider";
+import styles from "./Check.module.css";
+import { CriteriaSentence } from "./CriteriaSentence";
+import { StatusIcon } from "./StatusIcon";
+import { STORE_RETAILERS, type StoreId } from "./flow";
+import { formatClock, formatDuration, formatMoney, formatNextCheck, fromMajor, listJoin, majorUnits } from "./format";
+import { Frame, Hl } from "./Frame";
+import { useEngineQuery, useNow, useSetup } from "./hooks";
+import { InstallNudgeCard } from "./InstallNudge";
+import { Cta } from "./parts";
+import { SKIP_LABEL, storeResults, type StoreResult } from "./progress";
+
+export type CheckEndingProps =
+  | { kind: "job"; job: JobSnapshot; settings: Settings; liveDeals: DealCard[]; onRetry: (skip?: RetailerCode[]) => void }
+  | { kind: "error"; onRetry: () => void }
+  | { kind: "nothing"; settings: Settings }
+  | { kind: "paused"; settings: Settings }
+  | { kind: "cooldown"; settings: Settings; gate: RunGate };
+
+/** Every way the first check can end: deals, none today, a store failing, paused, stopped, or not started. */
+export function CheckEnding(props: CheckEndingProps) {
+  const navigate = useNavigate();
+  const { later } = useSetup();
+  const now = useNow(30_000);
+  const toApp = () => void later();
+
+  if (props.kind === "error") {
+    return (
+      <Frame
+        title={<>That check didn’t <Hl>start</Hl>.</>}
+        actions={<Cta onClick={props.onRetry}>Try again</Cta>}
+        secondary={<GoToApp onClick={toApp} />}
+      >
+        <ErrorCard title="Something went wrong on this phone.">
+          <p>Your list is saved. Try again, or check later from Deals.</p>
+        </ErrorCard>
+      </Frame>
+    );
+  }
+  if (props.kind === "nothing") {
+    return (
+      <Frame
+        title={<>Nothing to check <Hl>yet</Hl>.</>}
+        lede="Add your list or a store to start."
+        actions={<Cta arrow onClick={() => navigate("/setup/sources")}>Add your list</Cta>}
+        secondary={<GoToApp onClick={toApp} />}
+      />
+    );
+  }
+  if (props.kind === "paused") return <Paused onApp={toApp} />;
+  if (props.kind === "cooldown") {
+    const at = props.gate.nextCheckAt;
+    return (
+      <Frame
+        title={<>You checked <Hl>recently</Hl>.</>}
+        lede={at ? `Next check ${formatNextCheck(at, now, props.settings.region).toLowerCase()}, in ${formatDuration(at - now)}.` : undefined}
+        actions={<Cta arrow onClick={toApp}>Go to the app</Cta>}
+      />
+    );
+  }
+  return <JobEnding {...props} />;
+}
+
+function GoToApp({ onClick }: { onClick: () => void }) {
+  return (
+    <Button variant="ghost" block onClick={onClick}>
+      Go to the app
+    </Button>
+  );
+}
+
+function Paused({ onApp }: { onApp: () => void }) {
+  return (
+    <Frame
+      title={<>Checks are paused <Hl>for now</Hl>.</>}
+      lede="Your list is saved."
+      actions={<Cta arrow onClick={onApp}>Go to the app</Cta>}
+      note="We’ll start checking again as soon as we can."
+    />
+  );
+}
+
+function JobEnding({ job, settings, liveDeals, onRetry }: Extract<CheckEndingProps, { kind: "job" }>) {
+  const engine = useEngine();
+  const navigate = useNavigate();
+  const { later } = useSetup();
+  const now = useNow(30_000);
+  const toApp = () => void later();
+  const succeeded = job.status === "succeeded";
+  const paused = job.warnings.some((w) => w.code === "paused");
+
+  const gate = useEngineQuery((e) => e.getRunGate(), ["runs", "settings", "connections"]);
+  const deals = useEngineQuery(
+    (e) => e.deals({ mode: "latest", sort: "discount", dir: "desc", window: { offset: 0, limit: 200 } }),
+    ["prices", "settings", "runs"],
+  );
+  const library = useEngineQuery((e) => e.librarySummary(), ["library"]);
+
+  // The first check counts as finishing setup, even when a store failed.
+  const marked = useRef(false);
+  useEffect(() => {
+    if (!succeeded || marked.current) return;
+    marked.current = true;
+    void engine.updateSettings({ onboarding: { status: "finished", step: "first_check" } }).catch(() => {});
+  }, [engine, succeeded]);
+
+  const results = job.summary ? storeResults(job.summary) : [];
+  const duration = job.summary ? formatClock(job.summary.durationMs) : null;
+  const doneChip = duration ? <span className={cx(styles.donechip, "tnum")}>Check finished · {duration}</span> : <span />;
+
+  if (job.status === "cancelled") {
+    const n = job.dealsFound || liveDeals.length;
+    return (
+      <Frame
+        topRight={<span />}
+        title={<>Check <Hl>stopped</Hl>.</>}
+        lede={
+          n > 0
+            ? `The ${n === 1 ? "deal" : `${n} deals`} found so far ${n === 1 ? "is" : "are"} saved.`
+            : "Nothing was found before it stopped. Your list is saved."
+        }
+        actions={
+          n > 0 ? (
+            <Cta arrow onClick={toApp}>See my deals</Cta>
+          ) : (
+            <Cta arrow onClick={toApp}>Go to the app</Cta>
+          )
+        }
+        secondary={
+          gate.data?.state === "ready" ? (
+            <Button variant="ghost" block onClick={() => onRetry()}>
+              Start it again
+            </Button>
+          ) : undefined
+        }
+      />
+    );
+  }
+  if (paused) return <Paused onApp={toApp} />;
+  if (job.status === "failed") {
+    const why = job.warnings.find((w) => !w.retailer)?.message ?? job.warnings[0]?.message;
+    return (
+      <Frame
+        topRight={<span />}
+        title={<>That check didn’t <Hl>finish</Hl>.</>}
+        lede="Your list is saved, and nothing was lost."
+        actions={<Cta arrow onClick={toApp}>Go to the app</Cta>}
+      >
+        <ErrorCard
+          title={why ?? "We couldn’t check prices this time."}
+          actions={
+            gate.data?.state === "ready" ? (
+              <Button size="sm" variant="primary" onClick={() => onRetry()}>
+                Try again
+              </Button>
+            ) : undefined
+          }
+        >
+          <p>It’s usually a brief connection hiccup. Try again in a minute, or later from Deals.</p>
+        </ErrorCard>
+      </Frame>
+    );
+  }
+
+  if (!deals.data || !gate.data) {
+    return (
+      <Frame topRight={doneChip} title={<>Check <Hl>finished</Hl>.</>}>
+        <Skeleton variant="block" height={220} label="Loading your results" />
+      </Frame>
+    );
+  }
+
+  const failed = results.filter((r) => r.status === "failed");
+  const busy = results.filter((r) => r.status === "partial" && r.notChecked > 0);
+  const counted = results.filter((r) => !(r.status === "skipped" && r.skipReason === "user_skipped"));
+  const checked = counted.filter((r) => r.status === "ok" || r.status === "partial").length;
+  const nextAt = gate.data.nextCheckAt;
+  const nextIn = nextAt ? `Next check in ${formatDuration(nextAt - now)}` : null;
+  const retrySkip = (fails: StoreResult[]): RetailerCode[] => {
+    const keep = new Set(fails.flatMap((f) => STORE_RETAILERS[f.store as StoreId]));
+    return settings.trackedRetailers.filter((r) => !keep.has(r));
+  };
+  const failCard = failed.length > 0 && (
+    <FailedStores
+      failed={failed}
+      checked={checked}
+      total={counted.length}
+      canRetry={gate.data.state === "ready"}
+      onRetry={() => onRetry(retrySkip(failed))}
+    />
+  );
+  const busyNote = busy.map((b) => (
+    <p key={b.store} className={styles.soft}>
+      <Info aria-hidden="true" />
+      <span>
+        {b.label} was busy, so {b.notChecked.toLocaleString("en")} {b.notChecked === 1 ? "book wasn’t" : "books weren’t"} checked. We’ll try
+        again next time.
+      </span>
+    </p>
+  ));
+
+  const page = deals.data;
+  if (page.total > 0) {
+    const items = page.items;
+    const sameCurrency = items.every((d) => d.best.list.display.currency === items[0].best.list.display.currency);
+    const saved = items.reduce((n, d) => n + Math.max(0, d.best.list.display.amount - d.best.price.display.amount), 0);
+    const ebooks = items.filter((d) => d.format === "ebook").length;
+    const audio = items.length - ebooks;
+    return (
+      <Frame
+        topRight={doneChip}
+        title={
+          <>
+            <span className="tnum">{page.total.toLocaleString("en")}</span> {page.total === 1 ? "deal" : "deals"} on your <Hl>TBR</Hl>.
+          </>
+        }
+        lede={
+          sameCurrency && saved > 0 && items.length === page.total ? (
+            <>
+              About{" "}
+              <b className="tnum">{formatMoney(roundMajor(saved, items[0].best.list.display.currency), settings.region, { whole: true })}</b>{" "}
+              below list price.
+            </>
+          ) : undefined
+        }
+        actions={
+          <Cta arrow onClick={() => navigate("/deals")}>
+            See my {page.total.toLocaleString("en")} {page.total === 1 ? "deal" : "deals"}
+          </Cta>
+        }
+        note={nextIn}
+      >
+        <div className={styles.shelf} aria-hidden="true">
+          <div className={styles.shelfRow}>
+            {items.slice(0, 7).map((d, i) => (
+              <div key={`${d.title}-${d.format}`} className={styles.shelfItem} style={{ zIndex: 7 - i }}>
+                <Cover title={d.title} author={d.authors} imageUrl={d.imageUrl ?? undefined} width={44} />
+              </div>
+            ))}
+          </div>
+        </div>
+        <p className={styles.shelfC}>
+          <span>
+            <b className="tnum">{ebooks}</b> {ebooks === 1 ? "ebook" : "ebooks"}
+          </span>
+          <span>
+            <b className="tnum">{audio}</b> {audio === 1 ? "audiobook" : "audiobooks"}
+          </span>
+        </p>
+        {failCard}
+        {busyNote}
+        <Results results={results} />
+      </Frame>
+    );
+  }
+
+  const owned = (library.data ?? []).filter((l) => l.tracked).reduce((n, l) => n + l.count, 0);
+  return (
+    <Frame
+      topRight={doneChip}
+      title={
+        <>
+          No deals on your TBR <Hl>today</Hl>.
+        </>
+      }
+      lede="That’s normal — prices move often, and we’ll keep watching. You’ll be first to know."
+      actions={
+        <Cta arrow onClick={toApp}>
+          Go to the app
+        </Cta>
+      }
+      note="Check again any time from Deals"
+    >
+      <dl className={styles.stats}>
+        <div>
+          <dt>books checked</dt>
+          <dd className="tnum">{(job.summary?.tbrCount ?? 0).toLocaleString("en")}</dd>
+        </div>
+        <div>
+          <dt>stores checked</dt>
+          <dd className="tnum">
+            {checked}
+            <small>/{counted.length}</small>
+          </dd>
+        </div>
+        <div>
+          <dt>owned, hidden</dt>
+          <dd className="tnum">{owned.toLocaleString("en")}</dd>
+        </div>
+      </dl>
+      {failCard}
+      {busyNote}
+      {nextAt && (
+        <div className={styles.nextWrap}>
+          <div className={styles.nextc}>
+            <span className={styles.nci} aria-hidden="true">
+              <CalendarClock />
+            </span>
+            <div>
+              <span>Next check</span>
+              <b>{formatNextCheck(nextAt, now, settings.region)}</b>
+            </div>
+            <em className="tnum">in {formatDuration(nextAt - now)}</em>
+          </div>
+        </div>
+      )}
+      <CriteriaTip settings={settings} />
+      <InstallNudgeCard className={styles.nudge} />
+    </Frame>
+  );
+}
+
+function FailedStores({
+  failed, checked, total, canRetry, onRetry,
+}: { failed: StoreResult[]; checked: number; total: number; canRetry: boolean; onRetry: () => void }) {
+  const names = listJoin(failed.map((f) => f.label));
+  return (
+    <ErrorCard
+      className={styles.failCard}
+      title={`${names} didn’t answer — ${checked} of ${total} checked.`}
+      actions={
+        canRetry ? (
+          <Button size="sm" variant="primary" onClick={onRetry}>
+            Try {failed.length === 1 ? failed[0].label : "them"} again
+          </Button>
+        ) : undefined
+      }
+    >
+      <p>
+        Your other deals are current. We’ll retry {failed.length === 1 ? failed[0].label : "them"} at the next check
+        {canRetry ? ", or now." : "."}
+      </p>
+    </ErrorCard>
+  );
+}
+
+function Results({ results }: { results: StoreResult[] }) {
+  return (
+    <ul className={styles.res} aria-label="Results by store">
+      {results.map((r) => {
+        let right: ReactNode;
+        if (r.status === "failed") right = "Didn’t answer";
+        else if (r.status === "skipped") right = r.skipReason ? SKIP_LABEL[r.skipReason] : "Skipped";
+        else if (r.deals > 0)
+          right = (
+            <em className={styles.dl}>
+              {r.deals} {r.deals === 1 ? "deal" : "deals"}
+            </em>
+          );
+        else right = "No deals";
+        return (
+          <li key={r.store} className={cx(styles.rs, r.status === "failed" && styles.rsBad)}>
+            <StatusIcon phase={r.status === "ok" ? "ok" : r.status === "failed" ? "failed" : r.status === "partial" ? "ok" : "skipped"} />
+            <b>{r.label}</b>
+            <span>{right}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function roundMajor(minor: number, currency: CurrencyCode): Money {
+  return fromMajor(Math.max(1, Math.round(majorUnits({ amount: minor, currency }))), currency);
+}
+
+function CriteriaTip({ settings: initial }: { settings: Settings }) {
+  const engine = useEngine();
+  const [open, setOpen] = useState(false);
+  const live = useEngineQuery((e) => e.getSettings(), ["settings"]);
+  const settings = live.data ?? initial;
+  const pct = settings.criteria.minDiscountPct;
+  if (pct <= 10) return null;
+  const suggest = Math.max(5, Math.round((pct - 10) / 5) * 5);
+  return (
+    <>
+      <div className={styles.tip}>
+        <Lightbulb aria-hidden="true" />
+        <div>
+          <b>Want more to choose from?</b>
+          <span>
+            Deals at least <u>{pct}%</u> off. Try {suggest}%.
+          </span>
+        </div>
+        <Button size="sm" variant="line" onClick={() => setOpen(true)}>
+          Adjust
+        </Button>
+      </div>
+      <Sheet
+        open={open}
+        onOpenChange={setOpen}
+        title="Deals worth showing"
+        description="We’ll use this from the next check."
+        footer={
+          <Button variant="primary" block onClick={() => setOpen(false)}>
+            Done
+          </Button>
+        }
+      >
+        <CriteriaSentence criteria={settings.criteria} region={settings.region} onSave={(criteria) => engine.updateSettings({ criteria })} />
+        <p className={styles.sheetNote}>
+          <Lock aria-hidden="true" />
+          Saved on this phone.
+        </p>
+      </Sheet>
+    </>
+  );
+}
