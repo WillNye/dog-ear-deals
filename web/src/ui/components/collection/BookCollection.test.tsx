@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MemoryRouter, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BookCollection } from "./BookCollection";
 import { clearCollectionCache } from "./collectionCache";
 import type { PageRequest } from "./types";
@@ -346,4 +346,245 @@ describe("BookCollection fix round 1", () => {
       if (desc) Object.defineProperty(window, "scrollY", desc);
     }
   });
+});
+
+describe("BookCollection revision (refresh in place)", () => {
+  // A list unmounted by the previous test's cleanup leaves a snapshot behind, and MemoryRouter starts on POP.
+  beforeEach(() => clearCollectionCache());
+  /** Rows the "engine" serves; tests change them between revisions. */
+  let rows: Item[] = [];
+  const serve = () =>
+    vi.fn(async ({ offset, limit }: PageRequest) => ({ items: rows.slice(offset, offset + limit), total: rows.length }));
+  const named = (n: number, tag = "") => Array.from({ length: n }, (_, i) => ({ id: `b${i + 1}`, title: `Book ${i + 1}${tag}` }));
+
+  function Live({ fetchPage, mode }: { fetchPage: (r: PageRequest) => Promise<{ items: Item[]; total: number }>; mode: "paged" | "infinite" }) {
+    const [revision, setRevision] = useState(0);
+    const { setFilters } = useCollectionParams();
+    return (
+      <>
+        <button onClick={() => setRevision((r) => r + 1)}>bump</button>
+        <button onClick={() => setFilters({ format: "ebook" })}>filter via setFilters</button>
+        <BookCollection<Item>
+          mode={mode}
+          revision={revision}
+          label="Books"
+          fetchPage={fetchPage}
+          getKey={(b) => b.id}
+          renderItem={(b) => <span>{b.title}</span>}
+        />
+        <Probe />
+      </>
+    );
+  }
+
+  function renderLive(url: string, mode: "paged" | "infinite", fetchPage: Parameters<typeof Live>[0]["fetchPage"]) {
+    return render(
+      <MemoryRouter initialEntries={[url]}>
+        <Live fetchPage={fetchPage} mode={mode} />
+      </MemoryRouter>,
+    );
+  }
+
+  it("desktop: keeps page 3 and the grid on screen (no skeleton, no dimming) while it refetches", async () => {
+    rows = named(252);
+    let release: (() => void) | null = null;
+    let hold = false;
+    const fetchPage = vi.fn(({ offset, limit }: PageRequest) => {
+      const result = { items: rows.slice(offset, offset + limit), total: rows.length };
+      if (!hold) return Promise.resolve(result);
+      return new Promise<typeof result>((resolve) => {
+        release = () => resolve({ items: rows.slice(offset, offset + limit), total: rows.length });
+      });
+    });
+    renderLive("/wishlist?page=3", "paged", fetchPage);
+    expect(await screen.findByText("Book 97")).toBeTruthy();
+    const list = screen.getByRole("list", { name: "Books" });
+    fetchPage.mockClear();
+
+    hold = true;
+    rows = named(252, " (updated)");
+    fireEvent.click(screen.getByText("bump"));
+    await waitFor(() => expect(fetchPage).toHaveBeenCalledWith({ offset: 96, limit: 48 }));
+    // While the refetch runs: the same list, not busy, no skeleton.
+    expect(screen.getByRole("list", { name: "Books" })).toBe(list);
+    expect(list.getAttribute("aria-busy")).toBeNull();
+    expect(screen.queryByRole("status", { name: "Loading books" })).toBeNull();
+    expect(screen.getByText("Book 97")).toBeTruthy();
+
+    act(() => release!());
+    expect(await screen.findByText("Book 97 (updated)")).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Books" })).toBe(list);
+    expect(lastSearch).toBe("?page=3");
+    expect(fetchPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("desktop: clamps to the last page when the total shrinks below the current page", async () => {
+    rows = named(252);
+    const fetchPage = serve();
+    renderLive("/wishlist?page=5", "paged", fetchPage);
+    expect(await screen.findByText("Book 193")).toBeTruthy();
+    rows = named(100);
+    fireEvent.click(screen.getByText("bump"));
+    await waitFor(() => expect(lastSearch).toBe("?page=3"));
+    expect(await screen.findByText("Book 97")).toBeTruthy();
+    expect(screen.queryByText("Book 193")).toBeNull();
+  });
+
+  it("desktop: a filter change after a refresh still goes back to page 1", async () => {
+    rows = named(252);
+    const fetchPage = serve();
+    renderLive("/wishlist?page=3", "paged", fetchPage);
+    await screen.findByText("Book 97");
+    fireEvent.click(screen.getByText("bump"));
+    await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByText("filter via setFilters"));
+    await waitFor(() => expect(lastSearch).toBe("?format=ebook"));
+    expect(await screen.findByText("Book 1")).toBeTruthy();
+  });
+
+  it("phone: keeps the loaded pages, the list element and the scroll position", async () => {
+    rows = named(252);
+    const fetchPage = serve();
+    const desc = Object.getOwnPropertyDescriptor(window, "scrollY");
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    try {
+      renderLive("/wishlist", "infinite", fetchPage);
+      const list = await screen.findByRole("list", { name: "Books" });
+      await waitFor(() => expect(fetchPage).toHaveBeenCalledWith({ offset: 48, limit: 48 }));
+      await waitFor(() => expect(screen.queryAllByRole("status", { name: "Loading more books" })).toHaveLength(0));
+      const loaded = Math.max(...fetchPage.mock.calls.map(([r]) => r.offset + r.limit));
+      // The reader has scrolled down the list.
+      Object.defineProperty(window, "scrollY", { configurable: true, get: () => 4200 });
+      fetchPage.mockClear();
+      scrollTo.mockClear();
+
+      rows = named(252, " (updated)");
+      fireEvent.click(screen.getByText("bump"));
+      expect(await screen.findByText("Book 1 (updated)")).toBeTruthy();
+      await waitFor(() => expect(screen.queryByText("Book 2")).toBeNull());
+
+      // Re-read exactly what was loaded, in windows the engine accepts, without restarting from the first page.
+      const calls = fetchPage.mock.calls.map(([r]) => r);
+      expect(calls.every((r) => r.limit <= 500)).toBe(true);
+      const covered = new Set<number>();
+      for (const r of calls) for (let i = r.offset; i < r.offset + r.limit; i++) covered.add(i);
+      expect(covered.size).toBe(Math.min(loaded, 252));
+      expect(screen.getByRole("list", { name: "Books" })).toBe(list);
+      expect(screen.queryByRole("status", { name: "Loading books" })).toBeNull();
+      expect(scrollTo).not.toHaveBeenCalled();
+    } finally {
+      scrollTo.mockRestore();
+      if (desc) Object.defineProperty(window, "scrollY", desc);
+    }
+  });
+
+  it("phone: keeps the first visible row in place when rows arrive above it, but not at the top", async () => {
+    rows = named(252);
+    const fetchPage = serve();
+    const desc = Object.getOwnPropertyDescriptor(window, "scrollY");
+    let y = 0;
+    Object.defineProperty(window, "scrollY", { configurable: true, get: () => y });
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    try {
+      renderLive("/wishlist", "infinite", fetchPage);
+      await screen.findByRole("list", { name: "Books" });
+      await waitFor(() => expect(screen.queryAllByRole("status", { name: "Loading more books" })).toHaveLength(0));
+
+      // At the top: new books show up above, nothing scrolls.
+      scrollTo.mockClear();
+      rows = [{ id: "n1", title: "New 1" }, ...rows];
+      fireEvent.click(screen.getByText("bump"));
+      expect(await screen.findByText("New 1")).toBeTruthy();
+      expect(scrollTo).not.toHaveBeenCalled();
+
+      // Deep in the list: two books arrive above, the view follows the row it was on.
+      y = 3000;
+      act(() => {
+        window.dispatchEvent(new Event("scroll"));
+      });
+      scrollTo.mockClear();
+      rows = [{ id: "n2", title: "New 2" }, { id: "n3", title: "New 3" }, ...rows];
+      fireEvent.click(screen.getByText("bump"));
+      await waitFor(() => expect(scrollTo).toHaveBeenCalled());
+      const [x, to] = scrollTo.mock.calls[0] as unknown as [number, number];
+      expect(x).toBe(0);
+      expect(to).toBeGreaterThan(3000);
+    } finally {
+      scrollTo.mockRestore();
+      if (desc) Object.defineProperty(window, "scrollY", desc);
+    }
+  });
+
+  it("phone: refreshes an empty list into a filled one", async () => {
+    rows = [];
+    const fetchPage = serve();
+    renderLive("/wishlist", "infinite", fetchPage);
+    expect(await screen.findByText("Nothing here yet.")).toBeTruthy();
+    rows = named(3);
+    fireEvent.click(screen.getByText("bump"));
+    expect(await screen.findByText("Book 3")).toBeTruthy();
+  });
+
+  it("desktop: refreshes an empty page into a filled one", async () => {
+    rows = [];
+    const fetchPage = serve();
+    renderLive("/wishlist", "paged", fetchPage);
+    expect(await screen.findByText("Nothing here yet.")).toBeTruthy();
+    rows = named(3);
+    fireEvent.click(screen.getByText("bump"));
+    expect(await screen.findByText("Book 3")).toBeTruthy();
+  });
+
+  it("phone: a filter change starts again at the top", async () => {
+    rows = named(252);
+    const fetchPage = serve();
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    try {
+      renderLive("/wishlist", "infinite", fetchPage);
+      await screen.findByRole("list", { name: "Books" });
+      // The reader is deep in the list: its top is far above the viewport.
+      rect.mockReturnValue({ top: -3000, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: -3000, toJSON() {} });
+      scrollTo.mockClear();
+      fireEvent.click(screen.getByText("filter via setFilters"));
+      await waitFor(() => expect(lastSearch).toBe("?format=ebook"));
+      expect(scrollTo).toHaveBeenCalledWith(0, 0);
+    } finally {
+      rect.mockRestore();
+      scrollTo.mockRestore();
+    }
+  });
+
+  it.each(["paged", "infinite"] as const)(
+    "%s: the first fetch after a filter change uses the new filters, even through a parent's ref",
+    async (mode) => {
+      rows = named(252);
+      const seen: string[] = [];
+      function Screen() {
+        const [params] = useSearchParams();
+        const format = params.get("format") ?? "any";
+        // The pattern Lane 3 hit: a stable fetchPage reading filters from a ref a parent effect keeps current.
+        const ref = useRef(format);
+        useEffect(() => {
+          ref.current = format;
+        });
+        const fetchPage = useCallback(async ({ offset, limit }: PageRequest) => {
+          seen.push(ref.current);
+          return { items: rows.slice(offset, offset + limit), total: rows.length };
+        }, []);
+        return <Live fetchPage={fetchPage} mode={mode} />;
+      }
+      render(
+        <MemoryRouter initialEntries={["/wishlist?page=2"]}>
+          <Screen />
+        </MemoryRouter>,
+      );
+      await screen.findByRole("list", { name: "Books" });
+      seen.length = 0;
+      fireEvent.click(screen.getByText("filter via setFilters"));
+      await waitFor(() => expect(seen.length).toBeGreaterThan(0));
+      expect(seen[0]).toBe("ebook");
+      expect(seen.every((f) => f === "ebook")).toBe(true);
+    },
+  );
 });

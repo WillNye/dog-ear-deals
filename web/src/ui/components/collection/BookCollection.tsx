@@ -11,8 +11,16 @@ export interface BookCollectionProps<T> extends Omit<CollectionCoreProps<T>, "qu
   /**
    * Data identity. Defaults to the URL's own search params minus page/size/view, so screens that keep filters,
    * sort and search in the URL (they must) reload automatically. Pass extra identity (e.g. the tab) if needed.
+   * A change starts again: page 1 on desktop, a fresh list from the top on phone.
    */
   queryKey?: string;
+  /**
+   * Bump to refetch in place when the data (not the query) changed, e.g. useEngineRefresh's counter. Desktop
+   * refetches the current page and keeps it (clamped to the last page if the list got shorter), with the grid left
+   * on screen; phone re-reads every loaded row, visible rows first, keeping the list, its pages and the reader's
+   * place. No remount, no skeleton.
+   */
+  revision?: number;
   /** auto = infinite below 900px, paged at or above. Force one for tests or special screens. */
   mode?: "auto" | "paged" | "infinite";
   /** Desktop default layout. Default grid. */
@@ -36,6 +44,7 @@ export function BookCollection<T>({
   gridMinWidth,
   phonePageSize,
   estimateSize,
+  revision,
   ...core
 }: BookCollectionProps<T>) {
   const isDesktop = useIsDesktop();
@@ -51,9 +60,11 @@ export function BookCollection<T>({
   const hasPage = searchParams.has("page");
   const [seenKey, setSeenKey] = useState(key);
   const [resetKey, setResetKey] = useState<string | null>(null);
+  const [queryChanged, setQueryChanged] = useState(false);
   if (seenKey !== key) {
     setSeenKey(key);
     setResetKey(navType !== "POP" && hasPage ? key : null);
+    setQueryChanged(true);
   } else if (resetKey !== null && !hasPage) {
     setResetKey(null);
   }
@@ -70,6 +81,7 @@ export function BookCollection<T>({
         defaultView={defaultView}
         gridMinWidth={gridMinWidth}
         pageOverride={resetPending ? 1 : undefined}
+        revision={revision}
       />
     );
   }
@@ -81,6 +93,8 @@ export function BookCollection<T>({
       cacheKey={`${location.pathname}?${key}`}
       pageSize={phonePageSize}
       estimateSize={estimateSize}
+      revision={revision}
+      startAtTop={queryChanged && navType !== "POP"}
     />
   );
 }
