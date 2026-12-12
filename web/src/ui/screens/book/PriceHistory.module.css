@@ -1,0 +1,326 @@
+/*
+ * Price history card (board 00 desktop, board 05 phone/dark). Retailer line colours are fixed per retailer on every
+ * book ("Retailer lines" panel); dark mode lifts each one.
+ */
+.card {
+  --s-librofm: #ff6a1a;
+  --s-audible: #c27f12;
+  --s-chirp: #1f8f55;
+  --s-kobo_ebook: #1b2440;
+  --s-kobo_audiobook: #1b2440;
+  --s-kindle: #3d5fc0;
+  min-width: 0;
+  padding: 14px 12px 8px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow:
+    inset 0 0 0 1px var(--edge),
+    0 1px 2px var(--lift),
+    0 10px 24px -10px var(--lift);
+  container: history / inline-size;
+}
+
+:global([data-theme="dark"]) .card {
+  --s-librofm: #ff8a45;
+  --s-audible: #f2b759;
+  --s-chirp: #5cd08f;
+  --s-kobo_ebook: #c9d0ea;
+  --s-kobo_audiobook: #c9d0ea;
+  --s-kindle: #8ea6ee;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .card {
+    --s-librofm: #ff8a45;
+    --s-audible: #f2b759;
+    --s-chirp: #5cd08f;
+    --s-kobo_ebook: #c9d0ea;
+    --s-kobo_audiobook: #c9d0ea;
+    --s-kindle: #8ea6ee;
+  }
+}
+
+.busy {
+  opacity: 0.55;
+  transition: opacity 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy {
+    transition: none;
+  }
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+}
+
+.headText {
+  min-width: 0;
+}
+
+.title {
+  font: 800 19px/1 var(--disp);
+  letter-spacing: -0.03em;
+}
+
+.lede {
+  margin-top: 6px;
+  font: 500 12.5px/1.3 var(--ui);
+  color: var(--muted);
+}
+
+.range {
+  flex: none;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 12px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 11px 0 10px;
+  border-radius: 10px;
+  background: var(--paper);
+  font: 600 12.5px/1 var(--ui);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.chip i {
+  display: block;
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.chip b {
+  font: 800 12.5px/1 var(--ui);
+}
+
+.chipRef {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--hair);
+  color: var(--muted);
+}
+
+.chipRef i {
+  height: 0;
+  border-top: 2px dashed var(--muted);
+  border-radius: 0;
+}
+
+.flag {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 10px;
+  font: 600 12px/1.35 var(--ui);
+  color: var(--accent-text);
+}
+
+.flag svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin-top: 1px;
+}
+
+.chartWrap {
+  margin-top: 10px;
+}
+
+.plot {
+  position: relative;
+  width: 100%;
+}
+
+/* Recharts' keyboard focus lands on the svg surface: show the ring inside it. */
+.plot :global(.recharts-surface):focus-visible,
+.plot :global(.recharts-wrapper):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+.plot :global(.recharts-surface):focus:not(:focus-visible),
+.plot :global(.recharts-wrapper):focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Phone readout above the chart (board 05): date on a red rule, ruled rows, discount in ember type. */
+.readout {
+  padding: 0 2px 12px;
+  margin-bottom: 6px;
+  background: var(--perf);
+  background-position: 0 100%;
+}
+
+.readoutHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(194, 65, 12, 0.45);
+}
+
+.readoutHead b {
+  font: 700 14.5px/1 var(--type);
+}
+
+.readoutHead span {
+  font: 500 11.5px/1 var(--ui);
+  color: var(--faint);
+}
+
+.rows {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  background: repeating-linear-gradient(transparent 0 21px, var(--rule-strong) 21px 22px);
+}
+
+.rows li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 22px;
+  font: 600 12.5px/1 var(--ui);
+}
+
+.rows i {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 3px;
+}
+
+.rowName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rows em {
+  margin-left: auto;
+  font: 700 12px/1 var(--type);
+  font-style: normal;
+  color: var(--accent-text);
+}
+
+.rows b {
+  width: 64px;
+  flex: none;
+  text-align: right;
+  font: 800 13px/1 var(--ui);
+}
+
+/* Desktop floating tooltip (board 00). */
+.tooltip {
+  width: 236px;
+  padding: 10px 12px 8px;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow:
+    inset 0 0 0 1px var(--edge),
+    0 1px 2px rgba(27, 36, 64, 0.12),
+    0 8px 14px rgba(27, 36, 64, 0.16);
+  pointer-events: none;
+}
+
+.ttHead {
+  display: block;
+  padding-bottom: 7px;
+  border-bottom: 1px solid rgba(194, 65, 12, 0.45);
+  font: 700 13.5px/1 var(--type);
+}
+
+.tooltip .rows {
+  background: none;
+  margin-top: 4px;
+}
+
+.tooltip .rows li {
+  height: 21px;
+}
+
+/* History states: not enough history, none yet. */
+.note {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.noteIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.noteIcon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.noteTitle {
+  font: 700 14.5px/1.25 var(--ui);
+}
+
+.noteBody {
+  margin-top: 3px;
+  font: 500 12.5px/1.45 var(--ui);
+  color: var(--muted);
+}
+
+/* Narrow: the readout above the chart lists every line with its colour, so the legend would repeat it. */
+@container history (max-width: 519px) {
+  .legend {
+    display: none;
+  }
+}
+
+/* The segmented items share space evenly by default; here they keep their natural width (the mockup's .seg.rng). */
+.range button {
+  flex: none;
+  padding: 0 12px;
+}
+
+@container history (min-width: 520px) {
+  .title {
+    font-size: 21px;
+  }
+}
+
+@media (min-width: 900px) {
+  .card {
+    padding: 16px 18px 10px;
+  }
+}
