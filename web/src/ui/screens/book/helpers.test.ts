@@ -31,7 +31,7 @@ describe("price rows", () => {
       "Qualifies · best price",
       "Qualifies",
       "Above your $8 limit",
-      "No discount · at list price",
+      "At list price",
     ]);
   });
 
@@ -97,14 +97,60 @@ describe("summary extras", () => {
     expect(joinNames(["Audible", "Chirp", "Libro.fm"])).toBe("Audible, Chirp and Libro.fm");
   });
 
-  it("takes the list price most offers agree on, the median of the range, and where the low was seen", () => {
+  it("takes the list price most offers agree on, the 90-day median, and where the low was seen", () => {
     const d = detail();
     expect(listPrice(d, "USD")!.display.amount).toBe(1799);
-    expect(typicalPrice(d, "USD", NOW)).toBe(1799);
-    // A long sale outweighs the list price once it has held for most of the range.
+    expect(typicalPrice(d, "USD", NOW)).toEqual({ amount: 1799, converted: false });
+    // A long sale outweighs the list price once it has held for most of the window.
     const sale = detail({ history: [{ retailer: "audible", points: [point(NOW - 90 * DAY, price(1799), price(1799)), point(NOW - 60 * DAY, price(999), price(1799))] }] });
-    expect(typicalPrice(sale, "USD", NOW)).toBe(999);
+    expect(typicalPrice(sale, "USD", NOW)).toEqual({ amount: 999, converted: false });
     expect(lowestSeenAt(d, "USD")).toEqual({ retailer: "chirp", at: NOW - 31 * DAY });
+  });
+});
+
+describe("typical price", () => {
+  const list = price(1799);
+  const history = [{ retailer: "audible" as const, points: [point(NOW - 300 * DAY, price(999), list), point(NOW - 60 * DAY, price(1799), list)] }];
+
+  it("is always the last 90 days, counting the price that held when the window opened, whatever range is loaded", () => {
+    // Over 300 days $9.99 held longest; over the last 90 it held 30 days against $17.99's 60.
+    for (const range of ["90d", "1y", "all"] as const) {
+      expect(typicalPrice(detail({ range, history }), "USD", NOW)).toEqual({ amount: 1799, converted: false });
+    }
+  });
+
+  it("says when it was worked out from converted prices", () => {
+    const d = detail({ history: [{ retailer: "kobo_audiobook", points: [point(NOW - 80 * DAY, converted(1780, "USD", 2449, "CAD"), list)] }] });
+    expect(typicalPrice(d, "USD", NOW)).toEqual({ amount: 1780, converted: true });
+  });
+
+  it("stops a store with no current offer at its last point", () => {
+    // Kindle sells no audiobooks, so it has no offer here: its one old point counts for nothing after it.
+    const d = detail({
+      history: [
+        { retailer: "audible", points: [point(NOW - 80 * DAY, price(1799), list)] },
+        { retailer: "kindle", points: [point(NOW - 80 * DAY, price(299), list)] },
+      ],
+    });
+    expect(typicalPrice(d, "USD", NOW)!.amount).toBe(1799);
+  });
+});
+
+describe("owned format", () => {
+  it("never presents an owned format as a deal: a qualifying offer elsewhere is plain information", () => {
+    const list = price(1499);
+    const d = detail({
+      format: "ebook",
+      owned: [{ retailer: "kindle", format: "ebook" }],
+      offers: [offer("kobo_ebook", price(399), list, { qualifies: true }), offer("kindle", price(499), list, { qualifies: true })],
+    });
+    const rows = priceRows(d, settings(), connections());
+    expect(rows.map((r) => [r.retailer, r.reason.kind])).toEqual([
+      ["kobo_ebook", "ownedFormat"],
+      ["kindle", "owned"],
+    ]);
+    expect(rows.some((r) => r.reason.kind === "best" || r.reason.kind === "qualifies")).toBe(false);
+    expect(rows[0].offer!.price.display.amount).toBe(399);
   });
 });
 
@@ -127,6 +173,47 @@ describe("chart model", () => {
     ]);
     expect(m.start).toBe(NOW - 10 * DAY);
     expect(m.end).toBe(NOW);
+  });
+
+  it("stops a store with no current offer at its last point, and runs the others on to today", () => {
+    const list = price(1799);
+    const d = detail({
+      offers: [offer("audible", price(999), list)],
+      history: [
+        { retailer: "audible", points: [point(NOW - 10 * DAY, price(999), list)] },
+        { retailer: "chirp", points: [point(NOW - 8 * DAY, price(899), list)] },
+      ],
+    });
+    const m = buildChart(d, "USD", NOW);
+    expect(m.live).toEqual(["audible"]);
+    expect(m.rows.map((r) => [r.at, r.values.audible, r.values.chirp])).toEqual([
+      [NOW - 10 * DAY, 9.99, null],
+      [NOW - 8 * DAY, 9.99, 8.99],
+      [NOW, 9.99, null],
+    ]);
+  });
+
+  it("breaks a line where a price had no exchange rate, and names the store", () => {
+    const list = price(1799);
+    const cad = price(2449, "CAD", { unconvertible: true });
+    const d = detail({
+      history: [{ retailer: "kobo_audiobook", points: [point(NOW - 9 * DAY, converted(1780, "USD", 2449, "CAD"), list), point(NOW - 6 * DAY, cad, cad), point(NOW - 3 * DAY, converted(1700, "USD", 2349, "CAD"), list)] }],
+    });
+    const m = buildChart(d, "USD", NOW);
+    expect(m.partial).toEqual(["kobo_audiobook"]);
+    expect(m.rows.map((r) => r.values.kobo_audiobook)).toEqual([17.8, null, 17, 17]);
+  });
+
+  it("draws charged prices in their own currency when nothing could be converted (as the deal sheet does)", () => {
+    const cad = (n: number) => price(n, "CAD", { unconvertible: true });
+    const d = detail({
+      history: [{ retailer: "kobo_audiobook", points: [point(NOW - 9 * DAY, cad(2449), cad(2449)), point(NOW - 3 * DAY, cad(1999), cad(2449))] }],
+    });
+    const m = buildChart(d, "USD", NOW);
+    expect(m.charged).toBe(true);
+    expect(m.currency).toBe("CAD");
+    expect(m.series).toEqual(["kobo_audiobook"]);
+    expect(m.rows.map((r) => r.values.kobo_audiobook)).toEqual([24.49, 19.99, 19.99]);
   });
 
   it("leaves unconvertible retailers off the chart and names them", () => {

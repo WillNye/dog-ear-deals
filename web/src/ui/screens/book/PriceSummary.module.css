@@ -81,3 +81,7 @@
 .hot em {
   color: var(--accent-text);
 }
+
+.nw {
+  white-space: nowrap;
+}

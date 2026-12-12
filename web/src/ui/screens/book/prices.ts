@@ -87,6 +87,9 @@ export function priceRows(detail: BookDetail, settings: Settings, connections: C
     const r = offer.observation.retailer;
     let reason: RowReason;
     if (ownedHere.has(r)) reason = { kind: "owned" };
+    // The format is already owned elsewhere: the price is plain information, never a deal (the engine's
+    // `qualifies` doesn't look at ownership).
+    else if (formatOwned) reason = { kind: "ownedFormat" };
     else {
       reason = reasonFor(offer, settings.criteria);
       if (reason.kind === "qualifies" && !bestTaken) {
@@ -122,7 +125,7 @@ export function reasonText(row: PriceRow, criteria: DealCriteria, region: Region
     case "belowDiscount":
       return `Only ${r.pct}% off · you want ${criteria.minDiscountPct}%+`;
     case "noDiscount":
-      return "No discount · at list price";
+      return "At list price";
     case "noList":
       return "No list price to compare";
     case "owned":
@@ -138,6 +141,21 @@ export function reasonText(row: PriceRow, criteria: DealCriteria, region: Region
 
 export function isGoodReason(r: RowReason): boolean {
   return r.kind === "best" || r.kind === "qualifies" || r.kind === "owned" || r.kind === "ownedFormat";
+}
+
+/** A deal row: the only rows that get the fold, the BEST stamp and the tangerine discount stamp. */
+export function isDealReason(r: RowReason): boolean {
+  return r.kind === "best" || r.kind === "qualifies";
+}
+
+/** The store's short name where the format is already clear (links, chart): "Kobo" for both Kobo stores. */
+export function storeName(r: RetailerCode): string {
+  return r === "kobo_ebook" || r === "kobo_audiobook" ? "Kobo" : RETAILER_LABEL[r];
+}
+
+/** True when the shown format is owned at any store: nothing on screen may present it as a deal. */
+export function formatIsOwned(detail: BookDetail): boolean {
+  return detail.owned.some((o) => o.format === detail.format);
 }
 
 /** "Under $8 · 30%+ off" (phone) and "under $8 and 30%+ off" (desktop) both read from these parts. */
@@ -164,24 +182,35 @@ export function joinNames(names: string[]): string {
 // ---- Price summary extras ------------------------------------------------------------------------------------------
 
 export const RANGE_LABEL: Record<HistoryRange, string> = { "90d": "90 days", "1y": "1 year", all: "All time" };
-export const RANGE_MEDIAN: Record<HistoryRange, string> = { "90d": "90-day median", "1y": "1-year median", all: "All-time median" };
 
 /** Convertible display values only: an unconvertible price is in another currency and can't be compared. */
 function comparable(p: DisplayPrice, currency: string): boolean {
   return !p.unconvertible && p.display.currency === currency;
 }
 
+const DAY = 86_400_000;
+export const TYPICAL_DAYS = 90;
+
 /**
- * Time-weighted median of the range, in display minor units: each price counts for as long as it held (until the
- * retailer's next point, or `now`), so a one-day dip doesn't drag "typical" down. Null with no comparable points.
+ * The typical price: a time-weighted median over the last 90 days, whatever range is loaded (1 year and All
+ * contain those days). Each price counts for as long as it held: from its point (or the window's start, for the
+ * price already holding then) until the store's next point, or until now while the store still has an offer. A
+ * store with no current offer stops at its last point. A one-day dip doesn't drag it down. Null with no comparable
+ * prices in the window; `converted` when the median price itself was a converted one.
  */
-export function typicalPrice(detail: BookDetail, currency: string, now: number): number | null {
-  const spans: { v: number; w: number }[] = [];
+export function typicalPrice(detail: BookDetail, currency: string, now: number): { amount: number; converted: boolean } | null {
+  const from = now - TYPICAL_DAYS * DAY;
+  const live = new Set(detail.offers.map((o) => o.observation.retailer));
+  const spans: { v: number; w: number; converted: boolean }[] = [];
   for (const s of detail.history) {
-    const pts = s.points.filter((p) => comparable(p.current, currency)).sort((a, b) => a.at - b.at);
+    const pts = [...s.points].sort((a, b) => a.at - b.at);
     pts.forEach((p, i) => {
-      const until = i + 1 < pts.length ? pts[i + 1].at : Math.max(now, p.at);
-      spans.push({ v: p.current.display.amount, w: Math.max(until - p.at, 1) });
+      if (!comparable(p.current, currency)) return;
+      const next = i + 1 < pts.length ? pts[i + 1].at : live.has(s.retailer) ? Math.max(now, p.at) : p.at;
+      const start = Math.max(p.at, from);
+      const until = Math.min(next, now);
+      if (until <= start) return;
+      spans.push({ v: p.current.display.amount, w: until - start, converted: p.current.converted });
     });
   }
   if (!spans.length) return null;
@@ -190,27 +219,33 @@ export function typicalPrice(detail: BookDetail, currency: string, now: number):
   let acc = 0;
   for (const x of spans) {
     acc += x.w;
-    if (acc >= half) return x.v;
+    if (acc >= half) return { amount: x.v, converted: x.converted };
   }
-  return spans[spans.length - 1].v;
+  const last = spans[spans.length - 1];
+  return { amount: last.v, converted: last.converted };
 }
 
-/** The list price most offers agree on (list prices are normalised across retailers), else the newest history list. */
-export function listPrice(detail: BookDetail, currency: string): DisplayPrice | null {
+/**
+ * The list price most offers agree on (list prices are normalised across retailers), else the newest history list.
+ * With `charged`, a list in that charged currency (for a chart drawn in a store's own currency).
+ */
+export function listPrice(detail: BookDetail, currency: string, charged = false): DisplayPrice | null {
+  const fits = (p: DisplayPrice) => p.charged.amount > 0 && (charged ? p.charged.currency === currency : comparable(p, currency));
+  const amount = (p: DisplayPrice) => (charged ? p.charged.amount : p.display.amount);
   const counts = new Map<number, { n: number; p: DisplayPrice }>();
   for (const o of detail.offers) {
-    if (o.list.charged.amount <= 0 || !comparable(o.list, currency)) continue;
-    const k = o.list.display.amount;
+    if (!fits(o.list)) continue;
+    const k = amount(o.list);
     const c = counts.get(k);
     counts.set(k, { n: (c?.n ?? 0) + 1, p: c?.p ?? o.list });
   }
   let best: { n: number; p: DisplayPrice } | null = null;
-  for (const c of counts.values()) if (!best || c.n > best.n || (c.n === best.n && c.p.display.amount > best.p.display.amount)) best = c;
+  for (const c of counts.values()) if (!best || c.n > best.n || (c.n === best.n && amount(c.p) > amount(best.p))) best = c;
   if (best) return best.p;
   let newest: { at: number; p: DisplayPrice } | null = null;
   for (const s of detail.history) {
     for (const pt of s.points) {
-      if (pt.list.charged.amount > 0 && comparable(pt.list, currency) && (!newest || pt.at > newest.at)) newest = { at: pt.at, p: pt.list };
+      if (fits(pt.list) && (!newest || pt.at > newest.at)) newest = { at: pt.at, p: pt.list };
     }
   }
   return newest?.p ?? null;

@@ -1,10 +1,10 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { REGION_CURRENCY, RETAILER_LABEL } from "../../../core/codes";
 import type { BookDetail, RegionCode } from "../../../engine/api";
 import { cx } from "../../components";
 import { shortDate } from "./history";
 import { formatDisplayPrice, formatMoney } from "./money";
-import { RANGE_LABEL, RANGE_MEDIAN, listPrice, lowestSeenAt, shownDiscount, typicalPrice } from "./prices";
+import { RANGE_LABEL, TYPICAL_DAYS, formatIsOwned, listPrice, lowestSeenAt, shownDiscount, typicalPrice } from "./prices";
 import styles from "./PriceSummary.module.css";
 
 export interface PriceSummaryProps {
@@ -14,7 +14,10 @@ export interface PriceSummaryProps {
   headingLevel: 2 | 3;
 }
 
-/** The price summary, as a ruled due-date card: best now, lowest seen, typical (median) and list price. */
+/**
+ * The price summary, as a ruled due-date card: best now, lowest seen, typical (always the 90-day median) and list
+ * price. For a format the reader owns, "Best now" is plain information, not a deal.
+ */
 export function PriceSummary({ detail, region, now, headingLevel }: PriceSummaryProps) {
   const H = `h${headingLevel}` as "h2";
   const id = useId();
@@ -24,15 +27,27 @@ export function PriceSummary({ detail, region, now, headingLevel }: PriceSummary
   const lowAt = lowestSeenAt(detail, currency);
   const typical = typicalPrice(detail, currency, now);
   const list = listPrice(detail, currency);
+  const owned = formatIsOwned(detail);
+  const off = !owned && bestOffer ? shownDiscount(bestOffer) : null;
 
-  const stats: { label: string; value: string; note: string; hot?: boolean }[] = [
+  const stats: { label: string; value: string; note: ReactNode; hot?: boolean }[] = [
     {
       label: "Best now",
       value: summary.lowestNow ? formatDisplayPrice(summary.lowestNow, region).primary : "—",
-      note: summary.lowestNowRetailer
-        ? [RETAILER_LABEL[summary.lowestNowRetailer], bestOffer && shownDiscount(bestOffer) !== null ? `${shownDiscount(bestOffer)}% off` : null].filter(Boolean).join(" · ")
-        : "No price yet",
-      hot: !!summary.lowestNow,
+      note: summary.lowestNowRetailer ? (
+        <>
+          {RETAILER_LABEL[summary.lowestNowRetailer]}
+          {off !== null && (
+            <>
+              {" · "}
+              <span className={styles.nw}>{off}% off</span>
+            </>
+          )}
+        </>
+      ) : (
+        "No price yet"
+      ),
+      hot: !!summary.lowestNow && !owned,
     },
     {
       label: "Lowest seen",
@@ -41,8 +56,8 @@ export function PriceSummary({ detail, region, now, headingLevel }: PriceSummary
     },
     {
       label: "Typical",
-      value: typical === null ? "—" : formatMoney({ amount: typical, currency }, region),
-      note: typical === null ? "Not enough history" : RANGE_MEDIAN[detail.range],
+      value: typical === null ? "—" : `${typical.converted ? "≈ " : ""}${formatMoney({ amount: typical.amount, currency }, region)}`,
+      note: typical === null ? "Not enough history" : `${TYPICAL_DAYS}-day median`,
     },
     {
       label: "List price",
@@ -58,7 +73,7 @@ export function PriceSummary({ detail, region, now, headingLevel }: PriceSummary
           Price summary
         </H>
         <em>
-          {RANGE_LABEL[detail.range]} · {currency}
+          {RANGE_LABEL[detail.range]}, {currency}
         </em>
       </div>
       <dl className={styles.grid}>
