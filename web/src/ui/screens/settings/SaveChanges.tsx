@@ -87,7 +87,7 @@ export function useSaveFlow(saved: Settings | undefined): SaveFlow {
       if (amazonReconnect) {
         toast.show({
           message: "Saved. Reconnect Amazon to check Audible and Kindle again.",
-          action: { label: "Reconnect", onAction: () => navigate("/settings/stores") },
+          action: { label: "Reconnect", onAction: () => navigate("/settings/stores?connect=amazon") },
           duration: 8000,
         });
       } else {

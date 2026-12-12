@@ -165,6 +165,7 @@ export function ConnectStep() {
         onLater={() => later("amazon")}
         fromShare={params.get("share") === "1"}
         onSharedRead={dropShareFlag}
+        origin="setup"
       />
       <PasswordSheet
         provider="librofm"

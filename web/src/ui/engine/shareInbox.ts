@@ -1,7 +1,8 @@
 /**
  * Web Share Target inbox. The service worker answers the manifest's `POST ./share-target` itself (it never reaches
- * GitHub Pages), keeps the shared text in Cache Storage, and redirects to the Amazon sign-in in setup
- * (`#/setup/connect?connect=amazon&share=1`), which reads it once. The lab reads the same inbox.
+ * GitHub Pages), keeps the shared text in Cache Storage, and redirects to the neutral share landing
+ * (`#/connect/amazon?share=1`). The landing sends the share on to where the Amazon sign-in began (setup, or Settings),
+ * whose sign-in sheet reads it once. The lab reads the same inbox.
  */
 
 export const SHARE_INBOX_CACHE = "dogear-share-inbox";
@@ -26,8 +27,8 @@ function field(form: FormData, name: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-/** Where a share lands: the Amazon sign-in sheet, told to read the inbox once. */
-export const SHARE_REDIRECT = "./#/setup/connect?connect=amazon&share=1";
+/** Where a share lands: the share landing, which knows where the Amazon sign-in began. */
+export const SHARE_REDIRECT = "./#/connect/amazon?share=1";
 
 /** Stores `{ shared, at }` (shared = url || text || title) and answers a 303 to SHARE_REDIRECT. */
 export async function handleShareTarget(
@@ -102,4 +103,30 @@ export async function sweepShareInbox(cacheStorage: CacheStorage, now: number): 
 export async function clearShareInbox(): Promise<void> {
   if (typeof caches === "undefined") return;
   await caches.delete(SHARE_INBOX_CACHE);
+}
+
+// ---- where the sign-in began -------------------------------------------------------------------------------------------
+
+/** Where an Amazon sign-in that ends in a share began: setup's Connect step, or Settings › Stores. */
+export type ShareOrigin = "setup" | "settings";
+export const SHARE_ORIGIN_KEY = "dogear.share.origin";
+
+/** Remembers where the Amazon sign-in began, for the share landing (the share itself carries no app state). */
+export function rememberShareOrigin(from: ShareOrigin, now: number = Date.now()): void {
+  try {
+    localStorage.setItem(SHARE_ORIGIN_KEY, JSON.stringify({ from, at: now }));
+  } catch {
+    // Storage blocked: the landing falls back to the setup status.
+  }
+}
+
+/** Where the last Amazon sign-in began, if that was under 15 minutes ago (a pending sign-in lasts that long). */
+export function readShareOrigin(now: number = Date.now()): ShareOrigin | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(SHARE_ORIGIN_KEY) ?? "null") as { from?: unknown; at?: unknown } | null;
+    if (!v || (v.from !== "setup" && v.from !== "settings") || typeof v.at !== "number" || now - v.at > INBOX_TTL_MS) return null;
+    return v.from;
+  } catch {
+    return null;
+  }
 }

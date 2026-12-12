@@ -1,6 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import type { ProviderCode } from "../../../engine/api";
 import { Button, buttonClass, cx } from "../../components";
 import styles from "./books.module.css";
 
@@ -95,10 +96,10 @@ export function SyncNowButton({ sync }: { sync: { start: () => void; busy: boole
   );
 }
 
-/** Reconnect / Sign in / Connect / Manage: goes to Stores & connections. */
-export function ConnectLink({ children, label, primary }: { children: ReactNode; label?: string; primary?: boolean }) {
+/** Reconnect / Sign in / Connect / Manage: goes to Stores & connections, straight into the store's sign-in for one. */
+export function ConnectLink({ children, label, primary, connect }: { children: ReactNode; label?: string; primary?: boolean; connect?: ProviderCode }) {
   return (
-    <Link to="/settings/stores" className={buttonClass({ variant: primary ? "primary" : "secondary", size: "sm" })} aria-label={label}>
+    <Link to={connect ? `/settings/stores?connect=${connect}` : "/settings/stores"} className={buttonClass({ variant: primary ? "primary" : "secondary", size: "sm" })} aria-label={label}>
       {children}
     </Link>
   );

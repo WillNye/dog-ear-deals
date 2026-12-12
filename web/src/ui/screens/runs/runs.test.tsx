@@ -174,7 +174,7 @@ describe("RunStatusProvider and the run panel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ready to check" }));
     const dialog = await screen.findByRole("dialog", { name: "Check finished, with warnings" });
     expect(within(dialog).getByText("7 deals found")).toBeTruthy();
-    expect(within(dialog).getByRole("link", { name: "Reconnect Kobo" }).getAttribute("href")).toBe("/settings/stores");
+    expect(within(dialog).getByRole("link", { name: "Reconnect Kobo" }).getAttribute("href")).toBe("/settings/stores?connect=kobo");
     fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
     fireEvent.click(screen.getByRole("button", { name: "Ready to check" }));
     expect(await screen.findByRole("dialog", { name: "Check for deals" })).toBeTruthy();

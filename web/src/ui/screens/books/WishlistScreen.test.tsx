@@ -75,7 +75,7 @@ describe("WishlistScreen", () => {
     expect(within(strip).getByText(/Last synced 2h ago/)).toBeTruthy();
     expect(within(strip).getByText("Chirp imports only books on sale.")).toBeTruthy();
     // Kobo's sign-in expired: Reconnect instead of Sync now.
-    expect(within(strip).getByRole("link", { name: "Reconnect Kobo wishlist" }).getAttribute("href")).toBe("/settings/stores");
+    expect(within(strip).getByRole("link", { name: "Reconnect Kobo wishlist" }).getAttribute("href")).toBe("/settings/stores?connect=kobo");
     // Imported lists link to their card.
     expect(within(strip).getAllByRole("link", { name: /^Update / }).length).toBe(3);
 

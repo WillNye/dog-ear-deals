@@ -85,7 +85,7 @@ export function WarningList({ warnings, className, onNavigate }: { warnings: Run
               {provider && SIGN_IN_CODES.has(w.code) && (
                 <>
                   {" "}
-                  <Link to="/settings/stores" onClick={onNavigate}>
+                  <Link to={`/settings/stores?connect=${provider}`} onClick={onNavigate}>
                     {w.code === "not_connected" ? `Connect ${PROVIDER_LABEL[provider]}` : `Reconnect ${PROVIDER_LABEL[provider]}`}
                   </Link>
                 </>

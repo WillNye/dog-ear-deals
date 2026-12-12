@@ -11,12 +11,15 @@ import { PasswordSheet } from "../onboarding/PasswordSheet";
  * the paste fallback, the Libro.fm and Chirp forms, and Kobo's code. Settings only opens them and says when one
  * connects. Closing a sheet never untracks the store.
  */
-export function ConnectSheet({ provider, connection, chirpWishlist, onClose }: {
+export function ConnectSheet({ provider, connection, chirpWishlist, onClose, fromShare = false, onSharedRead }: {
   provider: ProviderCode | null;
   connection: ConnectionView | undefined;
   /** Chirp's wishlist is one of the reader's lists (picked in setup): the Chirp sheet says only on-sale books come in. */
   chirpWishlist: boolean;
   onClose: () => void;
+  /** Opened by the Android share sheet: Amazon's sheet reads the shared address once (see AmazonSheet). */
+  fromShare?: boolean;
+  onSharedRead?: () => void;
 }) {
   const toast = useToast();
   const engine = useEngine();
@@ -39,6 +42,9 @@ export function ConnectSheet({ provider, connection, chirpWishlist, onClose }: {
         connection={provider === "amazon" ? connection : undefined}
         onConnected={() => connected("amazon")}
         onLater={onClose}
+        fromShare={fromShare}
+        onSharedRead={onSharedRead}
+        origin="settings"
       />
       <PasswordSheet
         provider="librofm"

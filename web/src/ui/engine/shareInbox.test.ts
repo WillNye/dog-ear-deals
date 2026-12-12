@@ -46,7 +46,7 @@ describe("share inbox", () => {
   it("stores url || text || title and redirects 303 to the Amazon sign-in in setup", async () => {
     const res = await handleShareTarget(sharePost({ title: "T", text: "Page not found https://x" }), caches, SCOPE, 42);
     expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe(SCOPE + "#/setup/connect?connect=amazon&share=1");
+    expect(res.headers.get("location")).toBe(SCOPE + "#/connect/amazon?share=1");
     const stored = caches.stores.get(SHARE_INBOX_CACHE)!.get(shareInboxKey(SCOPE))!;
     expect(await stored.json()).toEqual({ shared: "Page not found https://x", at: 42 });
   });

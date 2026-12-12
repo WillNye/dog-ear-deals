@@ -4,7 +4,7 @@
  * proxy calls and every cross-origin request go straight to the network.
  */
 import { cleanupOutdatedCaches, precacheAndRoute } from "workbox-precaching";
-import { handleShareTarget, isShareTargetRequest, sweepShareInbox } from "./lab/shareInbox";
+import { handleShareTarget, isShareTargetRequest, sweepShareInbox } from "./ui/engine/shareInbox";
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<string | { url: string; revision: string | null }>;

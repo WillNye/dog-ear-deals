@@ -1,5 +1,6 @@
 import { Info, Lock, TriangleAlert } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import { PROVIDER_LABEL, PROVIDER_RETAILERS, RETAILER_FORMAT, RETAILER_LABEL } from "../../../core";
 import type { ConnectionView, ProviderCode, RetailerCode, Settings } from "../../../engine/api";
 import { Button, cx, Sheet, Switch, useIsDesktop, useToast } from "../../components";
@@ -29,7 +30,34 @@ export function StoresPage() {
   const desktop = useIsDesktop();
   const [howOpen, setHowOpen] = useState(false);
   const [connecting, setConnecting] = useState<ProviderCode | null>(null);
+  const [fromShare, setFromShare] = useState(false);
   const [disconnecting, setDisconnecting] = useState<ProviderCode | null>(null);
+
+  // `?connect=<provider>` opens that store's sign-in at once (every Reconnect link, and the Android share landing with
+  // `&share=1`). The parameters leave the URL straight away, so Back and a reload don't reopen it.
+  const [params, setParams] = useSearchParams();
+  const linked = params.get("connect");
+  const linkKey = linked ? `${linked}|${params.get("share") ?? ""}` : null;
+  const [seenLink, setSeenLink] = useState<string | null>(null);
+  if (linkKey !== seenLink) {
+    setSeenLink(linkKey);
+    if (linked && (PROVIDER_ORDER as readonly string[]).includes(linked)) {
+      setConnecting(linked as ProviderCode);
+      setFromShare(params.get("share") === "1");
+    }
+  }
+  useEffect(() => {
+    if (!linked) return;
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        next.delete("connect");
+        next.delete("share");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [linked, setParams]);
 
   const header = (
     <SectionHeader
@@ -108,7 +136,12 @@ export function StoresPage() {
         provider={connecting}
         connection={connecting ? byProvider.get(connecting) : undefined}
         chirpWishlist
-        onClose={() => setConnecting(null)}
+        onClose={() => {
+          setConnecting(null);
+          setFromShare(false);
+        }}
+        fromShare={fromShare}
+        onSharedRead={() => setFromShare(false)}
       />
       <DisconnectSheet provider={disconnecting} onClose={() => setDisconnecting(null)} />
     </>

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ConnectionView } from "../../../engine/api";
 import { Button, ErrorCard, Sheet, cx, useNow } from "../../components";
 import { useEngine } from "../../engine/provider";
-import { readShareInbox } from "../../../lab/shareInbox";
+import { readShareInbox, rememberShareOrigin, type ShareOrigin } from "../../engine/shareInbox";
 import styles from "./Connect.module.css";
 import { FLAG, useDevice } from "./hooks";
 import { signInFailure } from "./PasswordSheet";
@@ -60,6 +60,8 @@ export interface AmazonSheetProps {
    */
   fromShare?: boolean;
   onSharedRead?: () => void;
+  /** Where this sign-in began: a share at its end comes back here (setup's Connect step, or Settings › Stores). */
+  origin: ShareOrigin;
 }
 
 /**
@@ -67,7 +69,7 @@ export interface AmazonSheetProps {
  * installed app takes the address from the share sheet instead.
  */
 export function AmazonSheet({
-  open, onOpenChange, connection, onConnected, onLater, fromShare = false, onSharedRead,
+  open, onOpenChange, connection, onConnected, onLater, fromShare = false, onSharedRead, origin,
 }: AmazonSheetProps) {
   const engine = useEngine();
   const now = useNow(1000);
@@ -96,6 +98,7 @@ export function AmazonSheet({
     setBlockedUrl(null);
     try {
       const r = await engine.amazonBegin();
+      rememberShareOrigin(origin);
       keepUrl(r.url);
       setBegun(r);
       setRestarted(false);

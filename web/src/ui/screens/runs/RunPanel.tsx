@@ -14,7 +14,7 @@ import { RetailerRow, stepsFor, WarningList } from "./RunParts";
 import styles from "./Runs.module.css";
 import { FINISHED_PHASES, type JobState } from "./runState";
 import {
-  canRetry, countdown, refusalMessage, retailersDone, runWarning, START_FAILED, useStartCheck, withUnconnected,
+  canRetry, connectPath, countdown, refusalMessage, retailersDone, runWarning, START_FAILED, useStartCheck, withUnconnected,
 } from "../../engine/checks";
 
 export interface RunPanelProps {
@@ -388,7 +388,7 @@ function useIdleView({ open, gate, onClose }: { open: boolean; gate: RunGate | n
                     : `Sign in so we can check ${p.retailers.map((r) => RETAILER_LABEL[r]).join(" and ")}.`}
                 </span>
               </div>
-              <Button size="sm" variant="primary" onClick={() => go("/settings/stores")}>
+              <Button size="sm" variant="primary" onClick={() => go(connectPath([p.provider]))}>
                 Connect
               </Button>
               <Button size="sm" className={styles.onSurface} onClick={() => setSkip((s) => [...s, p.provider])}>

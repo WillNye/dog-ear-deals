@@ -1,8 +1,8 @@
 import { ArrowUpDown, BookOpen, Headphones, LibraryBig } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { RETAILERS, RETAILER_FORMAT, RETAILER_LABEL } from "../../../core";
+import { RETAILERS, RETAILER_FORMAT, RETAILER_LABEL, RETAILER_PROVIDER } from "../../../core";
 import type {
-  JobSnapshot, LibraryQuery, LibraryRetailerSummary, OwnedBook, RetailerCode, RetailerReadiness,
+  JobSnapshot, LibraryQuery, LibraryRetailerSummary, OwnedBook, ProviderCode, RetailerCode, RetailerReadiness,
 } from "../../../engine/api";
 import {
   BookCard, BookCollection, Button, Card, EmptyState, ErrorCard, FilterMenu, SearchField, Segmented, Skeleton, cx,
@@ -388,7 +388,7 @@ function Summary({
                 titleNote={hasNoCount(s, blocker) ? undefined : `· ${formatCount(s.count)}`}
                 status={status}
                 note={blocker === "anonymous" ? UNKNOWN_NOTE : undefined}
-                action={blockerAction(blocker, `${label} library`)}
+                action={blockerAction(blocker, `${label} library`, RETAILER_PROVIDER[s.retailer])}
               />
             );
           })}
@@ -450,22 +450,26 @@ function Summary({
             </span>
           )}
         </div>
-        <div className={styles.lcountAction}>{blocker ? blockerAction(blocker, `${label} library`) : syncAction()}</div>
+        <div className={styles.lcountAction}>{blocker ? blockerAction(blocker, `${label} library`, RETAILER_PROVIDER[r]) : syncAction()}</div>
       </Card>
     </div>
   );
 }
 
-function blockerAction(blocker: Blocker, label: string): ReactNode {
+function blockerAction(blocker: Blocker, label: string, provider: ProviderCode): ReactNode {
   if (blocker === "expired") {
     return (
-      <ConnectLink primary label={`Reconnect ${label}`}>
+      <ConnectLink primary label={`Reconnect ${label}`} connect={provider}>
         Reconnect
       </ConnectLink>
     );
   }
   if (blocker === "anonymous" || blocker === "not_connected") {
-    return <ConnectLink label={`Sign in for ${label}`}>Sign in</ConnectLink>;
+    return (
+      <ConnectLink label={`Sign in for ${label}`} connect={provider}>
+        Sign in
+      </ConnectLink>
+    );
   }
   if (blocker === "untracked") {
     return <ConnectLink label={`Manage ${label} in your stores`}>Manage</ConnectLink>;

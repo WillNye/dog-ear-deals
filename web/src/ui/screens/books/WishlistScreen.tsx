@@ -1,7 +1,7 @@
 import { ArrowUpDown, BellOff, Eye, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { RETAILER_LABEL } from "../../../core";
+import { RETAILER_LABEL, RETAILER_PROVIDER } from "../../../core";
 import type {
   ExportView, JobSnapshot, LibraryExportKind, OriginView, RegionCode, RetailerReadiness, SyncStatus, TbrTotals,
   WishlistOrigin, WishlistQuery, WishlistRow,
@@ -421,12 +421,16 @@ function Sources({
             );
           } else if (blocker === "expired") {
             action = (
-              <ConnectLink primary label={`Reconnect ${title}`}>
+              <ConnectLink primary label={`Reconnect ${title}`} connect={RETAILER_PROVIDER[s.retailer]}>
                 Reconnect
               </ConnectLink>
             );
           } else if (blocker === "not_connected" || blocker === "anonymous") {
-            action = <ConnectLink label={`Sign in for ${title}`}>Sign in</ConnectLink>;
+            action = (
+              <ConnectLink label={`Sign in for ${title}`} connect={RETAILER_PROVIDER[s.retailer]}>
+                Sign in
+              </ConnectLink>
+            );
           } else if (blocker === null) {
             action = <SyncNowButton sync={sync} />;
           }

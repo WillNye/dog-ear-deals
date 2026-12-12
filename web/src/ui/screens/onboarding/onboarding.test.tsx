@@ -251,6 +251,17 @@ describe("connect", () => {
     await prime((e) => e.saveStructuralSettings({ trackedRetailers: retailers }));
   }
 
+  it("Continue never takes a finished setup back to in progress", async () => {
+    const engine = await prime(async (e) => {
+      await e.saveStructuralSettings({ trackedRetailers: ["librofm"] });
+      await e.updateSettings({ onboarding: { status: "finished", step: "first_check" } });
+    });
+    renderAt("/setup/connect", { engine });
+    fireEvent.click(await screen.findByRole("button", { name: /Continue/ }, SLOW));
+    await waitFor(() => expect(where()).toBe("/setup/ready"));
+    expect((await engine.getSettings()).onboarding).toMatchObject({ status: "finished", step: "ready" });
+  });
+
   it("shows Libro.fm's wrong-password message, and never keeps the password", async () => {
     await track("librofm");
     renderAt("/setup/connect?connect=librofm");
@@ -322,7 +333,7 @@ describe("connect", () => {
 
   it("finishes Amazon from the share sheet: share=1 reads the shared address once, then drops the flag", async () => {
     // The service worker kept the shared "Page not found" address and sent the app here.
-    const { handleShareTarget } = await import("../../../lab/shareInbox");
+    const { handleShareTarget } = await import("../../engine/shareInbox");
     const entries = new Map<string, Response>();
     const cache = {
       match: vi.fn(async (k: string) => entries.get(k)?.clone()),
@@ -353,7 +364,7 @@ describe("connect", () => {
   }, 10_000);
 
   it("on the installed Android app, the share landing and the visibility check submit the shared code once", async () => {
-    const { handleShareTarget } = await import("../../../lab/shareInbox");
+    const { handleShareTarget } = await import("../../engine/shareInbox");
     const entries = new Map<string, Response>();
     // Cache Storage is slow enough that the second reader's match lands before the first reader's delete.
     const cache = {

@@ -13,6 +13,7 @@ import { RunsScreen } from "./screens/runs";
 import { SettingsScreen } from "./screens/settings";
 import { AppShell, BareShell } from "./shell/AppShell";
 import { BookSheet } from "./shell/BookSheet";
+import { ShareLanding } from "./shell/ShareLanding";
 import { useEngineStart } from "./engine/start";
 
 // Dev-only: the constant check lets production builds drop the gallery entirely.
@@ -50,6 +51,7 @@ export function AppRoutes() {
           )}
           <Route element={<BareShell />}>
             <Route path="/setup/*" element={<OnboardingScreen />} />
+            <Route path="/connect/:provider" element={<ShareLanding />} />
           </Route>
           <Route element={<AppShell />}>
             <Route index element={<HomeRedirect />} />

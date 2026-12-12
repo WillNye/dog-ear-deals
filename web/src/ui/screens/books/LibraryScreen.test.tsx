@@ -66,7 +66,7 @@ describe("LibraryScreen", () => {
     expect(screen.getAllByText(/We can't see what you already own on Chirp/).length).toBe(1);
     const signIns = screen.getAllByRole("link", { name: /^Sign in/ });
     expect(signIns.length).toBe(1);
-    expect(signIns[0]!.getAttribute("href")).toBe("/settings/stores");
+    expect(signIns[0]!.getAttribute("href")).toBe("/settings/stores?connect=chirp");
   });
 
   it("offers one Sync now for a store that was never synced", async () => {

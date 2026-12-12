@@ -47,8 +47,14 @@ export function useEngineQuery<T>(load: (engine: EngineApi) => Promise<T>, topic
 export function useSetup() {
   const engine = useEngine();
   const navigate = useNavigate();
+  // Saving a step marks setup in progress, but never takes a finished setup back: only the first check finishes it,
+  // and a reader back in setup later (a reconnect, the checklist) must still land on Deals next time.
   const save = useCallback(
-    (patch: Partial<OnboardingState>) => engine.updateSettings({ onboarding: { status: "in_progress", ...patch } }),
+    async (patch: Partial<OnboardingState>) => {
+      const s = await engine.getSettings();
+      const status = s.onboarding.status === "finished" ? "finished" : "in_progress";
+      return engine.updateSettings({ onboarding: { status, ...patch } });
+    },
     [engine],
   );
   /** "Set up later": opens the app with the setup checklist. Never loses anything. */

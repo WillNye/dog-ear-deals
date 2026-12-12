@@ -34,7 +34,7 @@ import {
   type Tallies,
 } from "./labStore";
 import { opfsCheck, type OpfsResult } from "./opfsCheck";
-import { clearShareInbox, readShareInbox } from "./shareInbox";
+import { clearShareInbox, readShareInbox } from "../ui/engine/shareInbox";
 import { TurnstileTokens } from "../ui/engine/turnstile";
 
 export interface LabDeps {

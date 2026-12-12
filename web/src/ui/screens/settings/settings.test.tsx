@@ -113,6 +113,15 @@ describe("Stores & connections", () => {
     expect(screen.getByText(/Your sign-ins are stored on this device\./)).toBeTruthy();
   });
 
+  it("opens a store's sign-in straight from a link (?connect=), and closing it leaves the page clean", async () => {
+    renderAt("/settings/stores?connect=kobo");
+    const sheet = await screen.findByRole("dialog", { name: "Connect Kobo" });
+    expect(path).toBe("/settings/stores");
+    fireEvent.keyDown(sheet, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("region", { name: "Kobo" })).toBeTruthy();
+  });
+
   it("holds changes behind the unsaved bar until Save, and Discard puts them back", async () => {
     const save = vi.spyOn(engine, "saveStructuralSettings");
     renderAt("/settings/stores");
