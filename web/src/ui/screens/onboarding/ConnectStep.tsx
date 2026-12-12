@@ -43,6 +43,7 @@ export function ConnectStep() {
   const library = useEngineQuery((e) => e.librarySummary(), ["library", "connections"]);
   const [deferred, setDeferred] = useState<ProviderCode[]>(readDeferred);
   const [busy, setBusy] = useState(false);
+  const [announcement, setAnnouncement] = useState("");
 
   const sheet = params.get("connect");
   const openProvider = isProvider(sheet) ? sheet : null;
@@ -69,7 +70,8 @@ export function ConnectStep() {
   const connected = (p: ProviderCode) => {
     setLater(p, false);
     close();
-    toast.show({ message: `${PROVIDER_LABEL[p]} connected`, tone: "ok" });
+    // The card's Connected stamp shows it; a toast would follow the user onto the next step.
+    setAnnouncement(`${PROVIDER_LABEL[p]} connected`);
   };
   const later = (p: ProviderCode) => {
     if (p !== "chirp") setLater(p, true);
@@ -138,6 +140,9 @@ export function ConnectStep() {
         </ul>
       )}
 
+      <p className="visually-hidden" role="status" aria-live="polite">
+        {announcement}
+      </p>
       <AmazonSheet
         open={openProvider === "amazon"}
         onOpenChange={(o) => !o && close()}
@@ -270,7 +275,7 @@ function ProviderCard({
         {anonymous && (
           <p className={styles.cnm}>
             No sign-in needed: we still check Chirp prices. We can’t see what you already own on Chirp.
-            {chirpWishlist && " Chirp’s wishlist brings in only books on sale right now."}
+            {chirpWishlist && " Sign in to bring in your Chirp wishlist (only books on sale right now)."}
           </p>
         )}
         {provider === "chirp" && isConnected && chirpWishlist && (

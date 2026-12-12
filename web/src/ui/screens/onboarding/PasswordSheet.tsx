@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { Button, ErrorCard, Sheet, cx } from "../../components";
 import { useEngine } from "../../engine/provider";
 import styles from "./Connect.module.css";
+import { useDevice } from "./hooks";
 import shared from "./Onboarding.module.css";
 
 const TEXT = {
@@ -32,6 +33,7 @@ export interface PasswordSheetProps {
 export function PasswordSheet({ provider, open, onOpenChange, onConnected, onLater, chirpWishlist }: PasswordSheetProps) {
   const engine = useEngine();
   const t = TEXT[provider];
+  const device = useDevice();
   const emailId = useId();
   const pwId = useId();
   const errId = useId();
@@ -41,6 +43,16 @@ export function PasswordSheet({ provider, open, onOpenChange, onConnected, onLat
   const [working, setWorking] = useState(false);
   const [badCreds, setBadCreds] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  // Never keep a typed password once the sheet closes, however it closes (X, back, "Do this later").
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (!open) {
+      setPassword("");
+      setBadCreds(null);
+      setFailure(null);
+    }
+  }
 
   const submit = async () => {
     if (working) return;
@@ -55,8 +67,8 @@ export function PasswordSheet({ provider, open, onOpenChange, onConnected, onLat
       if (r.ok) {
         setPassword("");
         onConnected();
-      } else if (r.error === "bad_credentials") setBadCreds(r.message);
-      else setFailure(r.message);
+      } else if (r.error === "bad_credentials") setBadCreds(`${t.name} didn’t recognise that email and password.`);
+      else setFailure(signInFailure(t.name, r.error));
     } catch {
       setFailure(`${t.name} didn’t answer. Try again in a minute.`);
     } finally {
@@ -87,7 +99,14 @@ export function PasswordSheet({ provider, open, onOpenChange, onConnected, onLat
           >
             {working ? "Signing in…" : `Sign in to ${t.name}`}
           </Button>
-          <Button variant="ghost" block onClick={onLater}>
+          <Button
+            variant="ghost"
+            block
+            onClick={() => {
+              setPassword("");
+              onLater();
+            }}
+          >
             {provider === "chirp" ? "Use Chirp without signing in" : "Do this later"}
           </Button>
           <p className={styles.fine}>
@@ -105,7 +124,7 @@ export function PasswordSheet({ provider, open, onOpenChange, onConnected, onLat
           <Info aria-hidden="true" />
           <span>
             Optional. Without a sign-in we still check Chirp prices, but we can’t see what you already own on Chirp.
-            {chirpWishlist && " Chirp’s wishlist brings in only books that are on sale right now."}
+            {chirpWishlist && " Sign in to bring in your Chirp wishlist (only books on sale right now)."}
           </span>
         </p>
       )}
@@ -168,7 +187,7 @@ export function PasswordSheet({ provider, open, onOpenChange, onConnected, onLat
         <p className={shared.trustText}>
           <b>Sent once to sign you in. We never keep your password.</b>
           <span>
-            It passes through our relay to {t.name} and isn’t stored or logged. Only the sign-in stays, on this phone.
+            It passes through our relay to {t.name} and isn’t stored or logged. Only the sign-in stays, on this {device}.
           </span>
         </p>
       </div>
@@ -179,4 +198,20 @@ export function PasswordSheet({ provider, open, onOpenChange, onConnected, onLat
       )}
     </Sheet>
   );
+}
+
+/** UI-owned copy for a failed sign-in; the engine's own message is never shown. */
+export function signInFailure(name: string, error: string): string {
+  switch (error) {
+    case "unavailable":
+      return `${name} isn’t answering right now. Try again in a few minutes.`;
+    case "timeout":
+      return `${name} took too long to answer. Try again.`;
+    case "disabled":
+      return "Sign-in is paused for now. Try again later.";
+    case "expired":
+      return "That sign-in timed out. Start again; it takes about a minute.";
+    default:
+      return `${name} didn’t connect. Try again in a minute.`;
+  }
 }

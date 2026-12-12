@@ -5,7 +5,8 @@ import { Button, ErrorCard, Sheet, cx } from "../../components";
 import { useEngine } from "../../engine/provider";
 import { readShareInbox } from "../../../lab/shareInbox";
 import styles from "./Connect.module.css";
-import { FLAG, useNow } from "./hooks";
+import { FLAG, useDevice, useNow } from "./hooks";
+import { signInFailure } from "./PasswordSheet";
 import { isStandalone, manualInstallSteps, platform, useInstall } from "./install";
 import shared from "./Onboarding.module.css";
 
@@ -62,6 +63,7 @@ export interface AmazonSheetProps {
 export function AmazonSheet({ open, onOpenChange, connection, onConnected, onLater }: AmazonSheetProps) {
   const engine = useEngine();
   const now = useNow(1000);
+  const device = useDevice();
   const { installed } = useInstall();
   const android = platform() === "android";
   const [skipNudge, setSkipNudge] = useState(false);
@@ -121,7 +123,7 @@ export function AmazonSheet({ open, onOpenChange, connection, onConnected, onLat
       }
       if (r.error === "wrong_url") setProblem({ kind: "wrong" });
       else if (r.error === "expired" || r.error === "timeout") setProblem({ kind: "expired" });
-      else setProblem({ kind: "other", message: r.message });
+      else setProblem({ kind: "other", message: signInFailure("Amazon", r.error) });
     } catch {
       setProblem({ kind: "other", message: "That didn’t go through. Try again in a minute." });
     } finally {
@@ -262,7 +264,7 @@ export function AmazonSheet({ open, onOpenChange, connection, onConnected, onLat
           className={styles.problem}
           actions={
             <>
-              <Button size="sm" variant="primary" onClick={reopen} iconAfter={<ArrowUpRight aria-hidden="true" />}>
+              <Button size="sm" variant="line" onClick={reopen} iconAfter={<ArrowUpRight aria-hidden="true" />}>
                 Reopen Amazon
               </Button>
               <Button size="sm" variant="line" onClick={() => pasteRef.current?.focus()}>
@@ -294,7 +296,7 @@ export function AmazonSheet({ open, onOpenChange, connection, onConnected, onLat
             {working ? "Connecting…" : "Continue"}
           </Button>
           <p className={styles.ask}>
-            If your phone asks, tap <b>Paste</b>. We only look after you tap Continue.
+            If your {device === "phone" ? "phone" : "browser"} asks, tap <b>Paste</b>. We only look after you tap Continue.
           </p>
           {problem?.kind === "clipboard" && (
             <p className={styles.ferr} role="alert">

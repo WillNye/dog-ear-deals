@@ -7,6 +7,7 @@ import { useEngine } from "../../engine/provider";
 import styles from "./Connect.module.css";
 import { formatClock } from "./format";
 import { useEngineEvents, useNow } from "./hooks";
+import { signInFailure } from "./PasswordSheet";
 
 type Code = { code: string; activationUrl: string; expiresAt: number };
 type State =
@@ -88,7 +89,7 @@ function KoboBody({ connection, onConnected, onLater }: KoboSheetProps) {
           </Button>
         }
       >
-        <p>{state.error === "unavailable" ? "Try later from Settings." : state.message}</p>
+        <p>{state.error === "unavailable" ? "Try later from Settings." : signInFailure("Kobo", state.error)}</p>
       </ErrorCard>
     );
   }
