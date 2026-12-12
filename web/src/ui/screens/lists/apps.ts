@@ -57,7 +57,7 @@ export const READING_APPS: readonly ReadingApp[] = [
     kind: "custom",
     name: EXPORT_KIND_LABEL.custom,
     mark: null,
-    shelf: "Title + Author columns",
+    shelf: "Title + Author",
     steps: ["Open the sheet in your spreadsheet app. It needs a **Title** and an **Author** column.", "Save or export it as a **.csv** file.", "Come back and choose it."],
     link: null,
     columns: ["Title", "Author"],
