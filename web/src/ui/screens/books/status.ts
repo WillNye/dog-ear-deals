@@ -1,0 +1,74 @@
+import { RETAILER_LABEL, RETAILER_PROVIDER } from "../../../core";
+import type { RetailerCode, RetailerProgress, RetailerReadiness, SyncStatus } from "../../../engine/api";
+import { ago, formatCount } from "./format";
+import type { SourceStatus } from "./SourceCard";
+
+export type SourceKind = "wishlist" | "library";
+
+/** "Audible wishlist", "Kobo wishlist" (one wishlist covers both Kobo stores), "Kindle library". */
+export function sourceLabel(retailer: RetailerCode, kind: SourceKind): string {
+  const name = RETAILER_PROVIDER[retailer] === "kobo" && kind === "wishlist" ? "Kobo" : RETAILER_LABEL[retailer];
+  return `${name} ${kind}`;
+}
+
+/** What needs the user before this source can sync (shown instead of Sync now). */
+export type Blocker = "expired" | "not_connected" | "anonymous" | "region" | null;
+
+export function blockerOf(readiness: RetailerReadiness | undefined): Blocker {
+  switch (readiness?.status) {
+    case "expired":
+      return "expired";
+    case "not_connected":
+      return "not_connected";
+    case "anonymous":
+      return "anonymous";
+    case "unavailable_in_region":
+      return "region";
+    default:
+      return null;
+  }
+}
+
+/**
+ * One line of sync state for a wishlist or library: live progress while the running job works on this retailer,
+ * else what blocks it, else when it last synced.
+ */
+export function sourceStatus(
+  kind: SourceKind,
+  sync: SyncStatus | undefined,
+  readiness: RetailerReadiness | undefined,
+  lane: RetailerProgress | null,
+  now: number,
+): SourceStatus {
+  if (lane) {
+    if (lane.phase === "waiting") return { tone: "busy", text: "Waiting to sync…" };
+    if (kind === "library" && lane.phase === "library") {
+      const p = lane.total ? Math.min(1, lane.done / lane.total) : null;
+      return { tone: "busy", text: `${formatCount(lane.done)} books so far…`, progress: p };
+    }
+    if (kind === "wishlist" && lane.phase === "library") return { tone: "busy", text: "Syncing…" };
+    if (kind === "wishlist" && lane.phase === "wishlist") {
+      return { tone: "busy", text: lane.done > 0 ? `Syncing… ${formatCount(lane.done)} so far` : "Syncing…" };
+    }
+  }
+  switch (blockerOf(readiness)) {
+    case "expired":
+      return { tone: "error", text: "Sign-in expired" };
+    case "not_connected":
+      return { tone: "warn", text: "Not connected" };
+    case "anonymous":
+      return { tone: "warn", text: kind === "library" ? "Ownership unknown" : "Sign in to sync" };
+    case "region":
+      return { tone: "idle", text: "Not available in your region" };
+    default:
+      break;
+  }
+  if (readiness && !readiness.tracked) return { tone: "idle", text: "Not tracked" };
+  if (!sync || sync.lastOkAt === null) {
+    return sync?.lastAttemptOk === false ? { tone: "warn", text: "Last sync failed" } : { tone: "idle", text: "Never synced" };
+  }
+  if (sync.lastAttemptOk === false && sync.lastAttemptAt !== null && sync.lastAttemptAt > sync.lastOkAt) {
+    return { tone: "warn", text: `Sync failed ${ago(sync.lastAttemptAt, now)}` };
+  }
+  return { tone: "ok", text: `Last synced ${ago(sync.lastOkAt, now)}` };
+}
