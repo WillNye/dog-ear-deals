@@ -75,7 +75,7 @@ describe("welcome", () => {
     renderAt("/");
     expect(await screen.findByRole("heading", { level: 1, name: /Deals on your TBR/ })).toBeTruthy();
     expect(where()).toBe("/setup");
-    expect(screen.getByText(/Shopping in/)).toBeTruthy();
+    expect(await screen.findByText(/Shopping in/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Let’s go/ }));
     await waitFor(() => expect(where()).toBe("/setup/sources"));
     const s = await sample!.getSettings();
@@ -107,6 +107,12 @@ describe("sources", () => {
     expect(screen.getByText(/on-sale books only|only books on sale now/i)).toBeTruthy();
     fireEvent.click(skip);
     await waitFor(() => expect(where()).toBe("/setup/stores"));
+  });
+
+  it("moves focus to the new step's heading", async () => {
+    renderAt("/setup/sources");
+    const h1 = await screen.findByRole("heading", { level: 1 });
+    await waitFor(() => expect(document.activeElement).toBe(h1));
   });
 
   it("counts picks and goes to the first import", async () => {
@@ -211,7 +217,42 @@ describe("connect", () => {
     fireEvent.change(within(dialog).getByLabelText("Email"), { target: { value: "reader@example.com" } });
     fireEvent.change(within(dialog).getByLabelText("Password"), { target: { value: "wrong" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Sign in to Libro.fm" }));
-    expect(await within(dialog).findByRole("alert", {}, SLOW)).toHaveProperty("textContent", expect.stringMatching(/didn't recognise/));
+    expect(await within(dialog).findByRole("alert", {}, SLOW)).toHaveProperty("textContent", expect.stringMatching(/Libro.fm didn’t recognise that email and password\./));
+  });
+
+  it("clears the password after “Do this later”", async () => {
+    await track("librofm");
+    renderAt("/setup/connect?connect=librofm");
+    let dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Password"), { target: { value: "secret" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Do this later" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // Deferred now: the card says so, and offers Connect again.
+    expect(screen.getByText(/Skipped until you connect/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    dialog = await screen.findByRole("dialog");
+    expect((within(dialog).getByLabelText("Password") as HTMLInputElement).value).toBe("");
+  });
+
+  it("tells anonymous Chirp users to sign in for the wishlist", async () => {
+    await prime(async (e) => {
+      await e.saveStructuralSettings({ trackedRetailers: ["chirp", "librofm"] });
+      await e.updateSettings({ onboarding: { status: "in_progress", step: "connect", sourcesPicked: ["chirp"] } });
+    });
+    renderAt("/setup/connect");
+    expect(await screen.findByText(/Sign in to bring in your Chirp wishlist/)).toBeTruthy();
+    expect(screen.queryByText(/Chirp’s wishlist brings in only/)).toBeNull();
+  });
+
+  it("shows friendly copy, not the engine's message, when Kobo fails", async () => {
+    const engine = fakeEngine({
+      listConnections: async () => [conn("kobo")],
+      koboBegin: async () => ({ ok: false as const, error: "disabled", message: "proxy kill switch engaged" }),
+      getSettings: async () => settings({ trackedRetailers: ["kobo_ebook"] }),
+    });
+    renderAt("/setup/connect?connect=kobo", { engine });
+    expect(await screen.findByText("Sign-in is paused for now. Try again later.")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/proxy/);
   });
 
   it("lets Chirp be used without signing in", async () => {
@@ -268,7 +309,64 @@ describe("ready", () => {
   it("says so when there is nothing to check yet", async () => {
     renderAt("/setup/ready");
     expect(await screen.findByRole("heading", { level: 1, name: /Nothing to check yet/ }, SLOW)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Go to the app" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Go to the app" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Add your list/ })).toBeTruthy();
+  });
+
+  it("asks for a sign-in, not a list, when the list is there but no store can price", async () => {
+    await prime(async (e) => {
+      await e.saveStructuralSettings({ trackedRetailers: ["audible", "kindle"] });
+      const p = await e.previewExport({ name: "storygraph.csv", text: STORYGRAPH });
+      if (p.ok) await e.commitExport(p.previewId, { mode: "new" });
+    });
+    renderAt("/setup/ready");
+    expect(await screen.findByRole("heading", { level: 1, name: /Connect a store to check prices/ }, SLOW)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Add your list/ })).toBeNull();
+    expect(await screen.findByText(/Your list is ready, with 3 books/)).toBeTruthy();
+    expect(screen.getByText(/Chirp needs no sign-in/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Connect Amazon/ }));
+    await waitFor(() => expect(where()).toBe("/setup/connect?connect=amazon"));
+  });
+
+  it("asks for a store when the list is there but no store is picked", async () => {
+    await prime(async (e) => {
+      const p = await e.previewExport({ name: "storygraph.csv", text: STORYGRAPH });
+      if (p.ok) await e.commitExport(p.previewId, { mode: "new" });
+    });
+    renderAt("/setup/ready");
+    expect(await screen.findByRole("heading", { level: 1, name: /Pick a store to check/ }, SLOW)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Choose stores/ }));
+    await waitFor(() => expect(where()).toBe("/setup/stores"));
+  });
+
+  it("ticks only stores that can check prices", async () => {
+    await prime(async (e) => {
+      await e.saveStructuralSettings({ trackedRetailers: ["chirp", "librofm"] });
+      const p = await e.previewExport({ name: "storygraph.csv", text: STORYGRAPH });
+      if (p.ok) await e.commitExport(p.previewId, { mode: "new" });
+    });
+    renderAt("/setup/ready");
+    const stores = await screen.findByRole("list", {}, SLOW).then(() => screen.getByRole("heading", { name: /2 stores/ }).closest("section")!);
+    const items = within(stores).getAllByRole("listitem");
+    const libro = items.find((li) => li.textContent?.includes("Libro.fm"))!;
+    const chirp = items.find((li) => li.textContent?.includes("Chirp"))!;
+    expect(libro.textContent).toMatch(/Not connected/);
+    expect(within(libro).queryByLabelText("ready")).toBeNull();
+    expect(within(libro).getByRole("link", { name: "Connect Libro.fm" }).getAttribute("href")).toBe("/setup/connect?connect=librofm");
+    expect(within(chirp).getByLabelText("ready")).toBeTruthy();
+    expect(chirp.textContent).toMatch(/no sign-in/);
+  });
+
+  it("brings the criteria editor into view when it opens", async () => {
+    await prime(async (e) => {
+      await e.saveStructuralSettings({ trackedRetailers: ["chirp"] });
+      const p = await e.previewExport({ name: "storygraph.csv", text: STORYGRAPH });
+      if (p.ok) await e.commitExport(p.previewId, { mode: "new" });
+    });
+    const spy = vi.spyOn(Element.prototype, "scrollIntoView");
+    renderAt("/setup/ready");
+    fireEvent.click(await screen.findByRole("button", { name: /Price cap/ }, SLOW));
+    await waitFor(() => expect(spy).toHaveBeenCalled());
   });
 
   it("edits the criteria sentence in place", async () => {
@@ -316,6 +414,11 @@ describe("first check", () => {
     expect(screen.getByText("Kobo didn’t answer — 2 of 3 checked.")).toBeTruthy();
     expect(screen.getByText(/Kindle was busy, so 18 books weren’t checked/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /See my 2 deals/ })).toBeTruthy();
+    // Each deal counts once, at its cheapest store, so the rows add up to the headline.
+    const rows = within(screen.getByRole("list", { name: /Best price at/ })).getAllByRole("listitem");
+    expect(rows.find((r) => r.textContent?.includes("Libro.fm"))?.textContent).toMatch(/2 deals/);
+    expect(rows.find((r) => r.textContent?.includes("Kindle"))?.textContent).toMatch(/None cheapest here/);
+    await waitFor(() => expect(screen.getAllByRole("status").some((el) => el.textContent === "Check finished. 2 deals on your TBR.")).toBe(true));
     await waitFor(() => expect(f.updateSettings).toHaveBeenCalledWith({ onboarding: { status: "finished", step: "first_check" } }));
   });
 
@@ -338,6 +441,19 @@ describe("first check", () => {
     renderAt("/setup/check", { engine: f.engine });
     expect(await screen.findByRole("heading", { level: 1, name: /Checks are paused for now/ })).toBeTruthy();
     expect(f.updateSettings).not.toHaveBeenCalled();
+  });
+
+  it("explains a failed check in its own words", async () => {
+    const f = finishedEngine({
+      status: "failed",
+      dealsTotal: 0,
+      retailers: {},
+      warnings: [{ code: "network", message: "Couldn't reach the proxy", retailer: null, at: 0 }],
+    });
+    renderAt("/setup/check", { engine: f.engine });
+    expect(await screen.findByRole("heading", { level: 1, name: /didn’t finish/ })).toBeTruthy();
+    expect(screen.getByText("We couldn’t reach the stores this time.")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/proxy/);
   });
 
   it("explains a stopped check", async () => {
@@ -368,6 +484,22 @@ describe("setup checklist and home redirect", () => {
     expect(screen.getByText("Libro.fm not connected yet")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Hide" }));
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Finish setting up" })).toBeNull());
+  });
+
+  it("“Check anyway” keeps a deferred setup deferred", async () => {
+    await prime(async (e) => {
+      await e.updateSettings({ onboarding: { status: "deferred", step: "stores" } });
+      await e.saveStructuralSettings({ trackedRetailers: ["chirp"] });
+      const p = await e.previewExport({ name: "storygraph.csv", text: STORYGRAPH });
+      if (p.ok) await e.commitExport(p.previewId, { mode: "new" });
+    });
+    renderAt("/deals", { extra: <SetupChecklistCard /> });
+    fireEvent.click(await screen.findByRole("button", { name: "Check anyway" }, SLOW));
+    await waitFor(() => expect(where()).toBe("/setup/check"));
+    expect((await sample!.getSettings()).onboarding.status).toBe("deferred");
+    await act(async () => {
+      await sample!.cancelJob();
+    });
   });
 
   it("renders nothing once setup is finished", async () => {
