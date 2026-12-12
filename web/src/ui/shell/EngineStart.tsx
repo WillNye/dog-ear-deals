@@ -9,7 +9,8 @@ import { EngineLifecycle } from "./EngineLifecycle";
 /** Starting is usually instant: the skeleton shows only if it takes longer than this, so it never flickers. */
 const SPLASH_DELAY_MS = 300;
 
-function Splash() {
+/** The delayed "Opening your books" skeleton: while the engine starts, and while a screen's code loads. */
+export function Splash() {
   const [show, setShow] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setShow(true), SPLASH_DELAY_MS);

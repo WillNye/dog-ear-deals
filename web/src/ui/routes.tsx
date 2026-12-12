@@ -1,20 +1,31 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Route, Routes, useLocation, useNavigationType } from "react-router-dom";
-import LabPage from "../lab/LabPage";
 import { backgroundOf } from "./components/bookLink";
 import { NavTypeContext } from "./components/navigationType";
 import { ToastProvider } from "./components/Toast/Toast";
 import { BookScreen } from "./screens/book";
 import { LibraryScreen, WishlistScreen } from "./screens/books";
 import { DealsScreen } from "./screens/deals";
-import { ListsScreen } from "./screens/lists";
-import { HomeRedirect, OnboardingScreen } from "./screens/onboarding";
-import { RunsScreen } from "./screens/runs";
-import { SettingsScreen } from "./screens/settings";
+import { HomeRedirect } from "./screens/onboarding/HomeRedirect";
 import { AppShell, BareShell } from "./shell/AppShell";
 import { BookSheet } from "./shell/BookSheet";
+import { Splash } from "./shell/EngineStart";
 import { ShareLanding } from "./shell/ShareLanding";
 import { useEngineStart } from "./engine/start";
+
+/*
+ * Code splitting: Deals, Wishlist, Library and book details are in the main bundle (where the app opens and spends
+ * its time). Setup, Settings, lists, Runs and the lab load on first visit, behind the start skeleton.
+ */
+const OnboardingScreen = lazy(() => import("./screens/onboarding").then((m) => ({ default: m.OnboardingScreen })));
+const SettingsScreen = lazy(() => import("./screens/settings").then((m) => ({ default: m.SettingsScreen })));
+const ListsScreen = lazy(() => import("./screens/lists").then((m) => ({ default: m.ListsScreen })));
+const RunsScreen = lazy(() => import("./screens/runs/RunsPage").then((m) => ({ default: m.RunsPage })));
+const LabPage = lazy(() => import("../lab/LabPage"));
+
+function Load({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<Splash />}>{children}</Suspense>;
+}
 
 // Dev-only: the constant check lets production builds drop the gallery entirely.
 const Gallery = import.meta.env.DEV ? lazy(() => import("./gallery/Gallery")) : null;
@@ -38,7 +49,14 @@ export function AppRoutes() {
       <ToastProvider>
         {/* Always pass a location so the tree keeps the same shape (and stays mounted) when a sheet opens. */}
         <Routes location={background ?? location}>
-          <Route path="/lab" element={<LabPage />} />
+          <Route
+            path="/lab"
+            element={
+              <Load>
+                <LabPage />
+              </Load>
+            }
+          />
           {Gallery && (
             <Route
               path="/gallery"
@@ -50,7 +68,14 @@ export function AppRoutes() {
             />
           )}
           <Route element={<BareShell />}>
-            <Route path="/setup/*" element={<OnboardingScreen />} />
+            <Route
+              path="/setup/*"
+              element={
+                <Load>
+                  <OnboardingScreen />
+                </Load>
+              }
+            />
             <Route path="/connect/:provider" element={<ShareLanding />} />
           </Route>
           <Route element={<AppShell />}>
@@ -59,9 +84,30 @@ export function AppRoutes() {
             <Route path="/wishlist" element={<WishlistScreen />} />
             <Route path="/library" element={<LibraryScreen />} />
             <Route path="/book/:key" element={<BookScreen presentation="page" />} />
-            <Route path="/runs" element={<RunsScreen />} />
-            <Route path="/settings/lists/*" element={<ListsScreen />} />
-            <Route path="/settings/*" element={<SettingsScreen />} />
+            <Route
+              path="/runs"
+              element={
+                <Load>
+                  <RunsScreen />
+                </Load>
+              }
+            />
+            <Route
+              path="/settings/lists/*"
+              element={
+                <Load>
+                  <ListsScreen />
+                </Load>
+              }
+            />
+            <Route
+              path="/settings/*"
+              element={
+                <Load>
+                  <SettingsScreen />
+                </Load>
+              }
+            />
             <Route path="*" element={<HomeRedirect />} />
           </Route>
         </Routes>

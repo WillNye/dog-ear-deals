@@ -7,8 +7,8 @@ import type {
 } from "../../../engine/api";
 import { ToastProvider } from "../../components";
 import { engineError } from "../../engine/errors";
-import { EngineProvider, useEngine } from "../../engine/provider";
-import { isSampleEngine, type SampleEngine } from "../../engine/sample";
+import { EngineProvider } from "../../engine/provider";
+import { createSampleEngine, type SampleEngine } from "../../engine/sample";
 import { CriteriaSentence } from "./CriteriaSentence";
 import { HomeRedirect, OnboardingScreen, SetupChecklistCard } from "./index";
 
@@ -18,21 +18,15 @@ function Where() {
   return <output data-testid="where">{l.pathname + l.search}</output>;
 }
 
+/** The sample engine a test renders with when it brings none of its own (to read back what was saved). */
 let sample: SampleEngine | null = null;
-function Grab() {
-  const e = useEngine();
-  useEffect(() => {
-    if (isSampleEngine(e)) sample = e;
-  }, [e]);
-  return null;
-}
 
 function renderAt(path: string, { engine, extra }: { engine?: EngineApi; extra?: ReactNode } = {}) {
+  const e = engine ?? (sample = createSampleEngine());
   return render(
-    <EngineProvider engine={engine}>
+    <EngineProvider engine={e}>
       <ToastProvider>
         <MemoryRouter initialEntries={[path]}>
-          <Grab />
           <Routes>
             <Route path="/" element={<HomeRedirect />} />
             <Route path="/setup/*" element={<OnboardingScreen />} />

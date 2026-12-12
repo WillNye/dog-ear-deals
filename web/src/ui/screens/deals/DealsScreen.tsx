@@ -27,7 +27,9 @@ import { readSnapshot } from "../../components/collection/collectionCache";
 import { useEngineRefresh } from "../../engine/events";
 import { useEngine } from "../../engine/provider";
 import { PageHeader } from "../../shell/PageHeader";
-import { InstallNudgeCard, SetupChecklistCard } from "../onboarding";
+// The cards come from their own modules, so Deals doesn't pull all of setup into the main bundle.
+import { InstallNudgeCard } from "../onboarding/InstallNudge";
+import { SetupChecklistCard } from "../onboarding/SetupChecklist";
 import { CheckForDeals } from "./CheckForDeals";
 import { DealItem, MutedRow } from "./DealItem";
 import { DealSheet } from "./DealSheet";

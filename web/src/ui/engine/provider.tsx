@@ -1,16 +1,16 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
 import type { EngineApi } from "../../engine/api";
-import { createSampleEngine } from "./sample";
+import { lazyEngine } from "./lazyEngine";
 
 export type { EngineApi };
 
 /**
- * The one switch that chooses the engine. Lane S points this at `new SampleEngine()`; Plan 5 swaps in the real
- * engine-worker client.
+ * The one switch that chooses the engine. Lane S points this at the sample engine, loaded on its first call so it
+ * stays out of the main bundle; Plan 5 swaps in the real engine-worker client.
  */
 function createDefaultEngine(): EngineApi {
-  return createSampleEngine();
+  return lazyEngine(() => import("./sample").then((m) => m.createSampleEngine()));
 }
 
 const NO_PROVIDER = Symbol("no EngineProvider");

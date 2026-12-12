@@ -10,7 +10,7 @@ import { AppShell, BareShell } from "./AppShell";
 import { RunStatusContext } from "./RunStatusContext";
 
 // A run-status provider with a status of its own, to see where the header pill reads from.
-vi.mock("../screens/runs", () => ({
+vi.mock("../screens/runs/RunStatusProvider", () => ({
   RunStatusProvider: ({ children }: { children: ReactNode }) => (
     <RunStatusContext.Provider value={{ status: { kind: "paused", label: "Paused by test" } }}>{children}</RunStatusContext.Provider>
   ),

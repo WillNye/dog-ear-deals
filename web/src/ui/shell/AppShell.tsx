@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAppNavigationType } from "../components/navigationType";
 import { Wordmark } from "../components/Brand/Brand";
-import { RunStatusProvider } from "../screens/runs";
+import { RunStatusProvider } from "../screens/runs/RunStatusProvider";
 import styles from "./AppShell.module.css";
 import { EngineStart } from "./EngineStart";
 import { TurnstileSheet } from "./TurnstileSheet";
