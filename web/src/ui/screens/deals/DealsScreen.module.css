@@ -124,10 +124,23 @@
 .where {
   flex: 1;
   min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.3em;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.whereMain,
+.alsoPrice {
+  flex: none;
+}
+
+/* "· also: Kobo" gives way (ellipsis) before the price beside it does. */
+.alsoName {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-variant-numeric: tabular-nums;
 }
 
 .where b {
@@ -137,6 +150,14 @@
 
 .muteBtn {
   color: var(--muted);
+}
+
+/* The small icon buttons (card Mute, warning dismiss) reach 44 × 44 on touch screens without growing. */
+@media (pointer: coarse) {
+  .muteBtn.muteBtn::before,
+  .dismiss.dismiss::before {
+    inset: -4px;
+  }
 }
 
 .unconvertible {

@@ -67,21 +67,24 @@
 }
 
 .bestMain {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
+/* A converted price's "(US$7.99)" drops to its own line when the due-date card leaves no room beside it. */
 .big {
   font: 800 var(--fs-price-detail) / 1 var(--ui);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.035em;
-  white-space: nowrap;
 }
 
 .big small {
+  display: inline-block;
   font: 600 14px/1 var(--ui);
   color: var(--muted);
   margin-left: 4px;
   letter-spacing: 0;
+  white-space: nowrap;
 }
 
 .bestMeta {
@@ -105,6 +108,7 @@
 }
 
 .due {
+  flex: none;
   margin: 6px 18px 0 0;
 }
 
@@ -325,4 +329,28 @@ a.go:focus-visible {
   .due {
     margin-right: 10px;
   }
+}
+
+/* "{title} is muted. Its deals won't show here." above the ticket. */
+.muted {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-radius: var(--r-card);
+  background: var(--paper);
+  font: 500 14px/1.45 var(--ui);
+  color: var(--muted);
+}
+
+.muted svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+
+.muted b {
+  color: var(--text);
 }

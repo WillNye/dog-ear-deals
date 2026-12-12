@@ -1,5 +1,4 @@
-import { ArrowUpRight, BellOff, ChevronRight } from "lucide-react";
-import { RETAILER_LABEL } from "../../../core";
+import { ArrowUpRight, Bell, BellOff, ChevronRight } from "lucide-react";
 import type { BookDetail, DealCard, Offer, RegionCode } from "../../../engine/api";
 import {
   Badge,
@@ -18,7 +17,7 @@ import {
 } from "../../components";
 import { useEngine } from "../../engine/provider";
 import styles from "./DealSheet.module.css";
-import { checkedAt, formatMoney, priceText, shortDate, type DealRef } from "./format";
+import { checkedAt, formatMoney, listKnown, priceText, shortDate, shownDiscount, storeName, type DealRef } from "./format";
 import { Sparkline } from "./Sparkline";
 import { useAsync } from "./useAsync";
 
@@ -35,19 +34,23 @@ export interface DealSheetProps {
   isNew: boolean;
   justNow: boolean;
   onClose: () => void;
-  onMute: (card: { title: string; authors: string }) => void;
+  onMute: (book: { title: string; authors: string }) => void;
+  onUnmute: (book: { title: string; authors: string }) => void;
   onOpenBook: () => void;
 }
 
-/** "−72%" for a discount, "List" for full price. */
+/** "−72%" for a discount, "List" at full price, nothing when the store gave no list price. */
 function pctText(o: Offer): string {
-  return o.discountPct > 0 ? `−${o.discountPct}%` : "List";
+  const pct = shownDiscount(o);
+  if (pct !== null) return `−${pct}%`;
+  return listKnown(o) ? "List" : "";
 }
 
 function Ticket({ offer, region }: { offer: Offer; region: RegionCode }) {
   const t = priceText(offer.price, region);
-  const list = offer.discountPct > 0 ? formatMoney(t.original ? offer.list.charged : offer.list.display, region) : null;
-  const retailer = RETAILER_LABEL[offer.observation.retailer];
+  const pct = shownDiscount(offer);
+  const list = pct !== null ? formatMoney(t.original || offer.list.unconvertible ? offer.list.charged : offer.list.display, region) : null;
+  const retailer = storeName(offer.observation.retailer);
   const lines: DueDateLine[] = [{ text: retailer }];
   const custom = offer.observation.customDeal?.type;
   if (custom) lines.push({ text: custom });
@@ -59,16 +62,16 @@ function Ticket({ offer, region }: { offer: Offer; region: RegionCode }) {
           <span className="visually-hidden">Best price </span>
           {t.original ? (
             <>
-              ≈ {t.amount}
+              {`≈\u00a0${t.amount}`}
               <small>({t.original})</small>
             </>
           ) : (
             t.amount
           )}
         </p>
-        {(offer.discountPct > 0 || list) && (
+        {pct !== null && (
           <div className={styles.bestMeta}>
-            {offer.discountPct > 0 && <Stamp kind="discount">{`${offer.discountPct}% off`}</Stamp>}
+            <Stamp kind="discount">{`${pct}% off`}</Stamp>
             {list && (
               <s className={styles.listPrice}>
                 <span className="visually-hidden">List price </span>
@@ -79,7 +82,7 @@ function Ticket({ offer, region }: { offer: Offer; region: RegionCode }) {
         )}
         {t.unconvertible && (
           <p className={styles.flag}>
-            Charged in {t.currency}. There's no exchange rate for it yet, so this deal counts on its discount alone.
+            Charged in {t.currency}. There’s no exchange rate for it yet, so this deal counts on its discount alone.
           </p>
         )}
       </div>
@@ -93,7 +96,7 @@ function RetailerRows({ offers, best, region }: { offers: Offer[]; best: Offer |
     <ul className={styles.rtab} aria-label="Current prices">
       {offers.map((o) => {
         const isBest = o === best;
-        const label = RETAILER_LABEL[o.observation.retailer];
+        const label = storeName(o.observation.retailer);
         const t = priceText(o.price, region);
         const url = o.observation.productUrl;
         return (
@@ -105,7 +108,7 @@ function RetailerRows({ offers, best, region }: { offers: Offer[]; best: Offer |
             <span className={styles.pp}>{pctText(o)}</span>
             <span className={styles.pc}>
               {t.original ? `≈ ${t.amount}` : t.amount}
-              {t.original && <small>{t.original}</small>}
+              {t.original && <small>({t.original})</small>}
               {t.unconvertible && <small className={styles.noRate}>no rate</small>}
             </span>
             {url ? (
@@ -126,7 +129,7 @@ function RetailerRows({ offers, best, region }: { offers: Offer[]; best: Offer |
  * Deal detail: the price ticket with its due-date card, a perforation, every retailer's current price with the BEST
  * stamp, a 90-day sparkline, and View deal / Mute. A bottom sheet on phone, a centred dialog on desktop.
  */
-export function DealSheet({ deal, card, region, rev, now, isNew, justNow, onClose, onMute, onOpenBook }: DealSheetProps) {
+export function DealSheet({ deal, card, region, rev, now, isNew, justNow, onClose, onMute, onUnmute, onOpenBook }: DealSheetProps) {
   const engine = useEngine();
   const book = { title: deal.title, authors: deal.authors };
   const detail = useAsync<BookDetail | null>(
@@ -145,17 +148,21 @@ export function DealSheet({ deal, card, region, rev, now, isNew, justNow, onClos
     best.price.display.amount <= lowestEver.display.amount;
   const ended = !!d && !offers.some((o) => o.qualifies);
   const gone = d === null && !card;
+  const muted = !!d?.muted;
+  // Prices failed and the list had no card for this deal: nothing true to show but the failure.
+  const failed = detail.error !== undefined && !d;
+  const failedBare = failed && !card;
   const lastChecked = offers.length ? Math.max(...offers.map((o) => o.observation.observedAt)) : null;
-  const retailer = best ? RETAILER_LABEL[best.observation.retailer] : null;
+  const retailer = best ? storeName(best.observation.retailer) : null;
   const url = best?.observation.productUrl ?? null;
 
   const firstLoad = detail.loading && !card;
   const history = d?.history ?? [];
-  const listPrice = best ? (best.list.unconvertible ? null : best.list.display) : null;
+  const listPrice = best && listKnown(best) && !best.list.unconvertible ? best.list.display : null;
 
-  const footer = !gone && (
+  const footer = !gone && !failedBare && (
     <div className={styles.actions}>
-      {url && retailer && !ended ? (
+      {url && retailer && !ended && !muted ? (
         <LinkButton variant="primary" size="lg" href={url} className={styles.view} iconAfter={<ArrowUpRight aria-hidden="true" />}>
           View deal on {retailer}
         </LinkButton>
@@ -164,15 +171,21 @@ export function DealSheet({ deal, card, region, rev, now, isNew, justNow, onClos
           View deal
         </Button>
       )}
-      <Button
-        variant="secondary"
-        size="lg"
-        iconOnly
-        aria-label="Mute this book"
-        title="Mute this book"
-        icon={<BellOff aria-hidden="true" />}
-        onClick={() => onMute({ title, authors })}
-      />
+      {muted ? (
+        <Button variant="secondary" size="lg" icon={<Bell aria-hidden="true" />} onClick={() => onUnmute({ title, authors })}>
+          Unmute
+        </Button>
+      ) : (
+        <Button
+          variant="secondary"
+          size="lg"
+          iconOnly
+          aria-label="Mute this book"
+          title="Mute this book"
+          icon={<BellOff aria-hidden="true" />}
+          onClick={() => onMute({ title, authors })}
+        />
+      )}
     </div>
   );
 
@@ -201,32 +214,51 @@ export function DealSheet({ deal, card, region, rev, now, isNew, justNow, onClos
       </div>
 
       {gone ? (
-        <p className={styles.gone}>This deal isn't on your list anymore. The book may have been muted, bought or taken off your TBR.</p>
+        <p className={styles.gone}>This deal isn’t on your list anymore. The book may have been muted, bought or taken off your TBR.</p>
+      ) : failedBare ? (
+        <ErrorCard
+          title="We couldn’t load this deal’s prices."
+          actions={
+            <Button variant="primary" size="sm" onClick={detail.retry}>
+              Try again
+            </Button>
+          }
+        >
+          Your books and prices are safe. Try again in a moment.
+        </ErrorCard>
       ) : (
         <>
+          {muted && (
+            <p className={styles.muted}>
+              <BellOff aria-hidden="true" />
+              <span>
+                <b>{title}</b> is muted. Its deals won’t show here.
+              </span>
+            </p>
+          )}
           {firstLoad ? (
             <Skeleton variant="block" height={96} className={styles.bestSkeleton} label="Loading prices" />
           ) : best && !ended ? (
             <Ticket offer={best} region={region} />
-          ) : (
+          ) : ended ? (
             <p className={styles.gone}>This deal has ended. Prices went back up since the last check.</p>
-          )}
+          ) : null}
           <Perforation className={styles.perf} />
 
           <h3 className={styles.sec}>
             Current prices
             {lastChecked !== null && <em className="typ">Checked {checkedAt(lastChecked, now, region)}</em>}
           </h3>
-          {detail.error !== undefined && !d ? (
+          {failed ? (
             <ErrorCard
-              title="We couldn't load every price for this book."
+              title="We couldn’t load every price for this book."
               actions={
                 <Button variant="primary" size="sm" onClick={detail.retry}>
                   Try again
                 </Button>
               }
             >
-              The deal above is still current.
+              The price above is from your last check.
             </ErrorCard>
           ) : offers.length ? (
             <RetailerRows offers={offers} best={ended ? undefined : best} region={region} />
@@ -238,15 +270,8 @@ export function DealSheet({ deal, card, region, rev, now, isNew, justNow, onClos
             Price history <em className="typ">Last 90 days</em>
           </h3>
           {d ? (
-            <Sparkline
-              series={history}
-              from={now - 90 * DAY}
-              now={now}
-              region={region}
-              list={listPrice}
-              currency={best?.price.display.currency ?? listPrice?.currency ?? "USD"}
-            />
-          ) : detail.error === undefined ? (
+            <Sparkline series={history} from={now - 90 * DAY} now={now} region={region} list={listPrice} />
+          ) : !failed ? (
             <Skeleton variant="block" height={96} label="Loading price history" />
           ) : null}
           <Button variant="ghost" size="sm" className={styles.more} onClick={onOpenBook} iconAfter={<ChevronRight aria-hidden="true" />}>

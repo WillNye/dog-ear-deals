@@ -1,7 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import type { JobSnapshot, RunGate } from "../../../engine/api";
+import type { JobSnapshot, RetailerCode, RunGate } from "../../../engine/api";
 import { Button, cx, useToast, type ToastOptions } from "../../components";
 import { useEngine } from "../../engine/provider";
 import { useRunStatus } from "../../shell/RunStatusContext";
@@ -39,12 +39,15 @@ export function gateMessage(gate: RunGate, now: number, addBooks: () => void): T
   }
 }
 
-/** Starts a check, or explains (as a toast) why it can't start. Resolves when the engine has answered. */
-export function useStartCheck(): () => Promise<void> {
+/**
+ * Starts a check, or explains (as a toast) why it can't start. Resolves when the engine has answered. `skip` leaves
+ * stores out this time (Retry Kobo skips every other store).
+ */
+export function useStartCheck(): (skip?: RetailerCode[]) => Promise<void> {
   const engine = useEngine();
   const toast = useToast();
   const navigate = useNavigate();
-  return async () => {
+  return async (skip: RetailerCode[] = []) => {
     const addBooks = () => navigate("/settings/lists");
     try {
       const gate = await engine.getRunGate();
@@ -53,13 +56,13 @@ export function useStartCheck(): () => Promise<void> {
         toast.show(why);
         return;
       }
-      const res = await engine.startCheck({ skip: [] });
+      const res = await engine.startCheck({ skip });
       if (!res.ok) {
         const msg = gateMessage({ ...gate, state: res.reason }, Date.now(), addBooks);
         if (msg) toast.show(msg);
       }
     } catch {
-      toast.show({ message: "We couldn't start a check. Try again in a moment.", tone: "warn" });
+      toast.show({ message: "We couldn’t start a check. Try again in a moment.", tone: "warn" });
     }
   };
 }
@@ -85,7 +88,7 @@ export function CheckForDeals({ variant }: { variant: "button" | "fab" }) {
       return;
     }
     setStarting(true);
-    void startCheck().finally(() => setStarting(false));
+    void startCheck([]).finally(() => setStarting(false));
   };
 
   const label = progress ? `Checking… ${progress.done} of ${progress.total}` : "Check for deals";

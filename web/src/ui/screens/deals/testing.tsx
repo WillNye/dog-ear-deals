@@ -18,12 +18,12 @@ export function offer(
   retailer: RetailerCode,
   price: number,
   list: number,
-  o: { title?: string; authors?: string; at?: number; url?: string | null; display?: Partial<DisplayPrice>; qualifies?: boolean } = {},
+  o: { title?: string; authors?: string; at?: number; url?: string | null; display?: Partial<DisplayPrice>; qualifies?: boolean; runId?: number } = {},
 ): Offer {
   const at = o.at ?? Date.now() - 3_600_000;
   return {
     observation: {
-      id: 1, runId: 1, title: o.title ?? "Book", authors: o.authors ?? "Author", retailer,
+      id: 1, runId: o.runId ?? 1, title: o.title ?? "Book", authors: o.authors ?? "Author", retailer,
       format: retailer === "audible" || retailer === "librofm" || retailer === "chirp" || retailer === "kobo_audiobook" ? "audiobook" : "ebook",
       currency: "USD", listPrice: list, currentPrice: price, observedAt: at, isInternal: false, isHeartbeat: false,
       productUrl: o.url === undefined ? `https://shop.example/${retailer}` : o.url, customDeal: null,
@@ -71,6 +71,7 @@ export function fakeEngine(opts: {
   gate?: Partial<RunGate>;
   settings?: Partial<Settings>;
   book?: (key: { title: string; authors: string }) => Promise<BookDetail | null>;
+  latestRunId?: number;
 }): FakeEngine {
   const listeners = new Set<EngineListener>();
   const calls: DealsQuery[] = [];
@@ -86,7 +87,7 @@ export function fakeEngine(opts: {
       offset: q.window.offset,
       facets: { customDealTypes: [], retailers: ["kindle", "kobo_ebook"], formats: ["ebook"] },
       empty,
-      latestRunId: 1,
+      latestRunId: opts.latestRunId ?? 1,
       ratesDate: "2026-12-10",
     };
   };

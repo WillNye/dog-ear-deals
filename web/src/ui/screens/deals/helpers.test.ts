@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { EngineApi, EngineListener } from "../../../engine/api";
 import { decodeBookKey, encodeBookKey } from "../../components";
-import { countdown, dealId, formatMoney, offerPrice, parseDealId, priceText, timeAgo } from "./format";
-import { liveDealsFor } from "./liveDeals";
+import { countdown, dealId, formatMoney, listKnown, shownDiscount, storeName, offerPrice, parseDealId, priceText, timeAgo } from "./format";
+import { isJustNow, JUST_NOW_MS, liveDealsFor } from "./liveDeals";
 import { filtersKey, maxPriceSteps, parseFilters, toDealsQuery } from "./params";
-import { lowestSteps } from "./Sparkline";
+import { lowestSteps, plottedCurrency } from "./Sparkline";
 import { money, offer } from "./testing";
 
 describe("deals URL params", () => {
@@ -55,6 +55,21 @@ describe("deals formatting", () => {
     expect(offerPrice(offer("kobo_audiobook", 1799, 1799), "us").list).toBeUndefined();
   });
 
+  it("shows a discount only against a real list price", () => {
+    expect(shownDiscount(offer("kindle", 499, 1499))).toBe(66);
+    expect(shownDiscount({ ...offer("kindle", 499, 0), discountPct: 60 })).toBeNull();
+    expect(shownDiscount(offer("kindle", 1499, 1499))).toBeNull();
+    expect(listKnown(offer("kindle", 1499, 1499))).toBe(true);
+    expect(listKnown(offer("kindle", 499, 0))).toBe(false);
+    expect(offerPrice({ ...offer("kindle", 499, 0), discountPct: 60 }, "us")).toEqual({ amount: "$4.99", original: undefined, list: undefined, discount: undefined });
+  });
+
+  it("names both Kobo stores Kobo", () => {
+    expect(storeName("kobo_ebook")).toBe("Kobo");
+    expect(storeName("kobo_audiobook")).toBe("Kobo");
+    expect(storeName("librofm")).toBe("Libro.fm");
+  });
+
   it("round-trips deal ids (the shared book key plus the format), and rejects garbage", () => {
     const key = { title: "Salt & Static: Ünïcode", authors: "J. R. Whitlock" };
     expect(dealId({ ...key, format: "ebook" })).toBe(`${encodeBookKey(key)}.ebook`);
@@ -74,6 +89,15 @@ describe("deals formatting", () => {
 });
 
 describe("sparkline steps", () => {
+  it("labels amounts in the currency of the series it plots", () => {
+    const eur = { charged: { amount: 899, currency: "EUR" as const }, display: { amount: 899, currency: "EUR" as const }, converted: false, unconvertible: true, ratesDate: null };
+    const odd = { retailer: "kobo_ebook" as const, points: [{ at: 0, current: eur, list: eur, isHeartbeat: false }] };
+    const usd = { retailer: "kindle" as const, points: [{ at: 0, current: money(499), list: money(999), isHeartbeat: false }] };
+    expect(plottedCurrency([odd, usd])).toBe("USD");
+    expect(plottedCurrency([odd])).toBe("EUR");
+    expect(plottedCurrency([])).toBeNull();
+  });
+
   it("follows the lowest price across retailers", () => {
     const p = (at: number, amount: number) => ({ at, current: money(amount), list: money(1799), isHeartbeat: false });
     const steps = lowestSteps(
@@ -117,5 +141,12 @@ describe("live deals", () => {
     const job = { id: "j", kind: "check" as const, runId: 1, startedAt: 0, status: "running" as const, warnings: [], dealsFound: 1, summary: null, retailers: [] };
     emit({ type: "job", job });
     expect(live.job()).toBe(job);
+
+    // "Just now" lasts ten minutes, and a new check starts it afresh.
+    const at = live.justNow().get(dealId(deal))!;
+    expect(isJustNow(live.justNow(), dealId(deal), at + JUST_NOW_MS - 1)).toBe(true);
+    expect(isJustNow(live.justNow(), dealId(deal), at + JUST_NOW_MS)).toBe(false);
+    emit({ type: "job", job: { ...job, id: "k", startedAt: at + 1 } });
+    expect(live.justNow().size).toBe(0);
   });
 });

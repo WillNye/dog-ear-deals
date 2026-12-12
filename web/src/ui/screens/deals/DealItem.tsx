@@ -1,10 +1,9 @@
 import { ArrowUpRight, BellOff, CircleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
-import { RETAILER_LABEL } from "../../../core";
 import type { DealCard, RegionCode } from "../../../engine/api";
 import { Badge, BookCard, Button, LinkButton, type RenderMode } from "../../components";
 import styles from "./DealsScreen.module.css";
-import { inlinePrice, offerPrice } from "./format";
+import { offerPrice, shortPrice, storeName } from "./format";
 
 /** Deal ids that have already folded in once this session, so a re-render or remount doesn't replay it. */
 const foldedIn = new Set<string>();
@@ -14,9 +13,9 @@ export interface DealItemProps {
   card: DealCard;
   mode: RenderMode;
   region: RegionCode;
-  /** New since the last check: tangerine fold and NEW (bone fold otherwise). */
+  /** Found in the latest check: tangerine fold and NEW (bone fold otherwise). */
   isNew: boolean;
-  /** Arrived during a check in this session: JUST NOW, and it folds in. */
+  /** Arrived during a check in the last few minutes: JUST NOW beside NEW (never instead of it), and it folds in. */
   justNow: boolean;
   /** Desktop says "View deal", the phone card "View". */
   desktop: boolean;
@@ -32,7 +31,7 @@ export function DealItem({ id, card, mode, region, isNew, justNow, desktop, onOp
   }, [id, justNow]);
 
   const best = card.best;
-  const retailer = RETAILER_LABEL[best.observation.retailer];
+  const retailer = storeName(best.observation.retailer);
   const url = best.observation.productUrl;
   const also = card.others[0];
   const list = mode === "list";
@@ -40,12 +39,17 @@ export function DealItem({ id, card, mode, region, isNew, justNow, desktop, onOp
 
   const where = (
     <span className={styles.where}>
-      on <b>{retailer}</b>
+      <span className={styles.whereMain}>
+        on <b>{retailer}</b>
+      </span>
       {also && !list && (
         <>
-          {" "}
-          · also: {RETAILER_LABEL[also.observation.retailer]} {inlinePrice(also.price, region)}
-          {card.others.length > 1 && ` +${card.others.length - 1}`}
+          <span className={styles.alsoName}>· also: {storeName(also.observation.retailer)}</span>
+          {/* The price never truncates; the store name gives way first. */}
+          <span className={styles.alsoPrice}>
+            {shortPrice(also.price, region)}
+            {card.others.length > 1 && ` +${card.others.length - 1}`}
+          </span>
         </>
       )}
     </span>
@@ -60,7 +64,14 @@ export function DealItem({ id, card, mode, region, isNew, justNow, desktop, onOp
       coverUrl={card.imageUrl}
       fold={isNew ? "new" : "active"}
       animateIn={animate}
-      badges={justNow ? <Badge kind="justNow" /> : isNew ? <Badge kind="new" /> : undefined}
+      badges={
+        justNow || isNew ? (
+          <>
+            {isNew && <Badge kind="new" />}
+            {justNow && <Badge kind="justNow" />}
+          </>
+        ) : undefined
+      }
       price={offerPrice(best, region)}
       meta={
         unconvertible ? (
@@ -107,7 +118,7 @@ export function MutedRow({ title, onUndo }: { title: string; onUndo: () => void 
     <div className={styles.mutedRow}>
       <BellOff aria-hidden="true" />
       <p>
-        <b>{title}</b> is muted. Its deals won't show here.
+        <b>{title}</b> is muted. Its deals won’t show here.
       </p>
       <Button variant="ghost" size="sm" onClick={onUndo}>
         Undo

@@ -3,8 +3,8 @@
  * The core versions (formatMoney, formatDisplayPrice) are still Plan 3 stubs on this branch, so these are local
  * copies of the same rules. Swap to the core exports once Plan 3 lands.
  */
-import { CURRENCY_DIGITS, REGION_INTL_LOCALE } from "../../../core";
-import type { BookKey, ConcreteFormat, DisplayPrice, Money, Offer, RegionCode } from "../../../engine/api";
+import { CURRENCY_DIGITS, REGION_INTL_LOCALE, RETAILER_LABEL } from "../../../core";
+import type { BookKey, ConcreteFormat, DisplayPrice, Money, Offer, RegionCode, RetailerCode } from "../../../engine/api";
 import { decodeBookKey, encodeBookKey, type BookPrice } from "../../components";
 
 const moneyFormats = new Map<string, Intl.NumberFormat>();
@@ -50,10 +50,30 @@ export function priceText(p: DisplayPrice, region: RegionCode): PriceText {
   return { amount: formatMoney(p.unconvertible ? p.charged : p.display, region), unconvertible: p.unconvertible, currency: p.charged.currency };
 }
 
-/** One-line price, "≈ £6.30 ($7.99)" or "$4.99", for running text ("also: Audible $7.49"). */
-export function inlinePrice(p: DisplayPrice, region: RegionCode): string {
+/** The shortest honest price, "≈ £6.30" or "$4.99", for tight running text ("also: Kobo ≈ £2.35"). */
+export function shortPrice(p: DisplayPrice, region: RegionCode): string {
   const t = priceText(p, region);
-  return t.original ? `≈ ${t.amount} (${t.original})` : t.amount;
+  return t.original ? `≈ ${t.amount}` : t.amount;
+}
+
+/**
+ * The discount to show, or null. Shown only when the list price is known (a positive amount above the price, in the
+ * charged currency) and the engine reports a discount: a missing or zero list price never shows a stamp, a struck
+ * price, a "−%" or "List".
+ */
+export function shownDiscount(o: Offer): number | null {
+  if (!listKnown(o)) return null;
+  return o.discountPct > 0 && o.list.charged.amount > o.price.charged.amount ? o.discountPct : null;
+}
+
+/** True when the store gave a real list price for this offer. */
+export function listKnown(o: Offer): boolean {
+  return o.list.charged.amount > 0 && o.list.charged.currency === o.price.charged.currency;
+}
+
+/** The store as the card and sheet name it: "Kobo" for both Kobo stores (the format is shown beside it). */
+export function storeName(r: RetailerCode): string {
+  return r === "kobo_ebook" || r === "kobo_audiobook" ? "Kobo" : RETAILER_LABEL[r];
 }
 
 /**
@@ -62,12 +82,12 @@ export function inlinePrice(p: DisplayPrice, region: RegionCode): string {
  */
 export function offerPrice(o: Offer, region: RegionCode): BookPrice {
   const t = priceText(o.price, region);
-  const list = o.discountPct > 0 ? formatMoney(t.original ? o.list.charged : o.list.display, region) : undefined;
+  const pct = shownDiscount(o);
   return {
     amount: t.amount,
     original: t.original,
-    list,
-    discount: o.discountPct > 0 ? `${o.discountPct}% off` : undefined,
+    list: pct !== null ? formatMoney(t.original || o.list.unconvertible ? o.list.charged : o.list.display, region) : undefined,
+    discount: pct !== null ? `${pct}% off` : undefined,
   };
 }
 

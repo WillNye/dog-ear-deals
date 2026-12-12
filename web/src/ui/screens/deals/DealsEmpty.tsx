@@ -28,16 +28,10 @@ const addBooks = (
   </Link>
 );
 
-/** "Last checked 2 h ago · next check in 3h 12m", in typewriter metadata. */
+/** "Last checked 2 h ago", in typewriter metadata (when the next check is, the sentence above says). */
 function Checked({ gate, now }: { gate: RunGate | null; now: number }) {
   if (!gate?.lastSucceededAt) return null;
-  const next = gate.state === "cooldown" && gate.nextCheckAt ? ` · next check in ${countdown(gate.nextCheckAt - now)}` : "";
-  return (
-    <p className={`typ ${styles.checked}`}>
-      Last checked {timeAgo(gate.lastSucceededAt, now)}
-      {next}
-    </p>
-  );
+  return <p className={`typ ${styles.checked}`}>Last checked {timeAgo(gate.lastSucceededAt, now)}</p>;
 }
 
 /** The empty states say why (spec §8.2): no TBR, no check yet, everything filtered out, or nothing on sale. */
@@ -46,21 +40,21 @@ export function DealsEmpty({ reason, mode, allCount, tbr, gate, now, onClearFilt
   if (reason === "no_tbr") {
     return (
       <EmptyState title="Nothing on your TBR yet." actions={addBooks}>
-        <p>Add a reading-app export or connect a store's wishlist, and we'll watch those books for deals.</p>
+        <p>Add a reading-app export or connect a store’s wishlist, and we’ll watch those books for deals.</p>
       </EmptyState>
     );
   }
   if (reason === "no_check_yet") {
     return (
       <EmptyState
-        title="No deals yet: we haven't checked."
+        title="No deals yet: we haven’t checked."
         actions={
           <Button variant="primary" size="sm" icon={<RefreshCw aria-hidden="true" />} onClick={onCheck}>
             Run your first check
           </Button>
         }
       >
-        <p>We'll look up {tbr === null ? "every book on your TBR" : `all ${formatCount(tbr)} books on your TBR`} at each store you track.</p>
+        <p>We’ll look up {tbr === null ? "every book on your TBR" : `all ${formatCount(tbr)} books on your TBR`} at each store you track.</p>
       </EmptyState>
     );
   }
@@ -78,26 +72,35 @@ export function DealsEmpty({ reason, mode, allCount, tbr, gate, now, onClearFilt
       </EmptyState>
     );
   }
-  if (mode === "latest" && allCount > 0) {
-    return (
-      <EmptyState
-        title="Your TBR is playing hard to get."
-        actions={
-          <Button variant="primary" size="sm" onClick={onShowAll}>
-            See all active
-          </Button>
-        }
-      >
-        <p>
-          Nothing new turned up in the last check. {allCount === 1 ? "1 deal is" : `${formatCount(allCount)} deals are`} still active.
-        </p>
-        <Checked gate={gate} now={now} />
-      </EmptyState>
-    );
-  }
+  // The board's copy: "None of your 64 books are on sale today. We’ll peek again in 3h 12m." with Add books and,
+  // when other deals are still active, See all active.
+  const peek = gate?.state === "cooldown" && gate.nextCheckAt ? countdown(gate.nextCheckAt - now) : null;
+  const seeAll = mode === "latest" && allCount > 0;
   return (
-    <EmptyState title="Your TBR is playing hard to get." actions={addBooks}>
-      <p>None of {books} books are on sale today.</p>
+    <EmptyState
+      title="Your TBR is playing hard to get."
+      actions={
+        <>
+          {addBooks}
+          {seeAll && (
+            <Button variant="ghost" size="sm" onClick={onShowAll}>
+              See all active
+            </Button>
+          )}
+        </>
+      }
+    >
+      <p>
+        {seeAll
+          ? `Nothing new turned up in the last check. ${allCount === 1 ? "1 deal is" : `${formatCount(allCount)} deals are`} still active.`
+          : `None of ${books} books are on sale today.`}
+        {peek && (
+          <>
+            {" "}
+            We’ll peek again in <span className="typ">{peek}</span>.
+          </>
+        )}
+      </p>
       <Checked gate={gate} now={now} />
     </EmptyState>
   );

@@ -1,10 +1,12 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, NavigationType } from "react-router-dom";
 import { configure } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BookDetail, DealsPage, DealsQuery } from "../../../engine/api";
 import { createSampleEngine } from "../../engine/sample";
 import { DealsScreen } from "./DealsScreen";
-import { clearCollectionCache, encodeBookKey } from "../../components";
+import { clearCollectionCache, encodeBookKey, NavTypeContext, ToastProvider } from "../../components";
+import { EngineProvider } from "../../engine/provider";
 import { dealId } from "./format";
 import { card, fakeEngine, lastUrl, money, offer, renderWith } from "./testing";
 
@@ -123,6 +125,9 @@ describe("DealsScreen with the sample engine", () => {
     expect(await screen.findByRole("heading", { name: "Nothing on your TBR yet." })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Add books/ }).getAttribute("href")).toBe("/settings/lists");
     expect(await screen.findByRole("heading", { name: "Finish setting up" })).toBeTruthy();
+    // Nothing to search, and the empty state carries the action: no search box, no floating button.
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Check for deals" })).toBeNull();
     // Not both at once: the install nudge waits until setup is done.
     expect(screen.queryByRole("complementary", { name: "Add to your home screen" })).toBeNull();
     engine.sample.dispose();
@@ -145,7 +150,7 @@ describe("DealsScreen states", () => {
       deals: (q) => (fail && q.window.limit > 1 ? Promise.reject(new Error("boom")) : base.deals(q)),
     });
     renderWith(<DealsScreen />, engine);
-    expect(await screen.findByText("We couldn't load your deals.")).toBeTruthy();
+    expect(await screen.findByText("We couldn’t load your deals.")).toBeTruthy();
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await findCard("Book 001")).toBeTruthy();
@@ -165,7 +170,9 @@ describe("DealsScreen states", () => {
     const engine = fakeEngine({ all: [card(1), card(2)], latest: [] });
     renderWith(<DealsScreen />, engine);
     expect(await screen.findByRole("heading", { name: "Your TBR is playing hard to get." })).toBeTruthy();
-    expect(await screen.findByText(/Last checked 2 h ago · next check in 3h 1\dm/)).toBeTruthy();
+    expect(await screen.findByText((_, el) => el?.tagName === "P" && /2 deals are still active\. We’ll peek again in 3h 1\dm\.$/.test(el.textContent ?? ""))).toBeTruthy();
+    expect(screen.getByText("Last checked 2 h ago")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Add books/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "See all active" }));
     expect(await findCard("Book 002")).toBeTruthy();
     expect(lastUrl()).toBe("/deals?mode=all");
@@ -202,7 +209,10 @@ describe("DealsScreen states", () => {
   it("nothing on sale at all", async () => {
     const engine = fakeEngine({ all: [], latest: [] });
     renderWith(<DealsScreen />, engine, "/deals?mode=all");
-    expect(await screen.findByText("None of your 64 books are on sale today.")).toBeTruthy();
+    // The board's sentence, word for word.
+    expect(
+      await screen.findByText((_, el) => el?.tagName === "P" && el.textContent === "None of your 64 books are on sale today. We’ll peek again in 3h 12m."),
+    ).toBeTruthy();
   });
 
   it("flags an unconvertible price instead of hiding it", async () => {
@@ -270,6 +280,7 @@ describe("DealsScreen states", () => {
     });
     const article = (await findCard("Book 002", 3000)).closest("article")!;
     expect(article.textContent).toContain("Just now");
+    expect(article.textContent).toContain("New"); // beside it, never instead of it
     // Refreshed in place: the same list, no skeleton on the way.
     expect(screen.getByRole("list", { name: "All active deals" })).toBe(listEl);
     expect(screen.getByRole("button", { name: /Checking for deals, 1 of 2 stores done/ })).toBeTruthy();
@@ -292,10 +303,38 @@ describe("DealsScreen states", () => {
         },
       }),
     );
-    expect(await screen.findByText("Kobo eBooks didn't answer this time.")).toBeTruthy();
+    expect(await screen.findByText("Kobo didn’t answer this time.")).toBeTruthy();
     expect(screen.getByText(/1 of 2 retailers checked — deals below are still current/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Dismiss this warning" }));
-    expect(screen.queryByText("Kobo eBooks didn't answer this time.")).toBeNull();
+    expect(screen.queryByText("Kobo didn’t answer this time.")).toBeNull();
+
+    // Dismissed for that run: it doesn't come back on the next visit.
+    cleanup();
+    renderWith(<DealsScreen />, engine);
+    await findCard("Book 001");
+    expect(screen.queryByText("Kobo didn’t answer this time.")).toBeNull();
+  });
+
+  it("Retry Kobo checks only the stores that didn't answer", async () => {
+    const engine = fakeEngine({ all: [card(1)], latest: [card(1)], gate: { state: "ready" } });
+    const start = vi.spyOn(engine, "startCheck");
+    renderWith(<DealsScreen />, engine);
+    await findCard("Book 001");
+    act(() =>
+      engine.emit({
+        type: "job",
+        job: {
+          id: "j3", kind: "check", runId: 4, startedAt: Date.now(), status: "succeeded", warnings: [], dealsFound: 0, summary: null,
+          retailers: [
+            { retailer: "kindle", phase: "done", done: 1, total: 1, deals: 0, note: null },
+            { retailer: "kobo_ebook", phase: "failed", done: 0, total: 1, deals: 0, note: null },
+            { retailer: "audible", phase: "done", done: 1, total: 1, deals: 0, note: null },
+          ],
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Retry Kobo" }));
+    await waitFor(() => expect(start).toHaveBeenCalledWith({ skip: ["kindle", "audible"] }));
   });
 
   it("opens a deal from the URL directly (reload) and shows when it has ended", async () => {
@@ -314,6 +353,110 @@ describe("DealsScreen states", () => {
     // Closing a sheet this screen didn't open just drops the param.
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(lastUrl()).toBe("/deals"));
+  });
+});
+
+describe("DealsScreen across visits and edge cases", () => {
+  it("shows fresh deals after a change made while Deals was not mounted", async () => {
+    const list = [card(1), card(2)];
+    const engine = fakeEngine({ all: list, latest: list });
+    renderWith(<DealsScreen />, engine);
+    expect(await findCard("Book 002")).toBeTruthy();
+    cleanup();
+    clearCollectionCache();
+    // A change elsewhere (a mute from Wishlist, say) while Deals is unmounted: no event reaches Deals.
+    list.splice(1, 1);
+    const before = engine.calls.length;
+    renderWith(<DealsScreen />, engine);
+    await findCard("Book 001");
+    await waitFor(() => expect(engine.calls.length).toBeGreaterThan(before));
+    expect(screen.queryByRole("heading", { level: 3, name: "Book 002" })).toBeNull();
+    expect(within(screen.getByRole("radiogroup", { name: "Show deals" })).getByRole("radio", { name: /New in last check 1/ })).toBeTruthy();
+  });
+
+  it("re-reads a list restored by Back, so it is current too", async () => {
+    const list = [card(1), card(2)];
+    const engine = fakeEngine({ all: list, latest: list });
+    const view = renderWith(<DealsScreen />, engine);
+    await findCard("Book 002");
+    view.unmount(); // saves the phone list's snapshot for the way back
+    list.splice(1, 1);
+    render(
+      <MemoryRouter initialEntries={["/wishlist", "/deals"]} initialIndex={1}>
+        <EngineProvider engine={engine}>
+          <ToastProvider>
+            <NavTypeContext.Provider value={NavigationType.Pop}>
+              <DealsScreen />
+            </NavTypeContext.Provider>
+          </ToastProvider>
+        </EngineProvider>
+      </MemoryRouter>,
+    );
+    await findCard("Book 001");
+    await waitFor(() => expect(screen.queryByRole("heading", { level: 3, name: "Book 002" })).toBeNull());
+  });
+
+  it("New on All active means found by the last check's run", async () => {
+    const fresh = card(1, { best: offer("kindle", 199, 1499, { title: "Book 001", authors: "Author 1", runId: 7 }) });
+    const older = card(2, { best: offer("kindle", 299, 1499, { title: "Book 002", authors: "Author 2", runId: 6 }), others: [] });
+    const engine = fakeEngine({ all: [fresh, older], latest: [fresh], latestRunId: 7 });
+    renderWith(<DealsScreen />, engine, "/deals?mode=all");
+    expect((await findCard("Book 001")).closest("article")!.textContent).toContain("New");
+    expect((await findCard("Book 002")).closest("article")!.textContent).not.toContain("New");
+  });
+
+  it("never shows a discount or a List price when the store gave no list price", async () => {
+    const best = { ...offer("kindle", 499, 0, { title: "Book 001", authors: "Author 1" }), discountPct: 60 };
+    const c = card(1, { best, others: [] });
+    const engine = fakeEngine({ all: [c], latest: [c] });
+    renderWith(<DealsScreen />, engine);
+    const article = (await findCard("Book 001")).closest("article")!;
+    expect(article.textContent).not.toMatch(/off|List/);
+    fireEvent.click(within(article).getByRole("button", { name: "Book 001" }));
+    const dialog = await screen.findByRole("dialog", { name: "Book 001" });
+    const rows = await within(dialog).findByRole("list", { name: "Current prices" });
+    expect(rows.textContent).not.toMatch(/List|−/);
+    expect(within(dialog).queryByText(/% off/)).toBeNull();
+  });
+
+  it("a sheet whose prices fail to load says only that, and Try again recovers", async () => {
+    const c = card(1);
+    let fail = true;
+    const detail: BookDetail = {
+      title: c.title, authors: c.authors, imageUrl: null, format: "ebook", formats: ["ebook"], tbrFormats: ["ebook"], owned: [],
+      origins: [], muted: false, offers: [c.best],
+      summary: { lowestNow: c.best.price, lowestNowRetailer: "kindle", retailerCount: 1, lowestEver: null, highestNow: c.best.price, bestDiscountPct: 86 },
+      history: [], range: "90d", ratesDate: null,
+    };
+    const engine = fakeEngine({ all: [], latest: [], book: () => (fail ? Promise.reject(new Error("boom")) : Promise.resolve(detail)) });
+    renderWith(<DealsScreen />, engine, `/deals?deal=${encodeURIComponent(dealId(c))}`);
+    const dialog = await screen.findByRole("dialog", { name: "Book 001" });
+    expect(await within(dialog).findByText("We couldn’t load this deal’s prices.")).toBeTruthy();
+    expect(within(dialog).queryByText(/has ended/)).toBeNull();
+    expect(within(dialog).queryByText(/still current|deal above/)).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /View deal/ })).toBeNull();
+    fail = false;
+    fireEvent.click(within(dialog).getByRole("button", { name: "Try again" }));
+    expect(await within(dialog).findByText("Best at")).toBeTruthy();
+  });
+
+  it("a muted book's sheet says so and offers Unmute", async () => {
+    const c = card(1);
+    const detail: BookDetail = {
+      title: c.title, authors: c.authors, imageUrl: null, format: "ebook", formats: ["ebook"], tbrFormats: ["ebook"], owned: [],
+      origins: [], muted: true, offers: [c.best],
+      summary: { lowestNow: c.best.price, lowestNowRetailer: "kindle", retailerCount: 1, lowestEver: null, highestNow: c.best.price, bestDiscountPct: 86 },
+      history: [], range: "90d", ratesDate: null,
+    };
+    const engine = fakeEngine({ all: [], latest: [], book: async () => detail });
+    const setMuted = vi.spyOn(engine, "setMuted");
+    renderWith(<DealsScreen />, engine, `/deals?deal=${encodeURIComponent(dealId(c))}`);
+    const dialog = await screen.findByRole("dialog", { name: "Book 001" });
+    expect(await within(dialog).findByText(/is muted\. Its deals won’t show here\./)).toBeTruthy();
+    expect(within(dialog).queryByRole("button", { name: "Mute this book" })).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Unmute" }));
+    expect(setMuted).toHaveBeenCalledWith({ title: "Book 001", authors: "Author 1" }, false);
+    expect(await screen.findByText(/Unmuted “Book 001”/)).toBeTruthy();
   });
 });
 

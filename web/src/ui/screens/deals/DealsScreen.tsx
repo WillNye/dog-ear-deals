@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { NavigationType, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { CURRENCY_DIGITS, REGION_CURRENCY, RETAILER_LABEL } from "../../../core";
 import type { BookKey, DealCard, DealsPage, RegionCode, RunGate, Settings, TbrTotals } from "../../../engine/api";
 import {
@@ -12,6 +12,7 @@ import {
   SearchField,
   Segmented,
   Skeleton,
+  useAppNavigationType,
   useCollectionParams,
   useIsDesktop,
   useOpenBook,
@@ -19,6 +20,8 @@ import {
   type PageRequest,
   type RenderMode,
 } from "../../components";
+// Read-only: whether the phone list will restore a snapshot on this mount (the barrel only exports clearing).
+import { readSnapshot } from "../../components/collection/collectionCache";
 import { useEngineRefresh } from "../../engine/events";
 import { useEngine } from "../../engine/provider";
 import { PageHeader } from "../../shell/PageHeader";
@@ -28,9 +31,9 @@ import { DealItem, MutedRow } from "./DealItem";
 import { DealSheet } from "./DealSheet";
 import { DealsEmpty } from "./DealsEmpty";
 import styles from "./DealsScreen.module.css";
-import { dealsCacheKey, findCachedCard, loadDeals } from "./dealsSource";
+import { createDealsSource, dealsCacheKey } from "./dealsSource";
 import { dealId, formatMoney, parseDealId } from "./format";
-import { DEAL_TOPICS, DEALS_REFRESH_MS, useJustNow } from "./liveDeals";
+import { DEAL_TOPICS, DEALS_REFRESH_MS, isJustNow, useJustNow } from "./liveDeals";
 import {
   CLEAR_FILTERS,
   DEAL_PARAM,
@@ -96,7 +99,22 @@ export function DealsScreen() {
   // ---- live updates ------------------------------------------------------------------------------------------------
   // The revision goes to BookCollection, which re-reads what is on screen in place (same page on desktop, same
   // scroll position on a phone). A check's end bumps it too: "New in last check" and the gate change then.
-  const rev = useEngineRefresh(DEAL_TOPICS, { jobEnd: true, throttleMs: DEALS_REFRESH_MS });
+  const liveRev = useEngineRefresh(DEAL_TOPICS, { jobEnd: true, throttleMs: DEALS_REFRESH_MS });
+  // Coming Back to a phone list restores its rows from a snapshot; re-read them once, in place, right after mount, so a
+  // change made while Deals wasn't on screen shows. (A fresh visit fetches anyway, and desktop always fetches.)
+  const navType = useAppNavigationType();
+  const [revalidate] = useState(
+    () => !isDesktop && navType === NavigationType.Pop && readSnapshot(`${location.pathname}?${fk}`) !== undefined,
+  );
+  const [mountBump, setMountBump] = useState(0);
+  useEffect(() => {
+    if (!revalidate) return;
+    const t = setTimeout(() => setMountBump(1), 0);
+    return () => clearTimeout(t);
+  }, [revalidate]);
+  const rev = liveRev + mountBump;
+  // This visit's own cache: nothing from an earlier visit is ever served.
+  const source = useMemo(() => createDealsSource(engine), [engine]);
 
   // ---- data ----------------------------------------------------------------------------------------------------------
   const ctx = useAsync<ScreenContext>(
@@ -112,7 +130,7 @@ export function DealsScreen() {
     () =>
       Promise.all(
         (["latest", "all"] as const).map((m) =>
-          loadDeals(engine, toDealsQuery(filters, { offset: 0, limit: 1 }, m), dealsCacheKey(fk, rev, m, 0, 1)),
+          source.load(toDealsQuery(filters, { offset: 0, limit: 1 }, m), dealsCacheKey(fk, rev, m, 0, 1)),
         ),
       ).then(([latest, all]) => ({ latest, all })),
     `${fk}#${rev}`,
@@ -120,15 +138,22 @@ export function DealsScreen() {
   const region: RegionCode = ctx.data?.settings.region ?? "us";
   const gate = ctx.data?.gate ?? null;
   const current = counts.data?.[filters.mode];
-  const lastSucceededAt = gate?.lastSucceededAt ?? null;
 
+  // What the list's own first page said: why it's empty, and which run is "the last check". The counts can lag a
+  // filter change (they keep the old answer while loading), so the empty state reads the list's page instead.
+  const listKey = `${fk}|${filters.mode}`;
+  const [listInfo, setListInfo] = useState<{ key: string; empty: DealsPage["empty"]; latestRunId: number | null } | null>(null);
   const fetchPage = useCallback(
     ({ offset, limit }: PageRequest) =>
-      loadDeals(engine, toDealsQuery(filters, { offset, limit }), dealsCacheKey(fk, rev, filters.mode, offset, limit)).then(
-        (p) => ({ items: p.items, total: p.total }),
-      ),
-    [engine, filters, fk, rev],
+      source.load(toDealsQuery(filters, { offset, limit }), dealsCacheKey(fk, rev, filters.mode, offset, limit)).then((p) => {
+        if (offset === 0) setListInfo({ key: `${fk}|${filters.mode}`, empty: p.empty, latestRunId: p.latestRunId });
+        return { items: p.items, total: p.total };
+      }),
+    [source, filters, fk, rev],
   );
+  const info = listInfo?.key === listKey ? listInfo : null;
+  const latestRunId = info?.latestRunId ?? counts.data?.all.latestRunId ?? null;
+  const emptyReason = info ? info.empty : null;
 
   // ---- search (debounced into the URL) --------------------------------------------------------------------------------
   const [query, setQuery] = useState(filters.q);
@@ -153,9 +178,14 @@ export function DealsScreen() {
       else next.delete(key);
       return next;
     });
-  const unmute = (book: BookKey) => {
+  const unmute = (book: BookKey, announce = false) => {
     markMuted(encodeBookKey(book), false);
-    engine.setMuted(book, false).catch(() => toast.show({ message: "We couldn't undo that. Try again from the book.", tone: "warn" }));
+    engine.setMuted(book, false).then(
+      () => {
+        if (announce) toast.show({ message: `Unmuted “${book.title}”. Its deals will show here again.` });
+      },
+      () => toast.show({ message: "We couldn’t unmute that book. Try again in a moment.", tone: "warn" }),
+    );
   };
   const mute = (book: BookKey) => {
     const key = encodeBookKey(book);
@@ -163,12 +193,12 @@ export function DealsScreen() {
     engine.setMuted(book, true).then(
       () =>
         toast.show({
-          message: `Muted “${book.title}”. Its deals won't show here.`,
+          message: `Muted “${book.title}”. Its deals won’t show here.`,
           action: { label: "Undo", onAction: () => unmute(book) },
         }),
       () => {
         markMuted(key, false);
-        toast.show({ message: "We couldn't mute that book. Try again in a moment.", tone: "warn" });
+        toast.show({ message: "We couldn’t mute that book. Try again in a moment.", tone: "warn" });
       },
     );
   };
@@ -193,7 +223,7 @@ export function DealsScreen() {
   };
   const dealParam = searchParams.get(DEAL_PARAM);
   const dealRef = parseDealId(dealParam);
-  const sheetCard = dealParam ? findCachedCard(engine, dealParam) : undefined;
+  const sheetCard = dealParam ? source.findCard(dealParam) : undefined;
   // Book details replaces the deal sheet: close it first (Back, or dropping the param), then open the book over the
   // plain list, so Back from the book lands on Deals rather than under two sheets.
   const pendingBook = useRef<string | null>(null);
@@ -210,9 +240,11 @@ export function DealsScreen() {
   }, [dealParam, openBookSheet]);
 
   // ---- items ------------------------------------------------------------------------------------------------------------
+  // "New" = found by the last check: the contract's Latest is non-heartbeat rows with that run's id.
   const isNewCard = (card: DealCard) =>
     filters.mode === "latest" ||
-    (lastSucceededAt !== null && [card.best, ...card.others].some((o) => o.foundAt >= lastSucceededAt));
+    (latestRunId !== null &&
+      [card.best, ...card.others].some((o) => !o.observation.isHeartbeat && o.observation.runId === latestRunId));
   const renderItem = (card: DealCard, mode: RenderMode) => {
     const id = dealId(card);
     if (mutedBooks.has(encodeBookKey(card))) return <MutedRow title={card.title} onUndo={() => unmute(card)} />;
@@ -223,7 +255,7 @@ export function DealsScreen() {
         mode={mode}
         region={region}
         isNew={isNewCard(card)}
-        justNow={justNow.has(id)}
+        justNow={isJustNow(justNow, id, now)}
         desktop={isDesktop}
         onOpen={() => openDeal(card)}
         onMute={() => mute(card)}
@@ -289,7 +321,7 @@ export function DealsScreen() {
   };
   const empty = (
     <DealsEmpty
-      reason={current?.empty ?? null}
+      reason={emptyReason}
       mode={filters.mode}
       allCount={counts.data?.all.total ?? 0}
       tbr={ctx.data?.totals.tbr ?? null}
@@ -303,7 +335,7 @@ export function DealsScreen() {
   const loading = <Skeleton count={isDesktop ? 6 : 4} label="Loading deals" className={isDesktop ? styles.skeletonGrid : undefined} />;
   const error = (retry: () => void) => (
     <ErrorCard
-      title="We couldn't load your deals."
+      title="We couldn’t load your deals."
       actions={
         <Button variant="primary" size="sm" onClick={retry}>
           Try again
@@ -316,22 +348,26 @@ export function DealsScreen() {
 
   const count = current?.total;
   const modeOptions = [
-    { value: "latest" as const, label: "New in last check", count: counts.data?.latest.total },
-    { value: "all" as const, label: "All active", count: counts.data?.all.total },
+    { value: "latest" as const, label: "New in last check", count: counts.data?.latest.total || undefined },
+    { value: "all" as const, label: "All active", count: counts.data?.all.total || undefined },
   ];
   const segmented = (
     <Segmented<DealMode> label="Show deals" options={modeOptions} value={filters.mode} onValueChange={setMode} className={styles.modes} />
   );
   // The checklist decides for itself (it hides once setup is finished, after a successful check, or when hidden).
   // The install nudge waits until setup is done, so the two never stack.
-  const setupDone = ctx.data !== undefined && (ctx.data.settings.onboarding.status === "finished" || lastSucceededAt !== null);
+  const setupDone = ctx.data !== undefined && (ctx.data.settings.onboarding.status === "finished" || gate?.lastSucceededAt != null);
+  // With no TBR there is nothing to search or filter; with no TBR or no check yet the empty state carries the action,
+  // so the floating button would only cover it.
+  const noTbr = emptyReason === "no_tbr";
+  const showFab = !isDesktop && !noTbr && emptyReason !== "no_check_yet" && gate?.state !== "nothing_to_check";
 
   if (ctx.error !== undefined && !ctx.data) {
     return (
       <>
         <PageHeader title="Deals" />
         <ErrorCard
-          title="We couldn't open your deals."
+          title="We couldn’t open your deals."
           actions={
             <Button variant="primary" size="sm" onClick={ctx.retry}>
               Try again
@@ -367,7 +403,7 @@ export function DealsScreen() {
 
       <SetupChecklistCard className={styles.setup} />
 
-      {isDesktop ? (
+      {noTbr ? null : isDesktop ? (
         <div className={styles.toolbar}>
           <SearchField value={query} onValueChange={setQuery} placeholder="Search title or author" className={styles.search} />
           {filterMenus}
@@ -408,7 +444,7 @@ export function DealsScreen() {
         loading
       )}
 
-      {!isDesktop && <CheckForDeals variant="fab" />}
+      {showFab && <CheckForDeals variant="fab" />}
 
       {dealRef && (
         <DealSheet
@@ -419,7 +455,8 @@ export function DealsScreen() {
           rev={rev}
           now={now}
           isNew={sheetCard ? isNewCard(sheetCard) : false}
-          justNow={justNow.has(dealParam ?? "")}
+          justNow={isJustNow(justNow, dealParam ?? "", now)}
+          onUnmute={(book) => unmute(book, true)}
           onClose={closeDeal}
           onMute={(book) => {
             closeDeal();
