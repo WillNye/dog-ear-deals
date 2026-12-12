@@ -43,12 +43,19 @@ describe("gate messages", () => {
     expect(gateMessage(gate("cooldown"), 0, add)?.message).toBe("Next check available soon.");
     expect(gateMessage(gate("busy"), 0, add)?.message).toBe("A check is already running.");
     expect(gateMessage(gate("paused"), 0, add)?.message).toBe("Checks are paused for now. Your list is saved.");
-    // The engine says nothing_to_check when no store is tracked (the TBR doesn't count): the way out is a store.
-    const nothing = gateMessage(gate("nothing_to_check"), 0, add);
-    expect(nothing?.message).toBe("Nothing to check yet. Pick a store to check first.");
-    expect(nothing?.action?.label).toBe("Choose stores");
-    nothing?.action?.onAction();
-    expect(add).toHaveBeenCalled();
+    // nothing_to_check says why: no store (choose one), or an empty TBR no wishlist could fill (add a list).
+    const noStore = gateMessage({ ...gate("nothing_to_check"), nothingToCheck: "no_store" }, 0, add);
+    expect(noStore?.message).toBe("Nothing to check yet. Pick a store to check first.");
+    expect(noStore?.action?.label).toBe("Choose stores");
+    noStore?.action?.onAction();
+    expect(add).toHaveBeenLastCalledWith("/settings/stores");
+    const noBooks = gateMessage({ ...gate("nothing_to_check"), nothingToCheck: "no_books" }, 0, add);
+    expect(noBooks?.message).toBe("Nothing to check yet. Add your list first.");
+    expect(noBooks?.action?.label).toBe("Add a list");
+    noBooks?.action?.onAction();
+    expect(add).toHaveBeenLastCalledWith("/settings/lists?add=1");
+    // A gate without a reason (an older engine) reads as no store.
+    expect(gateMessage(gate("nothing_to_check"), 0, add)?.action?.label).toBe("Choose stores");
   });
 });
 
@@ -150,11 +157,21 @@ describe("useStartCheck", () => {
 
   it("says a store's sign-in expired, and that nothing could be checked when it was the only one", async () => {
     const g: RunGate = { ...gate("ready"), retailers: [{ retailer: "audible", provider: "amazon", tracked: true, status: "expired" }] };
-    const startCheck = vi.fn(async () => ({ ok: false as const, reason: "nothing_to_check" as const }));
+    const startCheck = vi.fn(async () => ({ ok: false as const, reason: "nothing_to_check" as const, nothingToCheck: "no_store" as const }));
     renderWith({ getRunGate: async () => g, startCheck });
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(await screen.findByText("Amazon’s sign-in expired, so there’s nothing to check yet.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Reconnect" })).toBeTruthy();
+  });
+
+  it("sends an empty TBR to adding a list, from the engine's answer", async () => {
+    const startCheck = vi.fn(async () => ({ ok: false as const, reason: "nothing_to_check" as const, nothingToCheck: "no_books" as const }));
+    const g: RunGate = { ...gate("ready"), retailers: [{ retailer: "chirp", provider: "chirp", tracked: true, status: "anonymous" }] };
+    renderWith({ getRunGate: async () => g, startCheck });
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(await screen.findByText("Nothing to check yet. Add your list first.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add a list" }));
+    await waitFor(() => expect(screen.getByTestId("at").textContent).toBe("/settings/lists?add=1"));
   });
 
   it("says so when the engine can't be asked", async () => {

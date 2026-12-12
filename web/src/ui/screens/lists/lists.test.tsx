@@ -86,6 +86,13 @@ describe("Your lists", () => {
     expect(await screen.findByText(/Added Goodreads · 3 · 92 to-read/)).toBeTruthy();
   });
 
+  it.each(["onboarded", "fresh"] as const)("opens the Add a list sheet from ?add=1 (the nothing-to-check toast), %s", async (preset) => {
+    renderLists(sample(preset), "/settings/lists?add=1");
+    expect(await screen.findByRole("dialog", { name: "Add a list" })).toBeTruthy();
+    // The flag is used up: closing the sheet and coming back doesn't reopen it.
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/settings/lists"));
+  });
+
   it("shows why a file could not be read", async () => {
     renderLists(sample());
     await waitFor(() => expect(cards()).toHaveLength(3));

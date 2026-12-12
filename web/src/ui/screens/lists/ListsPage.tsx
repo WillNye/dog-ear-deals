@@ -1,6 +1,6 @@
 import { ChevronLeft, Lock, Plus, Upload } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import type { EngineApi, ExportRemovalPreview, ExportView, LibraryExportKind } from "../../../engine/api";
 import {
   Button, Cover, cx, EmptyState, ErrorCard, formatCount, Skeleton, useIsDesktop, useToast, plural, useNow,
@@ -90,6 +90,17 @@ export function ListsPage() {
   const addN = useRef(0);
 
   const openAdd = (kind?: LibraryExportKind) => setSheet({ type: "add", kind, n: ++addN.current });
+  // `?add=1` (the nothing-to-check toast's Add a list) arrives with the sheet open; the flag is then dropped.
+  const [params, setParams] = useSearchParams();
+  const addParam = params.has("add");
+  useEffect(() => {
+    if (!addParam) return;
+    setSheet({ type: "add", n: ++addN.current });
+    setParams((p) => {
+      p.delete("add");
+      return p;
+    }, { replace: true });
+  }, [addParam, setParams]);
   const lists = q.data?.lists ?? [];
   const target = sheet && sheet.type !== "add" ? (lists.find((l) => l.id === sheet.id) ?? null) : null;
 

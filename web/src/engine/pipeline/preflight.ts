@@ -2,6 +2,7 @@ import { ANONYMOUS_PRICING, RETAILER_PROVIDER, RETAILER_REGIONS, RETAILERS, RUN_
 import type { RetailerCode, Run, Settings, SkipReason } from "../../core";
 import type { Connection } from "../../db";
 import type { RetailerReadiness, RunGate, StartResult } from "../api";
+import { WISHLIST_OP } from "../ops/catalog";
 import type { RunLedger } from "./ledger";
 import { WARNING_TEXT } from "./libraries";
 
@@ -20,21 +21,36 @@ export function readiness(settings: Settings, connections: readonly Connection[]
   });
 }
 
+/**
+ * The gate, in precedence order: paused, busy, nothing_to_check, cooldown, ready. nothing_to_check says why in
+ * `nothingToCheck`: `no_store` when no tracked store is available in the region; `no_books` when the TBR (`tbrCount`,
+ * public rows) is empty and no tracked, connected store has a wishlist to sync that could add books. A check over zero
+ * books would still start the 8 h cooldown and lock out the list imported next (ruling, e2e smoke).
+ */
 export function runGate(o: {
   settings: Settings; connections: readonly Connection[]; lastSucceeded: Run | null;
-  busy: boolean; proxyDisabled: boolean; now: number;
+  busy: boolean; proxyDisabled: boolean; tbrCount: number; now: number;
 }): RunGate {
   const retailers = readiness(o.settings, o.connections);
   const lastSucceededAt = o.lastSucceeded?.startedAt ?? null;
   const cooldownEnd = lastSucceededAt === null ? null : lastSucceededAt + RUN_COOLDOWN_MS;
   const cooling = cooldownEnd !== null && o.now < cooldownEnd;
   let state: RunGate["state"];
+  let nothingToCheck: RunGate["nothingToCheck"];
   if (o.proxyDisabled) state = "paused";
   else if (o.busy) state = "busy";
-  else if (!retailers.some((r) => r.tracked && r.status !== "unavailable_in_region")) state = "nothing_to_check";
-  else if (cooling) state = "cooldown";
+  else if (!retailers.some((r) => r.tracked && r.status !== "unavailable_in_region")) {
+    state = "nothing_to_check";
+    nothingToCheck = "no_store";
+  } else if (o.tbrCount === 0 && !retailers.some((r) => r.tracked && r.status === "ready" && WISHLIST_OP[r.retailer])) {
+    state = "nothing_to_check";
+    nothingToCheck = "no_books";
+  } else if (cooling) state = "cooldown";
   else state = "ready";
-  return { state, nextCheckAt: state === "cooldown" ? cooldownEnd : null, lastSucceededAt, retailers };
+  return {
+    state, nextCheckAt: state === "cooldown" ? cooldownEnd : null, lastSucceededAt, retailers,
+    ...(nothingToCheck ? { nothingToCheck } : {}),
+  };
 }
 
 export function pricingRetailers(r: readonly RetailerReadiness[], skip: readonly RetailerCode[]): RetailerCode[] {
@@ -43,12 +59,13 @@ export function pricingRetailers(r: readonly RetailerReadiness[], skip: readonly
 }
 
 export function startBlock(gate: RunGate, skip: readonly RetailerCode[]): Extract<StartResult, { ok: false }> | null {
+  if (gate.state === "nothing_to_check") return { ok: false, reason: gate.state, nothingToCheck: gate.nothingToCheck ?? "no_store" };
   if (gate.state !== "ready") return { ok: false, reason: gate.state };
   const unconnected = gate.retailers
     .filter((x) => x.tracked && (x.status === "not_connected" || x.status === "expired") && !skip.includes(x.retailer))
     .map((x) => x.retailer);
   if (unconnected.length > 0) return { ok: false, reason: "needs_connection", retailers: unconnected };
-  if (pricingRetailers(gate.retailers, skip).length === 0) return { ok: false, reason: "nothing_to_check" };
+  if (pricingRetailers(gate.retailers, skip).length === 0) return { ok: false, reason: "nothing_to_check", nothingToCheck: "no_store" };
   return null;
 }
 

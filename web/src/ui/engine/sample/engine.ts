@@ -226,7 +226,8 @@ export function createSampleEngine(opts: SampleEngineOptions = {}): SampleEngine
     }
     const checkable = retailers.filter((r) => r.tracked && !skip.includes(r.retailer) && (r.status === "ready" || r.status === "anonymous"));
     const canSync = checkable.some((r) => r.status === "ready");
-    if (checkable.length === 0 || (d().rows.length === 0 && !canSync)) return { state: "nothing_to_check", nextCheckAt: null, ...base };
+    if (checkable.length === 0) return { state: "nothing_to_check", nothingToCheck: "no_store", nextCheckAt: null, ...base };
+    if (d().rows.length === 0 && !canSync) return { state: "nothing_to_check", nothingToCheck: "no_books", nextCheckAt: null, ...base };
     return { state: "ready", nextCheckAt: null, ...base };
   };
 
@@ -920,6 +921,7 @@ export function createSampleEngine(opts: SampleEngineOptions = {}): SampleEngine
     async startCheck(o): Promise<StartResult> {
       const g = gate(o.skip);
       // Like the real engine: a retry of only the stores that failed in the last check may run during the cooldown.
+      if (g.state === "nothing_to_check") return { ok: false, reason: g.state, nothingToCheck: g.nothingToCheck ?? "no_store" };
       if (g.state !== "ready" && !(g.state === "cooldown" && retriesFailedOnly(g, o.skip))) return { ok: false, reason: g.state };
       const t = now();
       const run: Run = { id: state.nextRunId++, startedAt: t, updatedAt: t, finishedAt: null, status: "running", error: null, summary: null, resume: null };
@@ -932,7 +934,7 @@ export function createSampleEngine(opts: SampleEngineOptions = {}): SampleEngine
     async syncNow(): Promise<StartResult> {
       if (state.proxyDisabled) return { ok: false, reason: "paused" };
       if (active) return { ok: false, reason: "busy" };
-      if (!readiness().some((r) => r.tracked && r.status === "ready")) return { ok: false, reason: "nothing_to_check" };
+      if (!readiness().some((r) => r.tracked && r.status === "ready")) return { ok: false, reason: "nothing_to_check", nothingToCheck: "no_store" };
       const job = createJob("sync", null, [], false);
       begin(job);
       return { ok: true, jobId: job.snap.id };

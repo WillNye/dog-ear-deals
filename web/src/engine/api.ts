@@ -50,15 +50,19 @@ export interface RetailerReadiness {
   retailer: RetailerCode; provider: ProviderCode; tracked: boolean;
   status: "ready" | "anonymous" | "not_connected" | "expired" | "unavailable_in_region";
 }
+/** Why there is nothing to check: no tracked store in the region, or an empty TBR with no wishlist that could fill it. */
+export type NothingToCheck = "no_store" | "no_books";
 export interface RunGate {
   state: "ready" | "cooldown" | "busy" | "paused" | "nothing_to_check";
   nextCheckAt: number | null;      // cooldown end
   lastSucceededAt: number | null;
   retailers: RetailerReadiness[];
+  nothingToCheck?: NothingToCheck; // set with state nothing_to_check only
 }
 export type StartResult =
   | { ok: true; jobId: string }
-  | { ok: false; reason: Exclude<RunGate["state"], "ready"> }
+  | { ok: false; reason: "nothing_to_check"; nothingToCheck: NothingToCheck }
+  | { ok: false; reason: Exclude<RunGate["state"], "ready" | "nothing_to_check"> }
   | { ok: false; reason: "needs_connection"; retailers: RetailerCode[] };
 
 export interface ConnectionView {

@@ -229,7 +229,7 @@ export function createEngine(deps: EngineDeps): EngineApi {
   function gateNow(db: Database, recent: RecentRuns): RunGate {
     const g = runGate({
       settings: db.settings.get(), connections: db.connections.list(), lastSucceeded: cooldownAnchor(recent.runs),
-      busy: jobs.busy() || replacing > 0, proxyDisabled, now: now(),
+      busy: jobs.busy() || replacing > 0, proxyDisabled, tbrCount: db.tbr.list().length, now: now(),
     });
     return { ...g, lastSucceededAt: db.runs.lastSucceeded()?.startedAt ?? null };
   }

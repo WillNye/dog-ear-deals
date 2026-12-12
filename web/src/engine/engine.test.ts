@@ -81,6 +81,15 @@ it("startCheck needs a connection or a skip, then enforces the 8 h cooldown; syn
   expect(await api.syncNow()).toMatchObject({ ok: true });
   clock.advance(1); await waitJob(events); expect((await api.getRunGate()).state).toBe("ready");
 });
+it("an empty TBR is nothing to check (no run, no cooldown) until a list brings books", async () => {
+  const db = await openTestDatabase({ settings: { trackedRetailers: ["chirp"] } });
+  const { api } = await createTestEngine({ db });
+  expect(await api.getRunGate()).toMatchObject({ state: "nothing_to_check", nothingToCheck: "no_books" });
+  expect(await api.startCheck({ skip: [] })).toEqual({ ok: false, reason: "nothing_to_check", nothingToCheck: "no_books" });
+  expect(db.runs.list({ offset: 0, limit: 10 }).total).toBe(0);
+  seedTbr(db, [{ title: "Salt Road", authors: "Ines Varga" }]);
+  expect((await api.getRunGate()).state).toBe("ready");
+});
 it("a disabled line pauses the gate and emits the proxy event", async () => {
   const db = await openTestDatabase({ settings: { trackedRetailers: ["chirp"] } }); seedTbr(db, [{ title: "A", authors: "B" }]);
   const { api, events } = await createTestEngine({ db, routes: scenarios.disabled });

@@ -33,10 +33,10 @@ export function retailersDone(job: JobSnapshot): { done: number; total: number; 
 }
 
 /**
- * Why a check can't start right now, as a toast; null when it can. `chooseStores` is the nothing-to-check action: the
- * engine says nothing_to_check when no store is tracked (or every one is skipped), whatever the TBR holds.
+ * Why a check can't start right now, as a toast; null when it can. `go` follows the nothing-to-check action: no store
+ * (the gate's `nothingToCheck`, the default) → choose stores; an empty TBR no wishlist could fill → add a list.
  */
-export function gateMessage(gate: RunGate, now: number, chooseStores: () => void): ToastOptions | null {
+export function gateMessage(gate: RunGate, now: number, go: (to: string) => void): ToastOptions | null {
   switch (gate.state) {
     case "ready":
       return null;
@@ -50,13 +50,14 @@ export function gateMessage(gate: RunGate, now: number, chooseStores: () => void
     case "busy":
       return { message: "A check is already running.", tone: "warn" };
     case "nothing_to_check":
-      return {
-        message: "Nothing to check yet. Pick a store to check first.",
-        tone: "warn",
-        action: { label: "Choose stores", onAction: chooseStores },
-      };
+      return gate.nothingToCheck === "no_books"
+        ? { message: "Nothing to check yet. Add your list first.", tone: "warn", action: { label: "Add a list", onAction: () => go(ADD_LIST_PATH) } }
+        : { message: "Nothing to check yet. Pick a store to check first.", tone: "warn", action: { label: "Choose stores", onAction: () => go("/settings/stores") } };
   }
 }
+
+/** Your lists, with the Add a list sheet open. */
+export const ADD_LIST_PATH = "/settings/lists?add=1";
 
 /** Said when the engine couldn't be asked to start a check at all. */
 export const START_FAILED = "We couldn’t start a check. Try again in a moment.";
@@ -117,7 +118,8 @@ export function refusalMessage(
     if (said) return { message: said.message, tone: "warn", action: { label: said.action, onAction: () => go(connectPath(said.providers)) } };
   }
   if (reason === "cooldown" || reason === "paused" || reason === "busy" || reason === "nothing_to_check") {
-    const msg = gateMessage({ ...base, state: reason }, now, () => go("/settings/stores"));
+    const why = "nothingToCheck" in res ? { nothingToCheck: res.nothingToCheck } : {};
+    const msg = gateMessage({ ...base, state: reason, ...why }, now, go);
     if (msg) return msg;
   }
   return { message: START_FAILED, tone: "warn" };
