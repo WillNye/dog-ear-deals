@@ -43,7 +43,10 @@ describe("gate messages", () => {
     expect(gateMessage(gate("cooldown"), 0, add)?.message).toBe("Next check available soon.");
     expect(gateMessage(gate("busy"), 0, add)?.message).toBe("A check is already running.");
     expect(gateMessage(gate("paused"), 0, add)?.message).toBe("Checks are paused for now. Your list is saved.");
+    // The engine says nothing_to_check when no store is tracked (the TBR doesn't count): the way out is a store.
     const nothing = gateMessage(gate("nothing_to_check"), 0, add);
+    expect(nothing?.message).toBe("Nothing to check yet. Pick a store to check first.");
+    expect(nothing?.action?.label).toBe("Choose stores");
     nothing?.action?.onAction();
     expect(add).toHaveBeenCalled();
   });

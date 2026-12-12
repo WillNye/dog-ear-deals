@@ -32,8 +32,11 @@ export function retailersDone(job: JobSnapshot): { done: number; total: number; 
   return { done, total: job.retailers.length - skipped, skipped };
 }
 
-/** Why a check can't start right now, as a toast; null when it can. `addBooks` is the nothing-to-check action. */
-export function gateMessage(gate: RunGate, now: number, addBooks: () => void): ToastOptions | null {
+/**
+ * Why a check can't start right now, as a toast; null when it can. `chooseStores` is the nothing-to-check action: the
+ * engine says nothing_to_check when no store is tracked (or every one is skipped), whatever the TBR holds.
+ */
+export function gateMessage(gate: RunGate, now: number, chooseStores: () => void): ToastOptions | null {
   switch (gate.state) {
     case "ready":
       return null;
@@ -48,9 +51,9 @@ export function gateMessage(gate: RunGate, now: number, addBooks: () => void): T
       return { message: "A check is already running.", tone: "warn" };
     case "nothing_to_check":
       return {
-        message: "Nothing to check yet. Add your list or a store to start.",
+        message: "Nothing to check yet. Pick a store to check first.",
         tone: "warn",
-        action: { label: "Add books", onAction: addBooks },
+        action: { label: "Choose stores", onAction: chooseStores },
       };
   }
 }
@@ -114,7 +117,7 @@ export function refusalMessage(
     if (said) return { message: said.message, tone: "warn", action: { label: said.action, onAction: () => go(connectPath(said.providers)) } };
   }
   if (reason === "cooldown" || reason === "paused" || reason === "busy" || reason === "nothing_to_check") {
-    const msg = gateMessage({ ...base, state: reason }, now, () => go("/settings/lists"));
+    const msg = gateMessage({ ...base, state: reason }, now, () => go("/settings/stores"));
     if (msg) return msg;
   }
   return { message: START_FAILED, tone: "warn" };
