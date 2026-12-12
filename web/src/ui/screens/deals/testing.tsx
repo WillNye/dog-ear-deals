@@ -3,11 +3,12 @@ import { render } from "@testing-library/react";
 import { useEffect, type ReactNode } from "react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import type {
-  BookDetail, CurrencyCode, DealCard, DealsPage, DealsQuery, DisplayPrice, EngineApi, EngineEvent, EngineListener, Offer,
-  RetailerCode, RunGate, Settings,
+  BookDetail, CurrencyCode, DealCard, DealsPage, DealsQuery, DisplayPrice, EngineApi, EngineEvent, EngineListener, JobSnapshot,
+  Offer, RetailerCode, RunGate, Settings,
 } from "../../../engine/api";
 import { ToastProvider } from "../../components";
 import { EngineProvider } from "../../engine/provider";
+import { RunStatusProvider } from "../runs";
 
 export function money(amount: number, currency: CurrencyCode = "USD"): DisplayPrice {
   const m = { amount, currency };
@@ -75,6 +76,7 @@ export function fakeEngine(opts: {
 }): FakeEngine {
   const listeners = new Set<EngineListener>();
   const calls: DealsQuery[] = [];
+  const madeAt = Date.now();
   const page = (q: DealsQuery): DealsPage => {
     const base = q.mode === "latest" ? (opts.latest ?? []) : opts.all;
     const items = base.filter((c) => !q.search || c.title.toLowerCase().includes(q.search.toLowerCase()));
@@ -91,9 +93,17 @@ export function fakeEngine(opts: {
       ratesDate: "2026-12-10",
     };
   };
+  // The latest job, as engine.status() reports it (the run status provider reads it when it mounts).
+  let job: JobSnapshot | null = null;
   const engine = {
     calls,
-    emit: (e: EngineEvent) => listeners.forEach((l) => l(e)),
+    emit: (e: EngineEvent) => {
+      if (e.type === "job") job = e.job;
+      listeners.forEach((l) => l(e));
+    },
+    init: async () => ({}),
+    status: async () => ({ proxyDisabled: false, job }),
+    setVisible: async () => {},
     subscribe: async (l: EngineListener) => {
       listeners.add(l);
       return 1;
@@ -101,8 +111,9 @@ export function fakeEngine(opts: {
     unsubscribe: async () => {},
     getJob: async () => null,
     getSettings: async () => ({ ...SETTINGS, ...opts.settings }),
+    // Fixed when the engine is made, so the screen's clock (read later) sees at most 3h 12m left.
     getRunGate: async (): Promise<RunGate> => ({
-      state: "cooldown", nextCheckAt: Date.now() + 3 * 3_600_000 + 12 * 60_000, lastSucceededAt: Date.now() - 2 * 3_600_000 - 60_000,
+      state: "cooldown", nextCheckAt: madeAt + 3 * 3_600_000 + 12 * 60_000, lastSucceededAt: madeAt - 2 * 3_600_000 - 60_000,
       retailers: [], ...opts.gate,
     }),
     startCheck: async () => ({ ok: true as const, jobId: "j1" }),
@@ -133,8 +144,11 @@ export function renderWith(ui: ReactNode, engine: EngineApi, url = "/deals") {
     <MemoryRouter initialEntries={[url]}>
       <EngineProvider engine={engine}>
         <ToastProvider>
-          {ui}
-          <LocationProbe />
+          {/* Like the app shell: the job (progress, run warnings) comes from the run status provider. */}
+          <RunStatusProvider>
+            {ui}
+            <LocationProbe />
+          </RunStatusProvider>
         </ToastProvider>
       </EngineProvider>
     </MemoryRouter>,

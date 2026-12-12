@@ -1,13 +1,13 @@
 /**
- * Live state for the Deals screen that the shared refresh counter doesn't carry, one per engine: the current job
- * (for "Checking… 2 of 6" and run warnings), the deals that arrived during the latest check ("Just now", for ten
- * minutes) and the run warnings the reader dismissed.
+ * Live state for the Deals screen that the shared refresh counter doesn't carry, one per engine: the deals that
+ * arrived during the latest check ("Just now", for ten minutes) and the run warnings the reader dismissed. The job
+ * itself (for "Checking… 2 of 6" and the run warning) comes from the run status provider (useRunJob), like the pill.
  *
  * It subscribes once and stays subscribed for the engine's lifetime, so deals that arrive while Deals isn't on screen
  * are still marked when the reader comes back. Data refetches go through `useEngineRefresh` (ui/engine/events.ts).
  */
 import { useSyncExternalStore } from "react";
-import type { DataTopic, EngineApi, EngineEvent, JobSnapshot } from "../../../engine/api";
+import type { DataTopic, EngineApi, EngineEvent } from "../../../engine/api";
 import { isJobActive } from "../../engine/events";
 import { dealId } from "./format";
 
@@ -32,8 +32,6 @@ export interface LiveDeals {
   /** Check ids whose warning the reader dismissed (kept for the session, so it doesn't come back on every visit). */
   dismissed(): ReadonlySet<string>;
   dismiss(jobId: string): void;
-  /** The running job, or the last one finished in this session. Updates up to 4 times a second during a check. */
-  job(): JobSnapshot | null;
   subscribe(listener: () => void): () => void;
 }
 
@@ -42,7 +40,8 @@ const registry = new WeakMap<EngineApi, LiveDeals>();
 function create(engine: EngineApi): LiveDeals {
   let justNow: ReadonlyMap<string, number> = new Map();
   let dismissed: ReadonlySet<string> = new Set();
-  let job: JobSnapshot | null = null;
+  /** The check whose deals read "Just now": a new one starts a new set. */
+  let checkId: string | null = null;
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const l of [...listeners]) l();
@@ -54,29 +53,18 @@ function create(engine: EngineApi): LiveDeals {
       notify();
     } else if (e.type === "job") {
       // A new check starts a new "Just now" (a deal event can come before the job's first snapshot: keep those).
-      if (e.job.kind === "check" && e.job.id !== job?.id && isJobActive(e.job)) {
+      if (e.job.kind === "check" && e.job.id !== checkId && isJobActive(e.job)) {
+        checkId = e.job.id;
         justNow = new Map([...justNow].filter(([, at]) => at >= e.job.startedAt));
+        notify();
       }
-      job = e.job;
-      notify();
     }
   };
 
-  // Wrapped so a partial test engine (no subscribe or getJob) can't break the screen.
+  // Wrapped so a partial test engine (no subscribe) can't break the screen.
   void Promise.resolve()
     .then(() => engine.subscribe(onEvent))
     .catch(() => {});
-  void Promise.resolve()
-    .then(() => engine.getJob())
-    .then(
-      (j) => {
-        if (j && !job) {
-          job = j;
-          notify();
-        }
-      },
-      () => {},
-    );
 
   return {
     justNow: () => justNow,
@@ -85,7 +73,6 @@ function create(engine: EngineApi): LiveDeals {
       dismissed = new Set(dismissed).add(jobId);
       notify();
     },
-    job: () => job,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -118,10 +105,4 @@ export function isJustNow(arrivals: ReadonlyMap<string, number>, id: string, now
 export function useDismissedWarnings(engine: EngineApi): [ReadonlySet<string>, (jobId: string) => void] {
   const live = liveDealsFor(engine);
   return [useSyncExternalStore(live.subscribe, live.dismissed, live.dismissed), live.dismiss];
-}
-
-/** The current job; re-renders on every snapshot, so use it in small components. */
-export function useLiveJob(engine: EngineApi): JobSnapshot | null {
-  const live = liveDealsFor(engine);
-  return useSyncExternalStore(live.subscribe, live.job, live.job);
 }

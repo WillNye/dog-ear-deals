@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import type { JobSnapshot } from "../../engine/api";
 import type { RunStatus } from "../components/RunPill/runStatus";
 
 export interface RunStatusValue {
@@ -7,11 +8,21 @@ export interface RunStatusValue {
   openPanel?: () => void;
 }
 
-/** Static default until Lane 6 wires the engine's run state (screens/runs exports the provider the shell mounts). */
+/** Static default until the engine has started (screens/runs exports the provider the shell mounts). */
 export const DEFAULT_RUN_STATUS: RunStatusValue = { status: { kind: "ready" } };
 
 export const RunStatusContext = createContext<RunStatusValue>(DEFAULT_RUN_STATUS);
 
 export function useRunStatus(): RunStatusValue {
   return useContext(RunStatusContext);
+}
+
+/**
+ * The running job, or the last one this session (the same one the pill and the run panel show). A separate context
+ * because it changes with every snapshot during a check: read it only in small components.
+ */
+export const RunJobContext = createContext<JobSnapshot | null>(null);
+
+export function useRunJob(): JobSnapshot | null {
+  return useContext(RunJobContext);
 }

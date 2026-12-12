@@ -5,9 +5,10 @@ import { useToast, type RunStatus, plural, useNow } from "../../components";
 import { isJobActive, useEngineEvents } from "../../engine/events";
 import { useEngine } from "../../engine/provider";
 import { useEngineStart } from "../../engine/start";
-import { RunStatusContext, type RunStatusValue } from "../../shell/RunStatusContext";
+import { RunJobContext, RunStatusContext, type RunStatusValue } from "../../shell/RunStatusContext";
 import { LiveRegion, RunPanel } from "./RunPanel";
-import { announcementsFor, dealsSoFar, INITIAL_JOB_STATE, jobReducer, pillStatus, retailersDone, type JobAction } from "./runState";
+import { retailersDone } from "../../engine/checks";
+import { announcementsFor, dealsSoFar, INITIAL_JOB_STATE, jobReducer, pillStatus, type JobAction } from "./runState";
 
 /** Holds a Screen Wake Lock while `on` and the page is visible (phones suspend a locked page and pause the check). */
 function useWakeLock(on: boolean) {
@@ -104,7 +105,7 @@ export function RunStatusProvider({ children }: { children: ReactNode }) {
 
   return (
     <RunStatusContext.Provider value={value}>
-      {children}
+      <RunJobContext.Provider value={jobs.job}>{children}</RunJobContext.Provider>
       {/* Outside the panel; Radix hides it from screen readers while the panel is open, and the panel has its own. */}
       <LiveRegion announcement={announcement} />
       {started && (

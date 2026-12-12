@@ -69,14 +69,6 @@ export function timeAgo(at: number, now: number): string {
   return days === 1 ? "yesterday" : `${days} days ago`;
 }
 
-/** "3h 12m", "45m", "under a minute" (the run pill's countdown style). */
-export function countdown(ms: number): string {
-  if (ms < MIN) return "under a minute";
-  const h = Math.floor(ms / HOUR);
-  const m = Math.floor((ms % HOUR) / MIN);
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
-}
-
 const locale = (region: RegionCode) => REGION_INTL_LOCALE[region] ?? "en-US";
 
 /** "13 Dec" / "Dec 13" in the region's order. */

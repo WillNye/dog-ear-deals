@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EngineApi, EngineListener } from "../../../engine/api";
 import { decodeBookKey, encodeBookKey, formatMoney, listKnown, shownDiscount, storeName } from "../../components";
-import { countdown, dealId, offerPrice, parseDealId, priceText, timeAgo } from "./format";
+import { dealId, offerPrice, parseDealId, priceText, timeAgo } from "./format";
 import { isJustNow, JUST_NOW_MS, liveDealsFor } from "./liveDeals";
 import { filtersKey, maxPriceSteps, parseFilters, toDealsQuery } from "./params";
 import { lowestSteps, plottedCurrency } from "./Sparkline";
@@ -80,11 +80,10 @@ describe("deals formatting", () => {
     expect(parseDealId(null)).toBeNull();
   });
 
-  it("says how long ago and how long until", () => {
+  it("says how long ago", () => {
     const now = 10 * 86_400_000;
     expect(timeAgo(now - 2 * 3_600_000 - 5, now)).toBe("2 h ago");
     expect(timeAgo(now - 30_000, now)).toBe("just now");
-    expect(countdown(3 * 3_600_000 + 12 * 60_000)).toBe("3h 12m");
   });
 });
 
@@ -125,12 +124,11 @@ describe("live deals", () => {
         listener = l;
         return 1;
       },
-      getJob: async () => null,
     } as unknown as EngineApi;
     return { engine, emit: (e: Parameters<EngineListener>[0]) => listener(e) };
   }
 
-  it("remembers deals that just arrived and follows the job", async () => {
+  it("remembers deals that just arrived, until a new check starts", async () => {
     const { engine, emit } = engineWithListener();
     const live = liveDealsFor(engine);
     await Promise.resolve();
@@ -140,7 +138,7 @@ describe("live deals", () => {
     expect(live.justNow().has(dealId(deal))).toBe(true);
     const job = { id: "j", kind: "check" as const, runId: 1, startedAt: 0, status: "running" as const, warnings: [], dealsFound: 1, summary: null, retailers: [] };
     emit({ type: "job", job });
-    expect(live.job()).toBe(job);
+    expect(live.justNow().has(dealId(deal))).toBe(true); // the deal came before its check's first snapshot
 
     // "Just now" lasts ten minutes, and a new check starts it afresh.
     const at = live.justNow().get(dealId(deal))!;

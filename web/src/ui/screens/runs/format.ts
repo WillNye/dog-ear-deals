@@ -61,15 +61,6 @@ export function duration(ms: number): string {
   return `${m}m ${String(sec).padStart(2, "0")}s`;
 }
 
-/** Countdown to a time: "3h 12m", "42m", "1m" (rounded up, never "0m"). */
-export function countdown(until: number, now: number): string {
-  const mins = Math.max(1, Math.ceil((until - now) / 60_000));
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  if (h === 0) return `${m}m`;
-  return m === 0 ? `${h}h` : `${h}h ${m}m`;
-}
-
 /** The first day of the next month: "1 Jan" when paused in December. */
 export function firstOfNextMonth(now: number): string {
   const d = new Date(now);

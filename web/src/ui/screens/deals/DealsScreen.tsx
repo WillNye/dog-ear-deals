@@ -28,7 +28,7 @@ import { useEngineRefresh } from "../../engine/events";
 import { useEngine } from "../../engine/provider";
 import { PageHeader } from "../../shell/PageHeader";
 import { InstallNudgeCard, SetupChecklistCard } from "../onboarding";
-import { CheckForDeals, useStartCheck } from "./CheckForDeals";
+import { CheckForDeals } from "./CheckForDeals";
 import { DealItem, MutedRow } from "./DealItem";
 import { DealSheet } from "./DealSheet";
 import { DealsEmpty } from "./DealsEmpty";
@@ -48,6 +48,7 @@ import {
 import { RunWarnings } from "./RunWarnings";
 import { SortMenu } from "./SortMenu";
 import { useAsync } from "./useAsync";
+import { useStartCheck } from "../../engine/checks";
 
 /** Phone: items per fetch (BookCollection's default). */
 const PHONE_PAGE = 48;

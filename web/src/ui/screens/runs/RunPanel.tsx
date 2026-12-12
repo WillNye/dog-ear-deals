@@ -8,13 +8,12 @@ import {
 } from "../../components";
 import { isJobActive } from "../../engine/events";
 import { useEngine } from "../../engine/provider";
-import { useStartCheck } from "../deals/CheckForDeals";
-import { runWarning } from "../deals/RunWarnings";
 import { useEngineQuery } from "./engineHooks";
-import { clock, countdown, duration, firstOfNextMonth, runWhen } from "./format";
+import { clock, duration, firstOfNextMonth, runWhen } from "./format";
 import { RetailerRow, stepsFor, WarningList } from "./RunParts";
 import styles from "./Runs.module.css";
-import { FINISHED_PHASES, retailersDone, type JobState } from "./runState";
+import { FINISHED_PHASES, type JobState } from "./runState";
+import { countdown, gateMessage, retailersDone, runWarning, START_FAILED, useStartCheck } from "../../engine/checks";
 
 export interface RunPanelProps {
   open: boolean;
@@ -431,18 +430,10 @@ function useIdleView({ open, gate, onClose }: { open: boolean; gate: RunGate | n
             .startCheck({ skip: skipRetailers })
             .then((r) => {
               if (r.ok) setSkip([]);
-              else
-                setStartError(
-                  r.reason === "busy"
-                    ? "A check is already running."
-                    : r.reason === "cooldown"
-                      ? "It’s too soon for another check."
-                      : r.reason === "paused"
-                        ? "Checks are paused for now."
-                        : "There’s nothing to check yet.",
-                );
+              // The same words as Deals' toast ("Next check available in 3h 12m.").
+              else setStartError(gateMessage({ ...gate, state: r.reason }, Date.now(), () => go("/settings/lists"))?.message ?? START_FAILED);
             })
-            .catch(() => setStartError("We couldn’t start the check. Try again."))
+            .catch(() => setStartError(START_FAILED))
             .finally(() => setStarting(false));
         }}
       >

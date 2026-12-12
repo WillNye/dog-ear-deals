@@ -2,9 +2,10 @@ import { Plus, RefreshCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { EmptyReason, RunGate } from "../../../engine/api";
 import { Button, buttonClass, EmptyState, formatCount } from "../../components";
-import { countdown, timeAgo } from "./format";
+import { timeAgo } from "./format";
 import type { DealMode } from "./params";
 import styles from "./DealsScreen.module.css";
+import { countdown } from "../../engine/checks";
 
 export interface DealsEmptyProps {
   /** Why the list is empty (from the engine), or null while it's unknown. */
@@ -74,7 +75,7 @@ export function DealsEmpty({ reason, mode, allCount, tbr, gate, now, onClearFilt
   }
   // The board's copy: "None of your 64 books are on sale today. We’ll peek again in 3h 12m." with Add books and,
   // when other deals are still active, See all active.
-  const peek = gate?.state === "cooldown" && gate.nextCheckAt ? countdown(gate.nextCheckAt - now) : null;
+  const peek = gate?.state === "cooldown" && gate.nextCheckAt ? countdown(gate.nextCheckAt, now) : null;
   const seeAll = mode === "latest" && allCount > 0;
   return (
     <EmptyState

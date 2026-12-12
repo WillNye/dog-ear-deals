@@ -1,38 +1,16 @@
 import { RefreshCw, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import type { JobSnapshot, RetailerCode } from "../../../engine/api";
-import { Button, ErrorCard, listJoin, storeName } from "../../components";
+import { Button, ErrorCard } from "../../components";
+import { runWarning, useStartCheck } from "../../engine/checks";
 import { useEngine } from "../../engine/provider";
-import { useRunStatus } from "../../shell/RunStatusContext";
+import { useRunJob, useRunStatus } from "../../shell/RunStatusContext";
 import styles from "./DealsScreen.module.css";
-import { isJobActive } from "../../engine/events";
-import { useStartCheck } from "./CheckForDeals";
-import { useDismissedWarnings, useLiveJob } from "./liveDeals";
-
-/** The banner copy for a finished check that left stores out, or null when there's nothing to say. */
-export function runWarning(job: JobSnapshot): { title: string; body: string; retry: RetailerCode[] | null; retryLabel: string } | null {
-  if (job.kind !== "check" || isJobActive(job) || job.status === "cancelled") return null;
-  if (job.status === "failed") {
-    return { title: "This check didn’t finish.", body: "Deals below are from your last complete check.", retry: null, retryLabel: "" };
-  }
-  const failed = job.retailers.filter((r) => r.phase === "failed");
-  if (!failed.length) return null;
-  const names = listJoin([...new Set(failed.map((r) => storeName(r.retailer)))]);
-  const counted = job.retailers.filter((r) => r.phase !== "skipped");
-  const checked = counted.filter((r) => r.phase === "done").length;
-  return {
-    title: `${names} didn’t answer this time.`,
-    body: `${checked} of ${counted.length} retailers checked — deals below are still current. We’ll retry ${names} on the next run.`,
-    // Retry only the stores that didn't answer: every other store in this check is skipped.
-    retry: job.retailers.filter((r) => r.phase !== "failed").map((r) => r.retailer),
-    retryLabel: `Retry ${names}`,
-  };
-}
+import { useDismissedWarnings } from "./liveDeals";
 
 /** After a check that left stores out: "Kobo didn’t answer this time." with Retry Kobo and Details. Dismissible per check. */
 export function RunWarnings() {
   const engine = useEngine();
-  const job = useLiveJob(engine);
+  const job = useRunJob();
   const navigate = useNavigate();
   const { openPanel } = useRunStatus();
   const [dismissed, dismiss] = useDismissedWarnings(engine);

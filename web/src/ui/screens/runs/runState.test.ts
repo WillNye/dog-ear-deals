@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { DealCard, JobSnapshot, RunGate } from "../../../engine/api";
-import { ago, countdown, dayMonthYear, duration, firstOfNextMonth, runWhen } from "./format";
+import { ago, dayMonthYear, duration, firstOfNextMonth, runWhen } from "./format";
 import { friendly, runErrorText, warningText } from "./RunParts";
-import { announcementsFor, dealsSoFar, INITIAL_JOB_STATE, jobReducer, pillStatus, retailersDone } from "./runState";
+import { announcementsFor, dealsSoFar, INITIAL_JOB_STATE, jobReducer, pillStatus } from "./runState";
+import { retailersDone } from "../../engine/checks";
 
 function snap(over: Partial<JobSnapshot> = {}): JobSnapshot {
   return {
@@ -123,14 +124,12 @@ describe("engine text", () => {
 
 describe("format", () => {
   const now = new Date(2026, 11, 11, 10, 0).getTime();
-  it("formats run times, durations and countdowns", () => {
+  it("formats run times and durations", () => {
     expect(runWhen(new Date(2026, 11, 11, 9, 2).getTime(), now)).toBe("Today, 9:02 AM");
     expect(runWhen(new Date(2026, 11, 10, 21, 15).getTime(), now)).toBe("Yesterday, 9:15 PM");
     expect(runWhen(new Date(2026, 11, 8, 7, 48).getTime(), now)).toBe("8 Dec, 7:48 AM");
     expect(duration(252_000)).toBe("4m 12s");
     expect(duration(9_000)).toBe("0m 09s");
-    expect(countdown(now + 42 * 60e3, now)).toBe("42m");
-    expect(countdown(now + 10, now)).toBe("1m");
     expect(firstOfNextMonth(now)).toBe("1 Jan");
   });
   it("formats import dates", () => {

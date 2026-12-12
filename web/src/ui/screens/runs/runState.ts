@@ -1,8 +1,8 @@
 import type { DealCard, JobSnapshot, RetailerProgress, RunGate } from "../../../engine/api";
-import { RunStatus, plural } from "../../components";
+import { plural, type RunStatus } from "../../components";
+import { countdown, retailersDone } from "../../engine/checks";
 import { isJobActive } from "../../engine/events";
 import { RETAILER_LABEL } from "../../../core";
-import { countdown } from "./format";
 
 /**
  * What the app knows about network jobs, folded from engine events. Deal events may arrive before the job snapshot
@@ -53,16 +53,6 @@ export function dealsSoFar(state: JobState): { total: number; fresh: number } {
 }
 
 export const FINISHED_PHASES: ReadonlySet<RetailerProgress["phase"]> = new Set(["done", "skipped", "failed"]);
-
-/**
- * Progress for the pill and the panel: stores that have finished (done or failed) out of the stores this check
- * works on. A store skipped before the check started isn't work for it, so it is counted apart ("2 skipped").
- */
-export function retailersDone(job: JobSnapshot): { done: number; total: number; skipped: number } {
-  const skipped = job.retailers.filter((r) => r.phase === "skipped").length;
-  const done = job.retailers.filter((r) => r.phase === "done" || r.phase === "failed").length;
-  return { done, total: job.retailers.length - skipped, skipped };
-}
 
 // ---- what to say to screen readers ----------------------------------------------------------------------------------
 
