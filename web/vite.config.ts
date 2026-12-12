@@ -41,8 +41,8 @@ export default defineConfig(({ mode }) => {
           start_url: "./",
           scope: "./",
           display: "standalone",
-          background_color: "#1f5e78",
-          theme_color: "#1f5e78",
+          background_color: "#F7F5F0",
+          theme_color: "#F7F5F0",
           icons: [
             { src: "icons/icon-192.png", sizes: "192x192", type: "image/png" },
             { src: "icons/icon-512.png", sizes: "512x512", type: "image/png" },
@@ -59,8 +59,9 @@ export default defineConfig(({ mode }) => {
           // A classic-script worker: the widest browser support, and its lib-mode build avoids the "es" path's
           // deprecated inlineDynamicImports option under Vite 8.
           rollupFormat: "iife",
-          // Icons and the manifest are added by the plugin itself.
-          globPatterns: ["**/*.{js,css,html,wasm}"],
+          // Icons and the manifest are added by the plugin itself. Fonts: only the Latin subsets (Latin and
+          // Latin Extended) are precached so the app looks right offline; other scripts load on demand.
+          globPatterns: ["**/*.{js,css,html,wasm}", "**/*-latin-*.woff2"],
         },
       }),
     ],
@@ -69,6 +70,7 @@ export default defineConfig(({ mode }) => {
     worker: { format: "es" },
     test: {
       environment: "jsdom",
+      setupFiles: ["src/test/setup.ts"],
     },
   };
 });

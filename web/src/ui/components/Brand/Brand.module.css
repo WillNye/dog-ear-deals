@@ -1,0 +1,19 @@
+.mark {
+  flex: none;
+  display: block;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 800 21px/1 var(--disp);
+  letter-spacing: -0.035em;
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.dash {
+  color: var(--accent);
+}

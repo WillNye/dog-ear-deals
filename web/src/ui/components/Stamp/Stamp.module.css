@@ -1,0 +1,83 @@
+/* Rubber stamp: Courier Prime caps, 3px double rule, a faint ink wash, rotated, with a noise-masked uneven ink. */
+.stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 23px;
+  padding: 0 6px;
+  border: 3px double currentColor;
+  border-radius: var(--r-stamp);
+  font: 700 13px/1 var(--type);
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: rotate(var(--stamp-rotate, -4deg));
+  -webkit-mask-image: var(--grain);
+  mask-image: var(--grain);
+  -webkit-mask-size: 90px 90px;
+  mask-size: 90px 90px;
+}
+
+.stamp svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+  flex: none;
+}
+
+.ember {
+  color: var(--accent-text);
+  background: var(--stamp-wash);
+}
+
+.ok {
+  color: var(--ok-stamp);
+  background: var(--ok-wash);
+}
+
+.ink {
+  color: var(--ink-stamp);
+  background: var(--ink-stamp-wash);
+}
+
+.sm {
+  height: 20px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+.md {
+  height: 25px;
+  padding: 0 7px;
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+}
+
+/* The big FOUND moment. */
+.lg {
+  height: 34px;
+  padding: 2px 10px 0;
+  font-size: 21px;
+  border-width: 4px;
+  letter-spacing: 0.08em;
+  -webkit-mask-size: 70px 70px;
+  mask-size: 70px 70px;
+}
+
+/* Two-line date stamp: "IMPORTED / 2 Dec 2026". */
+.date {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  height: auto;
+  padding: 5px 8px 4px;
+  letter-spacing: 0.02em;
+}
+
+.dateLabel {
+  font: 700 8.5px/1 var(--ui);
+  letter-spacing: 0.16em;
+  opacity: 0.8;
+}

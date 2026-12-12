@@ -1,0 +1,33 @@
+/* Ticket perforation: a dotted line with round notches at both ends. */
+.ticket {
+  position: relative;
+  height: 3px;
+  margin: 18px calc(var(--perf-bleed, 20px) * -1) 0;
+  background: var(--perf);
+  opacity: 0.55;
+}
+
+.ticket::before,
+.ticket::after {
+  content: "";
+  position: absolute;
+  top: -6px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--notch, var(--scrim));
+}
+
+.ticket::before {
+  left: -7px;
+}
+
+.ticket::after {
+  right: -7px;
+}
+
+/* Deal-card stub divider: a dashed hairline above the actions. */
+.stub {
+  height: 1px;
+  background: linear-gradient(90deg, var(--hair) 0 5px, transparent 5px 9px) 0 0 / 9px 1px repeat-x;
+}

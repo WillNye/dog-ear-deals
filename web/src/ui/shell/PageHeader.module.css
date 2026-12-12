@@ -1,0 +1,96 @@
+/* Phone: title row (36px) with the run pill on the right. Desktop: 58px title, count, lede, actions on the right. */
+.header {
+  padding-top: 6px;
+  margin-bottom: 14px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 50px;
+  min-width: 0;
+}
+
+.titleWrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.title {
+  font: 800 var(--fs-title-phone) / 1 var(--disp);
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.count {
+  margin-top: 4px;
+}
+
+.pill {
+  flex: none;
+  max-width: 58%;
+}
+
+.lede {
+  font: 500 14px/1.4 var(--ui);
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.lede b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+@media (min-width: 900px) {
+  .header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    padding-top: 32px;
+    margin-bottom: 26px;
+  }
+
+  .row {
+    min-height: 0;
+  }
+
+  .title {
+    font-size: var(--fs-title-desktop);
+    line-height: 0.92;
+    letter-spacing: -0.05em;
+  }
+
+  .count {
+    margin-top: 2px;
+  }
+
+  .pill {
+    display: none;
+  }
+
+  .lede {
+    font-size: 16px;
+    margin-top: 12px;
+  }
+
+  .actions {
+    margin-top: 0;
+    gap: 14px;
+    flex-wrap: nowrap;
+  }
+}

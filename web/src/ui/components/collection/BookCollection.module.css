@@ -1,0 +1,175 @@
+.root {
+  min-width: 0;
+}
+
+/* Phone: virtualized list of cards. */
+.vlist {
+  position: relative;
+  width: 100%;
+}
+
+.vrow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+.more {
+  padding: 18px 0 8px;
+}
+
+.end {
+  padding: 18px 0 8px;
+  text-align: center;
+  font: 700 12px/1 var(--type);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+/* Desktop. */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.showing {
+  font: 500 14px/1 var(--ui);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.perPage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 13px/1 var(--ui);
+  color: var(--muted);
+}
+
+.perPage > div {
+  width: 168px;
+}
+
+.viewToggle {
+  display: flex;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 12px;
+  background: var(--sunk);
+}
+
+.viewToggle button {
+  width: 36px;
+  height: 32px;
+  border: 0;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.viewToggle button[data-state="on"] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow:
+    0 1px 2px var(--lift),
+    0 2px 8px var(--lift);
+}
+
+.viewToggle svg {
+  width: 18px;
+  height: 18px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--grid-min, 168px), 1fr));
+  gap: 28px 22px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.busy {
+  opacity: 0.55;
+  transition: opacity 120ms ease-out;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 28px;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pageBtn {
+  composes: fold from "../Fold/Fold.module.css";
+  --fold-size: 0px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-btn-sm);
+  background: transparent;
+  color: var(--text);
+  font: 600 14px/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.pageBtn:hover {
+  background: var(--sunk);
+}
+
+.pageBtn[aria-current="page"] {
+  --fold-size: 8px;
+  --fc: var(--ember);
+  --focus: var(--on-accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 800;
+}
+
+.pageBtn[aria-current="page"]:focus-visible {
+  outline: 2px solid var(--on-accent);
+  outline-offset: -4px;
+}
+
+.gap {
+  min-width: 24px;
+  text-align: center;
+  color: var(--faint);
+  font: 600 14px/1 var(--ui);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy {
+    transition: none;
+  }
+}
