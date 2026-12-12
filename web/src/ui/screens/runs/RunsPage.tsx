@@ -98,7 +98,7 @@ export function RunsPage() {
   const engine = useEngine();
   const { openPanel } = useRunStatus();
   const [runs, setRuns] = useState<RunRow[] | null>(null);
-  // A running check's duration ticks by the second; otherwise "2 days ago" needs only the minute.
+  // A running check’s duration ticks by the second; otherwise the dates ("Today, 9:02 AM") need only the minute.
   const now = useNow(runs?.some((r) => r.status === "running") ? 1000 : 60_000);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState(false);
