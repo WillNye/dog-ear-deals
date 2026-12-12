@@ -566,74 +566,10 @@ svg.emptyIcon {
   stroke-width: 1.6;
 }
 
-/* ---------- "list changed" pill ---------- */
-.stalePill {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 14px);
-  z-index: 20;
-  display: flex;
-  justify-content: center;
-  pointer-events: none;
-}
-
-.stalePill button {
-  pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--tap);
-  max-width: calc(100vw - 32px);
-  padding: 0 16px;
-  border: 0;
-  border-radius: 22px;
-  background: var(--toast-bg);
-  color: #f7f5f0; /* as the toast: light text on the ink pill in both themes */
-  font: 600 13.5px/1.2 var(--ui);
-  box-shadow: 0 8px 24px -8px rgba(16, 22, 40, 0.45);
-  cursor: pointer;
-  animation: rise 200ms ease-out both;
-}
-
-.stalePill button span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.stalePill button b {
-  color: #ffb58a;
-  font-weight: 800;
-}
-
-.stalePill svg {
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-
-@media (min-width: 900px) {
-  .stalePill {
-    bottom: calc(24px + env(safe-area-inset-bottom));
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .spin,
   .progIndet i {
     animation-duration: 3s;
-  }
-
-  .stalePill button {
-    animation: fade 200ms ease-out both;
   }
 
   .prog i {
@@ -641,8 +577,3 @@ svg.emptyIcon {
   }
 }
 
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}

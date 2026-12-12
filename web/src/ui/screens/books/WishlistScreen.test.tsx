@@ -136,28 +136,24 @@ describe("WishlistScreen", () => {
     expect(await screen.findByRole("heading", { name: "Back Again" })).toBeTruthy();
   });
 
-  it("updates rows in place on a data event, and offers Refresh when the list changed under an open book", async () => {
+  it("updates rows in place on data events, even under an open book sheet", async () => {
     let items = [row("First"), row("Second")];
     const engine = fakeEngine({ wishlist: async (q) => page(items.slice(q.window.offset, q.window.offset + q.window.limit), { total: items.length }) });
     renderScreen(<WishlistScreen />, engine, "/wishlist");
     expect(await screen.findByRole("heading", { name: "Second" })).toBeTruthy();
+    const list = screen.getByRole("list", { name: "Wishlist" });
 
     // Same rows, new state: swapped in place.
     items = [row("First"), row("Second", { muted: true })];
     act(() => engine.emit({ type: "data", topics: ["wishlist"] }));
     await waitFor(() => expect(screen.getByText("Muted")).toBeTruthy());
 
-    // A book was added while a book sheet is open: no rebuild under the reader, a Refresh pill instead.
-    window.location.hash = "#/book/abc";
+    // A book was added (a second event within the second is throttled to the end of it): it shows in the same list.
     items = [row("Brand New"), ...items];
-    act(() => engine.emit({ type: "data", topics: ["wishlist"] }));
-    // Refetches are throttled: the second event within a second lands at the end of the window.
-    const pill = await screen.findByRole("button", { name: /Your wishlist changed\. Refresh/ }, { timeout: 2500 });
-    expect(screen.queryByRole("heading", { name: "Brand New" })).toBeNull();
-    window.location.hash = "";
-    fireEvent.click(pill);
-    expect(await screen.findByRole("heading", { name: "Brand New" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Refresh/ })).toBeNull();
+    act(() => engine.emit({ type: "data", topics: ["tbr"] }));
+    expect(await screen.findByRole("heading", { name: "Brand New" }, { timeout: 2500 })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Wishlist" })).toBe(list);
+    expect(screen.queryByRole("status", { name: "Loading your wishlist" })).toBeNull();
   });
 
   it("refetches after a sync finishes", async () => {
@@ -196,6 +192,35 @@ describe("WishlistScreen", () => {
       await new Promise((r) => setTimeout(r, 50));
       expect(loc.search).toBe("?page=2");
       expect(screen.getAllByText("Showing 49–96 of 252").length).toBeGreaterThan(0);
+    });
+
+    it("refreshes page 3 in place: the same grid, no skeleton, the page kept", async () => {
+      restore = asDesktop();
+      let items = Array.from({ length: 80 }, (_, i) => row(`Book ${i + 1}`));
+      let hold: Promise<void> | null = null;
+      const engine = fakeEngine({
+        wishlist: async (q) => {
+          if (hold) await hold;
+          return page(items.slice(q.window.offset, q.window.offset + q.window.limit), { total: items.length });
+        },
+      });
+      renderScreen(<WishlistScreen />, engine, "/wishlist?page=3&size=24");
+      expect(await screen.findByRole("heading", { name: "Book 49" })).toBeTruthy();
+      const list = screen.getByRole("list", { name: "Wishlist" });
+
+      let release!: () => void;
+      hold = new Promise((r) => (release = r));
+      items = items.map((r, i) => (i === 48 ? { ...r, muted: true } : r));
+      act(() => engine.emit({ type: "data", topics: ["wishlist"] }));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(screen.queryByRole("status", { name: "Loading your wishlist" })).toBeNull();
+      expect(screen.getByRole("list", { name: "Wishlist" })).toBe(list);
+      expect(list.getAttribute("aria-busy")).toBeNull();
+      hold = null;
+      act(() => release());
+      expect(await within(list).findByText("Muted")).toBeTruthy();
+      expect(screen.getByRole("list", { name: "Wishlist" })).toBe(list);
+      expect(loc.search).toBe("?page=3&size=24");
     });
   });
 });

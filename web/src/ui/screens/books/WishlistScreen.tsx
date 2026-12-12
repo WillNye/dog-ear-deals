@@ -7,7 +7,7 @@ import type {
   WishlistOrigin, WishlistQuery, WishlistRow,
 } from "../../../engine/api";
 import {
-  BookCard, Button, EmptyState, ErrorCard, FilterMenu, FormatChip, SearchField, Segmented, Skeleton,
+  BookCard, BookCollection, Button, EmptyState, ErrorCard, FilterMenu, FormatChip, SearchField, Segmented, Skeleton,
   buttonClass, encodeBookKey, useCollectionParams, useIsDesktop, type RenderMode,
 } from "../../components";
 import { useEngineRefresh } from "../../engine/events";
@@ -15,7 +15,6 @@ import { useEngine } from "../../engine/provider";
 import { PageHeader } from "../../shell/PageHeader";
 import styles from "./books.module.css";
 import { bookPrice, books, formatCount, shortDate } from "./format";
-import { LiveCollection } from "./LiveCollection";
 import { CHIRP_NOTE, OriginChips } from "./OriginChips";
 import { SourceCard, SyncNowButton, ConnectLink } from "./SourceCard";
 import { blockerOf, sourceLabel, sourceStatus } from "./status";
@@ -90,7 +89,7 @@ function HeartPage() {
 export function WishlistScreen() {
   const engine = useEngine();
   const isDesktop = useIsDesktop();
-  const { searchParams, setFilters, filterKey } = useCollectionParams();
+  const { searchParams, setFilters } = useCollectionParams();
   const show = parseShow(searchParams.get("show"));
   const sort = parseSort(searchParams.get("sort"));
   const formatParam = searchParams.get("format");
@@ -352,14 +351,12 @@ export function WishlistScreen() {
       </div>
 
       <div className={styles.collection}>
-        <LiveCollection<WishlistRow>
+        <BookCollection<WishlistRow>
           label="Wishlist"
-          query={query}
+          fetchPage={query}
           getKey={rowKey}
           renderItem={renderItem}
-          filterKey={filterKey}
-          rev={listRevision}
-          changedText="Your wishlist changed."
+          revision={listRevision}
           estimateSize={isDesktop ? 132 : 168}
           gridMinWidth={168}
           empty={empty}

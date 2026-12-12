@@ -5,7 +5,7 @@ import type {
   JobSnapshot, LibraryQuery, LibraryRetailerSummary, OwnedBook, RetailerCode, RetailerReadiness,
 } from "../../../engine/api";
 import {
-  BookCard, Button, Card, EmptyState, ErrorCard, FilterMenu, SearchField, Segmented, Skeleton, cx,
+  BookCard, BookCollection, Button, Card, EmptyState, ErrorCard, FilterMenu, SearchField, Segmented, Skeleton, cx,
   encodeBookKey, useCollectionParams, useIsDesktop, type RenderMode,
 } from "../../components";
 import { useEngineRefresh } from "../../engine/events";
@@ -13,7 +13,6 @@ import { useEngine } from "../../engine/provider";
 import { PageHeader } from "../../shell/PageHeader";
 import styles from "./books.module.css";
 import { books, callNumber, formatCount, shortDate } from "./format";
-import { LiveCollection } from "./LiveCollection";
 import { ConnectLink, SourceCard, SyncNowButton, type SourceStatus } from "./SourceCard";
 import { blockerOf, sourceLabel, sourceStatus } from "./status";
 import { ask, useNow, useRunningJob } from "./useEngineFeed";
@@ -53,7 +52,7 @@ function ownedKey(b: OwnedBook): string {
 export function LibraryScreen() {
   const engine = useEngine();
   const isDesktop = useIsDesktop();
-  const { searchParams, setFilters, filterKey } = useCollectionParams();
+  const { searchParams, setFilters } = useCollectionParams();
   const store = parseStore(searchParams.get("store"));
   const sortParam = parseSort(searchParams.get("sort"));
   // "Store" order only means something across stores.
@@ -254,14 +253,12 @@ export function LibraryScreen() {
       )}
 
       <div className={isDesktop ? styles.collection : undefined}>
-        <LiveCollection<OwnedBook>
+        <BookCollection<OwnedBook>
           label={selected ? `Owned on ${RETAILER_LABEL[selected.retailer]}` : "Owned books"}
-          query={query}
+          fetchPage={query}
           getKey={ownedKey}
           renderItem={renderItem}
-          filterKey={filterKey}
-          rev={listRevision}
-          changedText="Your library changed."
+          revision={listRevision}
           onTotal={setTotal}
           estimateSize={isDesktop ? 132 : 128}
           gridMinWidth={160}
