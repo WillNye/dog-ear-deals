@@ -1,14 +1,15 @@
-import { Check, Inbox } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Check } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import { EXPORT_KIND_LABEL } from "../../../core";
-import type { EngineApi, ExportView, OriginView, Settings, WishlistRow } from "../../../engine/api";
+import type { EngineApi, ExportView, OriginView, ProviderCode, RunGate, Settings, WishlistRow } from "../../../engine/api";
 import { Button, Cover, Skeleton, cx } from "../../components";
 import { useEngine } from "../../engine/provider";
 import { CriteriaSentence } from "./CriteriaSentence";
-import { STORE_LABEL, needsConnectStep, storesOf } from "./flow";
+import { STORE_LABEL, STORE_RETAILERS, needsConnectStep, storesOf, type StoreId } from "./flow";
 import { currencySymbol, regionCurrency, regionName } from "./format";
 import { Frame, Hl } from "./Frame";
-import { useEngineQuery, useSetup } from "./hooks";
+import { useDevice, useEngineQuery } from "./hooks";
+import { NothingToCheck } from "./NothingToCheck";
 import styles from "./Ready.module.css";
 import { Cta } from "./parts";
 
@@ -45,7 +46,7 @@ async function loadSummary(e: EngineApi): Promise<Summary> {
 export function ReadyStep() {
   const engine = useEngine();
   const navigate = useNavigate();
-  const { later } = useSetup();
+  const device = useDevice();
   const settings = useEngineQuery((e) => e.getSettings(), ["settings"]);
   const summary = useEngineQuery(loadSummary, ["exports", "wishlist", "tbr"]);
   const connections = useEngineQuery((e) => e.listConnections(), ["connections"]);
@@ -65,30 +66,7 @@ export function ReadyStep() {
     );
   }
 
-  if (nothing) {
-    return (
-      <Frame
-        step={6}
-        back={back}
-        title={<>Nothing to check <Hl>yet</Hl>.</>}
-        lede="Add your list or a store to start."
-        actions={
-          <Cta arrow onClick={() => navigate("/setup/sources")}>
-            Add your list
-          </Cta>
-        }
-        secondary={
-          <Button variant="ghost" block onClick={() => void later()}>
-            Go to the app
-          </Button>
-        }
-      >
-        <div className={styles.emptyArt} aria-hidden="true">
-          <Inbox />
-        </div>
-      </Frame>
-    );
-  }
+  if (nothing) return <NothingToCheck gate={gate.data} step={6} back={back} />;
 
   const owned = (connections.data ?? []).some((c) => c.state === "connected");
   return (
@@ -106,12 +84,12 @@ export function ReadyStep() {
           Run my first check
         </Cta>
       }
-      note="About 3 minutes · everything stays on this phone"
+      note={`About 3 minutes · everything stays on this ${device}`}
     >
       <div className={styles.grid}>
         <SummaryCard summary={summary.data} />
         <div className={styles.side}>
-          <StoresCard settings={s} chirpSignedIn={(connections.data ?? []).some((c) => c.provider === "chirp" && c.state === "connected")} onEdit={() => navigate("/setup/stores")} />
+          <StoresCard settings={s} gate={gate.data} onEdit={() => navigate("/setup/stores")} />
           <section className={cx(styles.minic, styles.crit)} aria-labelledby="crit-h">
             <div className={styles.mh}>
               <h2 id="crit-h">Deals worth showing</h2>
@@ -190,7 +168,18 @@ function SummaryCard({ summary }: { summary: Summary }) {
 
 const FAN = ["rotate(-9deg) translate(4px, 6px)", "rotate(-3deg)", "rotate(3deg) translate(-2px, 2px)", "rotate(8deg) translate(-4px, 6px)"];
 
-function StoresCard({ settings, chirpSignedIn, onEdit }: { settings: Settings; chirpSignedIn: boolean; onEdit: () => void }) {
+type Readiness = "ready" | "anonymous" | "needs_sign_in";
+
+/** A store is ready when any of its tracked retailers is signed in, or prices without a sign-in. */
+function storeReadiness(store: StoreId, gate: RunGate): { state: Readiness; provider: ProviderCode | null } {
+  const rs = gate.retailers.filter((r) => r.tracked && STORE_RETAILERS[store].includes(r.retailer));
+  const provider = rs[0]?.provider ?? null;
+  if (rs.some((r) => r.status === "ready")) return { state: "ready", provider };
+  if (rs.some((r) => r.status === "anonymous")) return { state: "anonymous", provider };
+  return { state: "needs_sign_in", provider };
+}
+
+function StoresCard({ settings, gate, onEdit }: { settings: Settings; gate: RunGate; onEdit: () => void }) {
   const stores = storesOf(settings.trackedRetailers);
   const cur = regionCurrency(settings.region);
   return (
@@ -206,12 +195,27 @@ function StoresCard({ settings, chirpSignedIn, onEdit }: { settings: Settings; c
       {stores.length ? (
         <ul className={styles.stc}>
           {stores.map((st) => {
-            const soft = st === "chirp" && !chirpSignedIn;
+            const { state, provider } = storeReadiness(st, gate);
+            if (state === "needs_sign_in") {
+              return (
+                <li key={st} className={cx(styles.sc, styles.off)}>
+                  {STORE_LABEL[st]}
+                  <small>Not connected ·</small>
+                  <Link
+                    className={styles.scLink}
+                    to={provider ? `/setup/connect?connect=${provider}` : "/setup/connect"}
+                    aria-label={`Connect ${STORE_LABEL[st]}`}
+                  >
+                    Connect
+                  </Link>
+                </li>
+              );
+            }
             return (
-              <li key={st} className={cx(styles.sc, soft && styles.soft)}>
-                {!soft && <Check aria-hidden="true" />}
+              <li key={st} className={cx(styles.sc, state === "anonymous" && styles.soft)}>
+                <Check aria-label="ready" />
                 {STORE_LABEL[st]}
-                {soft && <small>no sign-in</small>}
+                {state === "anonymous" && <small>no sign-in</small>}
               </li>
             );
           })}
@@ -227,4 +231,3 @@ function StoresCard({ settings, chirpSignedIn, onEdit }: { settings: Settings; c
     </section>
   );
 }
-

@@ -660,8 +660,18 @@
   margin-top: 1px;
 }
 
+.resH {
+  display: flex;
+  justify-content: space-between;
+  margin: 16px 12px 6px;
+  font: 700 11px/1 var(--ui);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
 .res {
-  margin-top: 12px;
+  margin-top: 0;
   overflow: hidden;
   border-radius: 14px;
   background: var(--surface);

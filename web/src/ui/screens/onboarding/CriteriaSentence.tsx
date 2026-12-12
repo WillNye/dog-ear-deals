@@ -1,5 +1,5 @@
 import { ChevronDown, TriangleAlert } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { MIN_DISCOUNT_BOUNDS } from "../../../core";
 import type { DealCriteria, RegionCode } from "../../../engine/api";
 import { Stepper, cx } from "../../components";
@@ -40,6 +40,13 @@ export function CriteriaSentence({ criteria, region, onSave, size = "lg", classN
     }
   };
   const toggle = (which: "pct" | "price") => setOpen((o) => (o === which ? null : which));
+  // On phones the editor opens near the sticky footer: bring all of it into view (scroll-margin clears the footer).
+  const editorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    editorRef.current?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+  }, [open]);
   const major = majorUnits(value.maxPrice);
 
   return (
@@ -72,7 +79,7 @@ export function CriteriaSentence({ criteria, region, onSave, size = "lg", classN
         .
       </p>
 
-      <div id={editorId} hidden={open === null}>
+      <div id={editorId} ref={editorRef} className={styles.editorWrap} hidden={open === null}>
         {open === "pct" && (
           <div className={styles.editor}>
             <div className={styles.erow}>

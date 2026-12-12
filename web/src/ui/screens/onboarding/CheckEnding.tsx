@@ -7,27 +7,38 @@ import { useEngine } from "../../engine/provider";
 import styles from "./Check.module.css";
 import { CriteriaSentence } from "./CriteriaSentence";
 import { StatusIcon } from "./StatusIcon";
-import { STORE_RETAILERS, type StoreId } from "./flow";
+import { STORE_RETAILERS, storeOf, type StoreId } from "./flow";
 import { formatClock, formatDuration, formatMoney, formatNextCheck, fromMajor, listJoin, majorUnits } from "./format";
 import { Frame, Hl } from "./Frame";
-import { useEngineQuery, useNow, useSetup } from "./hooks";
+import { useAnnounce } from "./announce";
+import { useDevice, useEngineQuery, useNow, useSetup } from "./hooks";
 import { InstallNudgeCard } from "./InstallNudge";
+import { NothingToCheck } from "./NothingToCheck";
 import { Cta } from "./parts";
 import { SKIP_LABEL, storeResults, type StoreResult } from "./progress";
 
 export type CheckEndingProps =
   | { kind: "job"; job: JobSnapshot; settings: Settings; liveDeals: DealCard[]; onRetry: (skip?: RetailerCode[]) => void }
   | { kind: "error"; onRetry: () => void }
-  | { kind: "nothing"; settings: Settings }
+  | { kind: "nothing"; gate: RunGate }
   | { kind: "paused"; settings: Settings }
   | { kind: "cooldown"; settings: Settings; gate: RunGate };
 
 /** Every way the first check can end: deals, none today, a store failing, paused, stopped, or not started. */
 export function CheckEnding(props: CheckEndingProps) {
-  const navigate = useNavigate();
   const { later } = useSetup();
   const now = useNow(30_000);
+  const device = useDevice();
   const toApp = () => void later();
+  useAnnounce(
+    props.kind === "error"
+      ? "That check didn’t start."
+      : props.kind === "paused"
+        ? "Checks are paused for now."
+        : props.kind === "cooldown"
+          ? "You checked recently."
+          : "",
+  );
 
   if (props.kind === "error") {
     return (
@@ -36,22 +47,13 @@ export function CheckEnding(props: CheckEndingProps) {
         actions={<Cta onClick={props.onRetry}>Try again</Cta>}
         secondary={<GoToApp onClick={toApp} />}
       >
-        <ErrorCard title="Something went wrong on this phone.">
+        <ErrorCard title={`Something went wrong on this ${device}.`}>
           <p>Your list is saved. Try again, or check later from Deals.</p>
         </ErrorCard>
       </Frame>
     );
   }
-  if (props.kind === "nothing") {
-    return (
-      <Frame
-        title={<>Nothing to check <Hl>yet</Hl>.</>}
-        lede="Add your list or a store to start."
-        actions={<Cta arrow onClick={() => navigate("/setup/sources")}>Add your list</Cta>}
-        secondary={<GoToApp onClick={toApp} />}
-      />
-    );
-  }
+  if (props.kind === "nothing") return <NothingToCheck gate={props.gate} />;
   if (props.kind === "paused") return <Paused onApp={toApp} />;
   if (props.kind === "cooldown") {
     const at = props.gate.nextCheckAt;
@@ -110,6 +112,7 @@ function JobEnding({ job, settings, liveDeals, onRetry }: Extract<CheckEndingPro
   }, [engine, succeeded]);
 
   const results = job.summary ? storeResults(job.summary) : [];
+  useAnnounce(endingHeadline(job, paused, deals.data?.total));
   const duration = job.summary ? formatClock(job.summary.durationMs) : null;
   const doneChip = duration ? <span className={cx(styles.donechip, "tnum")}>Check finished · {duration}</span> : <span />;
 
@@ -143,7 +146,7 @@ function JobEnding({ job, settings, liveDeals, onRetry }: Extract<CheckEndingPro
   }
   if (paused) return <Paused onApp={toApp} />;
   if (job.status === "failed") {
-    const why = job.warnings.find((w) => !w.retailer)?.message ?? job.warnings[0]?.message;
+    const code = (job.warnings.find((w) => !w.retailer) ?? job.warnings[0])?.code;
     return (
       <Frame
         topRight={<span />}
@@ -152,7 +155,8 @@ function JobEnding({ job, settings, liveDeals, onRetry }: Extract<CheckEndingPro
         actions={<Cta arrow onClick={toApp}>Go to the app</Cta>}
       >
         <ErrorCard
-          title={why ?? "We couldn’t check prices this time."}
+          className={styles.failCard}
+          title={failureTitle(code)}
           actions={
             gate.data?.state === "ready" ? (
               <Button size="sm" variant="primary" onClick={() => onRetry()}>
@@ -254,7 +258,7 @@ function JobEnding({ job, settings, liveDeals, onRetry }: Extract<CheckEndingPro
         </p>
         {failCard}
         {busyNote}
-        <Results results={results} />
+        <Results results={results} bestAt={bestByStore(items)} />
       </Frame>
     );
   }
@@ -339,20 +343,39 @@ function FailedStores({
   );
 }
 
-function Results({ results }: { results: StoreResult[] }) {
+/**
+ * How many of the deals have their best price at each store. Every deal counts once, at its cheapest store, so the
+ * rows add up to the headline (a book on sale at two stores would otherwise count twice).
+ */
+function bestByStore(items: readonly DealCard[]): Map<StoreId, number> {
+  const m = new Map<StoreId, number>();
+  for (const d of items) {
+    const s = storeOf(d.best.observation.retailer);
+    m.set(s, (m.get(s) ?? 0) + 1);
+  }
+  return m;
+}
+
+function Results({ results, bestAt }: { results: StoreResult[]; bestAt: Map<StoreId, number> }) {
   return (
-    <ul className={styles.res} aria-label="Results by store">
+    <>
+      <p className={styles.resH} id="res-h">
+        <span>Best price at</span>
+        <span>Deals</span>
+      </p>
+      <ul className={styles.res} aria-labelledby="res-h">
       {results.map((r) => {
         let right: ReactNode;
+        const n = bestAt.get(r.store) ?? 0;
         if (r.status === "failed") right = "Didn’t answer";
         else if (r.status === "skipped") right = r.skipReason ? SKIP_LABEL[r.skipReason] : "Skipped";
-        else if (r.deals > 0)
+        else if (n > 0)
           right = (
             <em className={styles.dl}>
-              {r.deals} {r.deals === 1 ? "deal" : "deals"}
+              {n} {n === 1 ? "deal" : "deals"}
             </em>
           );
-        else right = "No deals";
+        else right = "None cheapest here";
         return (
           <li key={r.store} className={cx(styles.rs, r.status === "failed" && styles.rsBad)}>
             <StatusIcon phase={r.status === "ok" ? "ok" : r.status === "failed" ? "failed" : r.status === "partial" ? "ok" : "skipped"} />
@@ -361,8 +384,30 @@ function Results({ results }: { results: StoreResult[] }) {
           </li>
         );
       })}
-    </ul>
+      </ul>
+    </>
   );
+}
+
+/** What the live region reads when the check ends. */
+function endingHeadline(job: JobSnapshot, paused: boolean, total: number | undefined): string {
+  if (job.status === "cancelled") return "Check stopped.";
+  if (paused) return "Checks are paused for now.";
+  if (job.status === "failed") return "That check didn’t finish.";
+  if (total === undefined) return "";
+  return total > 0 ? `Check finished. ${total} ${total === 1 ? "deal" : "deals"} on your TBR.` : "Check finished. No deals on your TBR today.";
+}
+
+/** UI-owned copy for why a whole check failed; the engine's own message is never shown. */
+function failureTitle(code: string | undefined): string {
+  switch (code) {
+    case "network":
+      return "We couldn’t reach the stores this time.";
+    case "disabled":
+      return "Checks are switched off for now.";
+    default:
+      return "We couldn’t check prices this time.";
+  }
 }
 
 function roundMajor(minor: number, currency: CurrencyCode): Money {
@@ -371,6 +416,7 @@ function roundMajor(minor: number, currency: CurrencyCode): Money {
 
 function CriteriaTip({ settings: initial }: { settings: Settings }) {
   const engine = useEngine();
+  const device = useDevice();
   const [open, setOpen] = useState(false);
   const live = useEngineQuery((e) => e.getSettings(), ["settings"]);
   const settings = live.data ?? initial;
@@ -405,7 +451,7 @@ function CriteriaTip({ settings: initial }: { settings: Settings }) {
         <CriteriaSentence criteria={settings.criteria} region={settings.region} onSave={(criteria) => engine.updateSettings({ criteria })} />
         <p className={styles.sheetNote}>
           <Lock aria-hidden="true" />
-          Saved on this phone.
+          Saved on this {device}.
         </p>
       </Sheet>
     </>

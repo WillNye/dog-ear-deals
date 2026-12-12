@@ -10,6 +10,7 @@ import { StatusIcon } from "./StatusIcon";
 import { DealRow } from "./DealRow";
 import { formatClock } from "./format";
 import { Frame, Hl } from "./Frame";
+import { Announcer, useAnnounce } from "./announce";
 import { useEngineEvents, useEngineQuery, useNow } from "./hooks";
 import { dealKey, PHASE_LABEL, segments, storeProgress, type StoreProgress } from "./progress";
 
@@ -27,6 +28,14 @@ const MOMENT_MS = 5000;
  * land with the first-deal moment, and ends on one of the endings.
  */
 export function FirstCheck() {
+  return (
+    <Announcer>
+      <FirstCheckScreen />
+    </Announcer>
+  );
+}
+
+function FirstCheckScreen() {
   const engine = useEngine();
   const navigate = useNavigate();
   const location = useLocation();
@@ -132,7 +141,7 @@ export function FirstCheck() {
   }
   if (view.kind === "blocked") {
     if (view.gate.state === "nothing_to_check") {
-      return <CheckEnding kind="nothing" settings={settings} />;
+      return <CheckEnding kind="nothing" gate={view.gate} />;
     }
     if (view.gate.state === "paused") return <CheckEnding kind="paused" settings={settings} />;
     return <CheckEnding kind="cooldown" settings={settings} gate={view.gate} />;
@@ -177,10 +186,12 @@ function Running({
     </Button>
   );
   const books = tbr.data?.tbr ?? 0;
-  const live = (
-    <p className="visually-hidden" aria-live="polite">
-      {deals.length ? `${deals.length} ${deals.length === 1 ? "deal" : "deals"} found so far` : ""}
-    </p>
+  useAnnounce(
+    moment
+      ? "First deal found! We’re still looking."
+      : deals.length
+        ? `${deals.length} ${deals.length === 1 ? "deal" : "deals"} found so far`
+        : "Checking your TBR. Keep this screen open, about 3 minutes.",
   );
 
   if (moment) {
@@ -217,8 +228,8 @@ function Running({
           </>
         }
         center
+        focusKey="moment"
       >
-        {live}
         <div className={styles.momentGrid}>
           <div className={styles.hero}>
             <span className={styles.ribbon}>First deal</span>
@@ -271,8 +282,8 @@ function Running({
           Checking your <Hl>TBR</Hl>…
         </>
       }
+      focusKey="running"
     >
-      {live}
       <p className={styles.keep}>
         <span>
           <b>Keep this screen open</b> — about 3 minutes

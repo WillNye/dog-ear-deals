@@ -223,3 +223,38 @@
     --fold-size: var(--f-card-desktop);
   }
 }
+
+/* A tracked store that can't check prices yet: neutral, no tick, with a way to connect it. */
+.off {
+  gap: 5px;
+  padding-left: 10px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--hair);
+  color: var(--muted);
+}
+
+.off small {
+  margin-left: 0;
+}
+
+.scLink {
+  position: relative;
+  font: 700 12.5px/1 var(--ui);
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* 44px hit area on a 28px chip. */
+.scLink::before {
+  content: "";
+  position: absolute;
+  inset: -14px -8px;
+}
+
+.secondaries {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

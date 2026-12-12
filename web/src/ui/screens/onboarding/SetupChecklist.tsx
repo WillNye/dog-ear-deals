@@ -3,7 +3,6 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { ConnectionView, EngineApi, ExportView, RunGate, Settings } from "../../../engine/api";
 import { Button, cx, useToast } from "../../components";
-import { useEngine } from "../../engine/provider";
 import styles from "./Checklist.module.css";
 import { PROVIDER_LABEL, STORE_LABEL, importQueue, storesOf, trackedProviders } from "./flow";
 import { currencySymbol, listJoin, regionCurrency, regionName } from "./format";
@@ -107,12 +106,10 @@ function rows(d: Data): Row[] {
  * finished, after the first successful check, or when hidden.
  */
 export function SetupChecklistCard({ className }: { className?: string }) {
-  const engine = useEngine();
   const navigate = useNavigate();
   const toast = useToast();
   const data = useEngineQuery(load, ["settings", "exports", "tbr", "connections", "runs"]);
   const [hidden, setHidden] = useState(() => readFlag(FLAG.checklistHidden) === "1");
-  const [starting, setStarting] = useState(false);
 
   const d = data.data;
   if (!d || hidden) return null;
@@ -137,15 +134,9 @@ export function SetupChecklistCard({ className }: { className?: string }) {
       },
     });
   };
-  const checkAnyway = async () => {
-    setStarting(true);
-    try {
-      await engine.updateSettings({ onboarding: { status: "in_progress", step: "first_check" } });
-      navigate("/setup/check", { state: { start: true } });
-    } catch {
-      setStarting(false);
-    }
-  };
+  // Leaves the onboarding status alone: someone who chose "Set up later" stays deferred even if this check is
+  // cancelled or fails. A successful check finishes setup by itself.
+  const checkAnyway = () => navigate("/setup/check", { state: { start: true } });
   const continueSetup = () => navigate(next?.to ?? "/setup/ready");
 
   return (
@@ -191,7 +182,7 @@ export function SetupChecklistCard({ className }: { className?: string }) {
             Continue setup
           </Button>
           {canCheck && (
-            <Button variant="ghost" size="sm" onClick={() => void checkAnyway()} disabled={starting}>
+            <Button variant="ghost" size="sm" onClick={checkAnyway}>
               Check anyway
             </Button>
           )}
