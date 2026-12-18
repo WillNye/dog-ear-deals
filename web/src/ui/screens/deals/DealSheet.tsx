@@ -2,7 +2,7 @@ import { ArrowUpRight, Bell, BellOff, ChevronRight } from "lucide-react";
 import type { BookDetail, DealCard, Offer, RegionCode } from "../../../engine/api";
 import {
   Badge, Button, Cover, cx, DueDateCard, ErrorCard, FormatChip, formatMoney, listKnown, LinkButton, Perforation,
-  priceText, Sheet, shortDate, Skeleton, Stamp, shownDiscount, timeOrDate, type DueDateLine, storeName,
+  priceText, safeRetailerUrl, Sheet, shortDate, Skeleton, Stamp, shownDiscount, timeOrDate, type DueDateLine, storeName,
 } from "../../components";
 import { useEngine } from "../../engine/provider";
 import styles from "./DealSheet.module.css";
@@ -90,7 +90,7 @@ function RetailerRows({ offers, best, region }: { offers: Offer[]; best: Offer |
         const isBest = o === best;
         const label = storeName(o.observation.retailer);
         const t = priceText(o.price, region);
-        const url = o.observation.productUrl;
+        const url = safeRetailerUrl(o.observation.retailer, o.observation.productUrl);
         return (
           <li key={`${o.observation.retailer}-${o.observation.format}`} className={cx(styles.rrow, isBest && styles.bestRow)}>
             <span className={styles.nm}>
@@ -147,7 +147,7 @@ export function DealSheet({ deal, card, region, rev, now, isNew: cardIsNew, late
   const failedBare = failed && !card;
   const lastChecked = offers.length ? Math.max(...offers.map((o) => o.observation.observedAt)) : null;
   const retailer = best ? storeName(best.observation.retailer) : null;
-  const url = best?.observation.productUrl ?? null;
+  const url = best ? safeRetailerUrl(best.observation.retailer, best.observation.productUrl) : null;
 
   const firstLoad = detail.loading && !card;
   const listPrice = best && listKnown(best) && !best.list.unconvertible ? best.list.display : null;

@@ -1,7 +1,7 @@
 import { ArrowUpRight, BellOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { DealCard, RegionCode } from "../../../engine/api";
-import { Badge, BookCard, Button, LinkButton, offerPrice, type RenderMode, shortPrice, storeName } from "../../components";
+import { Badge, BookCard, Button, LinkButton, offerPrice, type RenderMode, safeRetailerUrl, shortPrice, storeName } from "../../components";
 import styles from "./DealsScreen.module.css";
 
 /** Deal ids that have already folded in once this session, so a re-render or remount doesn't replay it. */
@@ -32,7 +32,7 @@ export function DealItem({ id, card, mode, region, isNew, justNow, onOpen, onMut
 
   const best = card.best;
   const retailer = storeName(best.observation.retailer);
-  const url = best.observation.productUrl;
+  const url = safeRetailerUrl(best.observation.retailer, best.observation.productUrl);
   const also = card.others[0];
   const list = mode === "list";
 

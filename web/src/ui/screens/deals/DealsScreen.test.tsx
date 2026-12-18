@@ -728,3 +728,24 @@ describe("Deals: store links, max price, price history per store, a sheet that h
     expect(perforationCss).not.toMatch(/(left|right): -\d/);
   });
 });
+
+describe("Deals: only real store pages become links", () => {
+  it("a deal whose product URL isn't the store's own https page gets no link, on the card or in the sheet", async () => {
+    const bad = (url: string, i: number) =>
+      card(i, { best: offer("kindle", 199 + i, 1499, { title: `Book 00${i}`, authors: `Author ${i}`, url }), others: [] });
+    const engine = fakeEngine({
+      all: [bad("javascript:alert(1)", 1), bad("http://www.amazon.com/dp/X", 2), bad("https://amazon.com.evil.example/dp/X", 3)],
+      latest: [],
+    });
+    renderWith(<DealsScreen />, engine, "/deals?mode=all");
+    for (const i of [1, 2, 3]) {
+      const article = (await findCard(`Book 00${i}`)).closest("article")!;
+      expect(within(article).queryByRole("link")).toBeNull();
+      expect(article.textContent).toContain("on Kindle");
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Book 001" }));
+    const dialog = await screen.findByRole("dialog", { name: "Book 001" });
+    expect(within(dialog).queryByRole("link")).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "View deal" })).toBeTruthy();
+  });
+});

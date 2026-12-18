@@ -2,7 +2,7 @@ import { ArrowUpRight, CircleCheck, CircleX, EyeOff, TriangleAlert } from "lucid
 import { useId } from "react";
 import { RETAILER_LABEL } from "../../../core/codes";
 import type { DealCriteria, RegionCode } from "../../../engine/api";
-import { DueDateCard, Stamp, cx, shownDiscount, storeName } from "../../components";
+import { DueDateCard, Stamp, cx, safeRetailerUrl, shownDiscount, storeName } from "../../components";
 import { formatDisplayPrice, spokenDisplayPrice } from "./money";
 import { isDealReason, isGoodReason, reasonText, ruleParts, type PriceRow } from "./prices";
 import styles from "./CurrentPrices.module.css";
@@ -63,7 +63,7 @@ function PriceCard({ row, criteria, region, R }: { row: PriceRow; criteria: Deal
   const deal = offer?.observation.customDeal;
   // The store's own deal note; at list price, the mockup's "No discount today".
   const extra = deal ? (deal.details ?? deal.type) : reason.kind === "noDiscount" ? "No discount today" : null;
-  const url = offer?.observation.productUrl ?? null;
+  const url = offer ? safeRetailerUrl(offer.observation.retailer, offer.observation.productUrl) : null;
   const off = offer ? shownDiscount(offer) : null;
   const list = offer && off !== null ? formatDisplayPrice(offer.list, region) : null;
 

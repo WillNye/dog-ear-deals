@@ -6,7 +6,7 @@ import type {
   BookDetail, CurrencyCode, DealCard, DealsPage, DealsQuery, DisplayPrice, EngineApi, EngineEvent, EngineListener, JobSnapshot,
   Offer, RetailerCode, RunGate, Settings,
 } from "../../../engine/api";
-import { ToastProvider } from "../../components";
+import { RETAILER_HOSTS, ToastProvider } from "../../components";
 import { EngineProvider } from "../../engine/provider";
 import { RunStatusProvider } from "../runs";
 
@@ -27,7 +27,7 @@ export function offer(
       id: 1, runId: o.runId ?? 1, title: o.title ?? "Book", authors: o.authors ?? "Author", retailer,
       format: retailer === "audible" || retailer === "librofm" || retailer === "chirp" || retailer === "kobo_audiobook" ? "audiobook" : "ebook",
       currency: "USD", listPrice: list, currentPrice: price, observedAt: at, isInternal: false, isHeartbeat: false,
-      productUrl: o.url === undefined ? `https://shop.example/${retailer}` : o.url, customDeal: null,
+      productUrl: o.url === undefined ? `https://www.${RETAILER_HOSTS[retailer][0]}/${retailer}` : o.url, customDeal: null,
     },
     price: { ...money(price), ...o.display },
     list: money(list),
