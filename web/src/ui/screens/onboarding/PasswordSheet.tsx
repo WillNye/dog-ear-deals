@@ -25,7 +25,7 @@ export interface PasswordSheetProps {
   onOpenChange: (open: boolean) => void;
   onConnected: () => void;
   onLater: () => void;
-  /** Chirp: the user picked its wishlist on step 2. */
+  /** Chirp: mention that signing in brings in its wishlist (a connected store's wishlist is always synced). */
   chirpWishlist?: boolean;
 }
 

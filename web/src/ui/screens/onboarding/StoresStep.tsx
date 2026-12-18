@@ -1,17 +1,20 @@
-import { Info, Lightbulb, Lock } from "lucide-react";
-import { useId, useState } from "react";
+import { Info, Lightbulb, Lock, TriangleAlert } from "lucide-react";
+import { useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Memberships, RegionCode, Settings } from "../../../engine/api";
 import { Skeleton, Switch, cx, useToast } from "../../components";
 import { useEngine } from "../../engine/provider";
 import {
-  STORE_LABEL, STORE_MEMBERSHIP, afterStores, importQueue, retailersOf, storeAvailable, storeOf, storesOf, unansweredQuestions,
-  unavailableReason, type StoreId,
+  STEP_NUMBER, STORE_LABEL, STORE_MEMBERSHIP, afterStores, availableStores, retailersOf, setupRegion, storesOf, unansweredQuestions,
+  unavailableReason, whispersyncTip, type StoreId,
 } from "./flow";
+import { browserRegion } from "./format";
 import { Frame, Hl } from "./Frame";
 import { useEngineQuery, useSetup } from "./hooks";
 import shared from "./Onboarding.module.css";
 import { BlockedCta, Cta, StoreTile, TrustStrip } from "./parts";
+import regionStyles from "./Region.module.css";
+import { RegionRow } from "./RegionPicker";
 import styles from "./Stores.module.css";
 
 const STORE_SUB: Record<StoreId, string> = {
@@ -22,16 +25,10 @@ const STORE_SUB: Record<StoreId, string> = {
   kobo: "eBooks + audiobooks · one sign-in",
 };
 
-function initialOn(s: Settings): Set<StoreId> {
-  const on = new Set(storesOf(s.trackedRetailers));
-  for (const p of s.onboarding.sourcesPicked) {
-    if (p === "audible" || p === "librofm" || p === "chirp" || p === "kobo_ebook") on.add(storeOf(p));
-  }
-  for (const st of [...on]) if (!storeAvailable(st, s.region)) on.delete(st);
-  return on;
-}
-
-/** Step 4: which stores to check. Membership questions sit under their store and must be answered on purpose. */
+/**
+ * Step 3: where you shop, and which stores to check. The region starts on the app's guess (or the one already saved)
+ * and decides which stores can be picked. Membership questions sit under their store and must be answered on purpose.
+ */
 export function StoresStep() {
   const settings = useEngineQuery((e) => e.getSettings(), ["settings"]);
   return settings.data ? <StoresForm settings={settings.data} /> : <StoresLoading />;
@@ -39,7 +36,7 @@ export function StoresStep() {
 
 function StoresLoading() {
   return (
-    <Frame step={4} back="/setup/sources" title={<>Which <Hl>stores</Hl> should we check?</>}>
+    <Frame step={STEP_NUMBER.stores} back="/setup/sources" title={<>Which <Hl>stores</Hl> should we check?</>}>
       <Skeleton variant="block" count={3} height={64} label="Loading stores" />
     </Frame>
   );
@@ -50,10 +47,16 @@ function StoresForm({ settings }: { settings: Settings }) {
   const navigate = useNavigate();
   const toast = useToast();
   const { save } = useSetup();
-  const [on, setOn] = useState<Set<StoreId>>(() => initialOn(settings));
+  const detected = useMemo(() => browserRegion(), []);
+  const connections = useEngineQuery((e) => e.listConnections(), ["connections"]);
+  const [region, setRegion] = useState<RegionCode>(() => setupRegion(settings, detected.region));
+  // What the reader switched on, kept across region changes so switching back restores it; `active` is what counts.
+  const [on, setOn] = useState<Set<StoreId>>(() => new Set(storesOf(settings.trackedRetailers)));
   const [answers, setAnswers] = useState<Partial<Memberships>>(() => ({ ...settings.memberships }));
   const [busy, setBusy] = useState(false);
-  const region = settings.region;
+  const active = availableStores(on, region);
+  const regionChanged = region !== settings.region;
+  const amazonSignOut = regionChanged && (connections.data ?? []).some((c) => c.provider === "amazon" && c.state === "connected");
 
   const toggle = (s: StoreId, value: boolean) =>
     setOn((prev) => {
@@ -64,18 +67,18 @@ function StoresForm({ settings }: { settings: Settings }) {
     });
   const answer = (key: keyof Memberships, value: boolean) => setAnswers((a) => ({ ...a, [key]: value }));
 
-  const missing = unansweredQuestions(on, answers);
+  const missing = unansweredQuestions(active, answers);
   const go = async () => {
     if (busy || missing > 0) return;
     setBusy(true);
     try {
-      const tracked = retailersOf(on);
+      const tracked = retailersOf(active);
       const memberships: Partial<Memberships> = {};
-      for (const s of on) {
+      for (const s of active) {
         const m = STORE_MEMBERSHIP[s];
         if (m) memberships[m.key] = answers[m.key] ?? null;
       }
-      const saved = await engine.saveStructuralSettings({ trackedRetailers: tracked });
+      const saved = await engine.saveStructuralSettings(regionChanged ? { region, trackedRetailers: tracked } : { trackedRetailers: tracked });
       const step = afterStores(saved);
       await engine.updateSettings({ memberships });
       await save({ step });
@@ -86,15 +89,13 @@ function StoresForm({ settings }: { settings: Settings }) {
     }
   };
 
-  const imports = importQueue(settings.onboarding.sourcesPicked);
-  const back = imports.length ? `/setup/import/${imports[imports.length - 1]}` : "/setup/sources";
-  const anyQuestion = [...on].some((s) => STORE_MEMBERSHIP[s]);
-  const tip = on.has("audible") && !on.has("kindle") && storeAvailable("kindle", region);
+  const anyQuestion = [...active].some((s) => STORE_MEMBERSHIP[s]);
+  const tip = whispersyncTip(active, region);
 
   return (
     <Frame
-      step={4}
-      back={back}
+      step={STEP_NUMBER.stores}
+      back="/setup/sources"
       title={
         <>
           Which <Hl>stores</Hl> should we check?
@@ -106,20 +107,27 @@ function StoresForm({ settings }: { settings: Settings }) {
             Answer {missing} {missing === 1 ? "question" : "questions"} to continue
           </BlockedCta>
         ) : (
-          <Cta arrow={on.size > 0} onClick={() => void go()} disabled={busy}>
-            {on.size ? "Continue" : "Skip, I’ll choose later"}
+          <Cta arrow={active.size > 0} onClick={() => void go()} disabled={busy}>
+            {active.size ? "Continue" : "Skip, I’ll choose later"}
           </Cta>
         )
       }
       note={null}
     >
+      <RegionRow region={region} detected={detected.detected ? detected.region : null} onChange={setRegion} />
+      {amazonSignOut && (
+        <p className={regionStyles.changed}>
+          <TriangleAlert aria-hidden="true" />
+          Amazon accounts belong to one country’s store, so this signs you out of Amazon. You can sign in again on the next step.
+        </p>
+      )}
       <div className={styles.slist}>
         <StoreGroup
           title="Amazon"
           badge
-          on={on.has("audible") || on.has("kindle")}
+          on={active.has("audible") || active.has("kindle")}
           stores={["audible", "kindle"]}
-          isOn={(s) => on.has(s)}
+          isOn={(s) => active.has(s)}
           onToggle={toggle}
           answers={answers}
           onAnswer={answer}
@@ -128,9 +136,9 @@ function StoresForm({ settings }: { settings: Settings }) {
         {(["librofm", "chirp", "kobo"] as const).map((s) => (
           <StoreGroup
             key={s}
-            on={on.has(s)}
+            on={active.has(s)}
             stores={[s]}
-            isOn={(x) => on.has(x)}
+            isOn={(x) => active.has(x)}
             onToggle={toggle}
             answers={answers}
             onAnswer={answer}
@@ -144,19 +152,39 @@ function StoresForm({ settings }: { settings: Settings }) {
           So we don’t show deals you already get free.
         </p>
       )}
-      {tip && (
-        <p className={cx(shared.note, styles.tip)}>
-          <Lightbulb aria-hidden="true" />
-          <span>
-            <b>Add Kindle too.</b> Owning the ebook can make the audiobook much cheaper.
-          </span>
-        </p>
-      )}
+      {tip && <WhispersyncTip kind={tip} onAddKindle={() => toggle("kindle", true)} />}
       {/* In the page, not pinned: pinned, it made the phone footer tall enough to cover the tip above it. */}
       <div className={styles.trustInline}>
         <TrustStrip />
       </div>
     </Frame>
+  );
+}
+
+/**
+ * Whispersync, for someone who has never heard of it: Audible sells a book's narration as a cheap add-on to people who
+ * own its Kindle ebook, and pricing counts that in only when both stores are on.
+ */
+function WhispersyncTip({ kind, onAddKindle }: { kind: "add_kindle" | "both"; onAddKindle: () => void }) {
+  return (
+    <p className={cx(shared.note, styles.tip)}>
+      <Lightbulb aria-hidden="true" />
+      {kind === "add_kindle" ? (
+        <span>
+          <b>Turn on Kindle too.</b> If you own a book’s Kindle ebook, Audible sells you the audiobook as an add-on for
+          much less than its usual price. Amazon calls this Whispersync. With Kindle on, we can find those cheaper
+          audiobooks for you.{" "}
+          <button type="button" className={shared.inlineLink} onClick={onAddKindle}>
+            Turn on Kindle
+          </button>
+        </span>
+      ) : (
+        <span>
+          <b>Good pair.</b> If you own a book’s Kindle ebook, Audible sells you the audiobook as an add-on for much less
+          than its usual price (Amazon calls this Whispersync). We’ll count that in when we look for deals.
+        </span>
+      )}
+    </p>
   );
 }
 

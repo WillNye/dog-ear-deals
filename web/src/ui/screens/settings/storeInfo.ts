@@ -18,10 +18,17 @@ export const RETAILER_MEMBERSHIP: Readonly<Partial<Record<RetailerCode, Membersh
   kobo_audiobook: "koboPlus",
 };
 
+/** The membership's name, for summaries ("Audible Plus: Yes"). */
+export const MEMBERSHIP_NAME: Readonly<Record<MembershipKey, string>> = {
+  audiblePlus: "Audible Plus",
+  kindleUnlimited: "Kindle Unlimited",
+  koboPlus: "Kobo Plus",
+};
+/** The question asked under a tracked store. */
 export const MEMBERSHIP_LABEL: Readonly<Record<MembershipKey, string>> = {
-  audiblePlus: "Audible Plus member?",
-  kindleUnlimited: "Kindle Unlimited?",
-  koboPlus: "Kobo Plus member?",
+  audiblePlus: "Are you an active Audible Plus member?",
+  kindleUnlimited: "Are you an active Kindle Unlimited member?",
+  koboPlus: "Are you an active Kobo Plus member?",
 };
 
 /** Short names for "Prices in …" lists and "Not in the UK" pills. */

@@ -95,30 +95,7 @@ describe("welcome", () => {
 });
 
 // ---- sources and import --------------------------------------------------------------------------------------------
-describe("sources", () => {
-  it("offers Skip when nothing is picked, and never mentions Libby", async () => {
-    renderAt("/setup/sources");
-    const skip = await screen.findByRole("button", { name: /Skip for now/ });
-    expect(document.body.textContent).not.toMatch(/Libby/);
-    expect(screen.getByText(/on-sale books only|only books on sale now/i)).toBeTruthy();
-    fireEvent.click(skip);
-    await waitFor(() => expect(where()).toBe("/setup/stores"));
-  });
-
-  it("moves focus to the new step's heading", async () => {
-    renderAt("/setup/sources");
-    const h1 = await screen.findByRole("heading", { level: 1 });
-    await waitFor(() => expect(document.activeElement).toBe(h1));
-  });
-
-  it("counts picks and goes to the first import", async () => {
-    renderAt("/setup/sources");
-    fireEvent.click(await screen.findByRole("checkbox", { name: /StoryGraph/ }));
-    fireEvent.click(screen.getByRole("checkbox", { name: /Goodreads/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Continue · 2 selected/ }));
-    await waitFor(() => expect(where()).toBe("/setup/import/storygraph"));
-  });
-});
+// The reading-app picker ("Your list") is tested in setupFlow.test.tsx.
 
 const STORYGRAPH = `Title,Authors,Read Status
 "Piranesi","Susanna Clarke",to-read
@@ -145,12 +122,13 @@ describe("import", () => {
     expect(screen.getByText((_, el) => el?.tagName === "P" && /We left out 1 book you’ve already read\./.test(el.textContent ?? ""))).toBeTruthy();
   });
 
-  it("'Add another file' always adds a new card, with no replace prompt", async () => {
+  it("a second file from the same app always adds a new card, with no replace prompt", async () => {
     renderAt("/setup/import/goodreads");
     await screen.findByRole("heading", { level: 1, name: /Goodreads/ });
     await upload(csv("goodreads.csv", GOODREADS(["One", "Two"])));
-    await screen.findByRole("button", { name: /Add another file/ }, SLOW);
-    fireEvent.click(screen.getByRole("button", { name: /Add another file/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Add another list/ }, SLOW));
+    fireEvent.click(await screen.findByRole("button", { name: /Goodreads/ }, SLOW));
+    await screen.findByRole("heading", { level: 1, name: /Add your Goodreads list/ }, SLOW);
     await upload(csv("goodreads-2.csv", GOODREADS(["Three"])));
     await waitFor(async () => expect(await sample!.listExports()).toHaveLength(2), SLOW);
     expect(screen.queryByText(/replace/i)).toBeNull();
@@ -178,7 +156,9 @@ describe("import", () => {
     await screen.findByRole("heading", { level: 1, name: /StoryGraph/ });
     await upload(csv("storygraph.csv", STORYGRAPH));
     await screen.findByRole("heading", { level: 1, name: /3 books on your to-read list/ }, SLOW);
-    fireEvent.click(screen.getByRole("button", { name: /Add another file/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Add another list/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /StoryGraph/ }, SLOW));
+    await screen.findByRole("heading", { level: 1, name: /Add your StoryGraph list/ }, SLOW);
     await upload(csv("storygraph-partner.csv", `Title,Authors,Read Status\n"Middlemarch","George Eliot",to-read\n`));
     expect(await screen.findByRole("heading", { level: 1, name: /1 book on your to-read list/ }, SLOW)).toBeTruthy();
     expect(screen.queryByText("That file didn’t open")).toBeNull();
@@ -231,10 +211,16 @@ describe("stores", () => {
     expect(s.memberships).toMatchObject({ audiblePlus: false, kindleUnlimited: true });
   });
 
-  it("Chirp alone skips the connect step", async () => {
+  it("Chirp alone still offers the connect step: signing in brings in its wishlist", async () => {
     renderAt("/setup/stores");
     fireEvent.click(await screen.findByRole("switch", { name: "Check Chirp" }));
     fireEvent.click(screen.getByRole("button", { name: /^Continue/ }));
+    await waitFor(() => expect(where()).toBe("/setup/connect"));
+  });
+
+  it("no store skips the connect step", async () => {
+    renderAt("/setup/stores");
+    fireEvent.click(await screen.findByRole("button", { name: /Skip, I’ll choose later/ }));
     await waitFor(() => expect(where()).toBe("/setup/ready"));
   });
 });
@@ -284,7 +270,7 @@ describe("connect", () => {
   it("tells anonymous Chirp users to sign in for the wishlist", async () => {
     await prime(async (e) => {
       await e.saveStructuralSettings({ trackedRetailers: ["chirp", "librofm"] });
-      await e.updateSettings({ onboarding: { status: "in_progress", step: "connect", sourcesPicked: ["chirp"] } });
+      await e.updateSettings({ onboarding: { status: "in_progress", step: "connect", sourcesPicked: [] } });
     });
     renderAt("/setup/connect");
     expect(await screen.findByText(/Sign in to bring in your Chirp wishlist/)).toBeTruthy();
@@ -625,6 +611,9 @@ describe("first check", () => {
     renderAt("/setup/check", { engine: f.engine });
     expect(await screen.findByRole("heading", { level: 1, name: /Checking your TBR/ })).toBeTruthy();
     expect(screen.getByText(/Keep this screen open/)).toBeTruthy();
+    expect(screen.getByText(/until the check finishes/)).toBeTruthy();
+    // No made-up time estimate, on screen or in the announcement.
+    expect(document.body.textContent).not.toMatch(/minute/i);
     act(() => f.emit({ type: "deal", jobId: "j1", deal: deal("The Lighthouse Cartographer", 72) }));
     expect(await screen.findByRole("heading", { level: 1, name: /First deal found!/ })).toBeTruthy();
     expect(screen.getByText(/just dropped 72%/)).toBeTruthy();

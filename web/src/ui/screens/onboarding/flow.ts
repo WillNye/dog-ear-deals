@@ -5,12 +5,16 @@ import type {
 } from "../../../engine/api";
 import { READING_APPS } from "../../components/readingApps";
 
-export const TOTAL_STEPS = 6;
+/**
+ * Five steps. Importing a list is part of "Your list": the reading-app picker and each app's import guide share
+ * step 2, since a reader can go round that loop once per list (or skip it).
+ */
+export const TOTAL_STEPS = 5;
 export const STEP_NUMBER: Readonly<Record<OnboardingStep, number>> = {
-  welcome: 1, sources: 2, import: 3, stores: 4, connect: 5, ready: 6, first_check: 6,
+  welcome: 1, sources: 2, import: 2, stores: 3, connect: 4, ready: 5, first_check: 5,
 };
 /** The desktop step rail. */
-export const STEP_RAIL = ["Welcome", "Your list", "Import", "Stores", "Connect", "Ready"] as const;
+export const STEP_RAIL = ["Welcome", "Your list", "Stores", "Connect", "Ready"] as const;
 
 const STEP_PATH: Readonly<Record<OnboardingStep, string>> = {
   welcome: "/setup",
@@ -28,16 +32,21 @@ export function stepPath(step: OnboardingStep): string {
 // ---- sources ----------------------------------------------------------------------------------------------------
 /** Reading apps, in the shared guide's order (ui/components/readingApps). */
 export const READING_APP_KINDS: readonly LibraryExportKind[] = READING_APPS.map((a) => a.kind);
-/** Store wishlists offered on the sources step. Kobo's wishlist is read through its eBook store. */
-export const WISHLIST_SOURCES: readonly RetailerCode[] = ["audible", "librofm", "chirp", "kobo_ebook"];
-export type SourcePick = LibraryExportKind | RetailerCode;
 
 export function isReadingApp(x: string): x is LibraryExportKind {
   return (READING_APP_KINDS as readonly string[]).includes(x);
 }
-/** Reading apps picked on step 2, in display order: one import screen each. */
-export function importQueue(picked: readonly SourcePick[]): LibraryExportKind[] {
-  return READING_APP_KINDS.filter((k) => picked.includes(k));
+/**
+ * The reading apps a reader has opened an import guide for, oldest first (`onboarding.sourcesPicked`). Store codes
+ * saved there by older versions (when step 2 offered store wishlists) are ignored: a connected store's wishlist is
+ * always synced, whatever was picked.
+ */
+export function readingAppsPicked(picked: readonly string[]): LibraryExportKind[] {
+  return picked.filter(isReadingApp);
+}
+/** `sourcesPicked` after opening `kind`'s import guide: reading apps only, `kind` last, no repeats. */
+export function pickReadingApp(picked: readonly string[], kind: LibraryExportKind): LibraryExportKind[] {
+  return [...readingAppsPicked(picked).filter((k) => k !== kind), kind];
 }
 
 // ---- stores -------------------------------------------------------------------------------------------------------
@@ -51,9 +60,9 @@ export const STORE_RETAILERS: Readonly<Record<StoreId, readonly RetailerCode[]>>
   audible: ["audible"], kindle: ["kindle"], librofm: ["librofm"], chirp: ["chirp"], kobo: ["kobo_ebook", "kobo_audiobook"],
 };
 export const STORE_MEMBERSHIP: Readonly<Partial<Record<StoreId, { key: keyof Memberships; question: string }>>> = {
-  audible: { key: "audiblePlus", question: "In Audible Plus?" },
-  kindle: { key: "kindleUnlimited", question: "Kindle Unlimited?" },
-  kobo: { key: "koboPlus", question: "Kobo Plus?" },
+  audible: { key: "audiblePlus", question: "Are you an active Audible Plus member?" },
+  kindle: { key: "kindleUnlimited", question: "Are you an active Kindle Unlimited member?" },
+  kobo: { key: "koboPlus", question: "Are you an active Kobo Plus member?" },
 };
 
 export function storeOf(r: RetailerCode): StoreId {
@@ -90,6 +99,33 @@ export function unavailableReason(store: StoreId, region: RegionCode): string | 
   }
 }
 
+/** The stores in `on` that sell in `region`: what the stores step saves after a region change. */
+export function availableStores(on: Iterable<StoreId>, region: RegionCode): Set<StoreId> {
+  return new Set([...on].filter((s) => storeAvailable(s, region)));
+}
+
+/**
+ * The region the stores step starts on. A region already confirmed (setup finished, or the reader got past the stores
+ * step, or anything but the database's "us" default) is kept; otherwise it is the app's guess from the browser, which
+ * the stores step saves on Continue.
+ */
+export function setupRegion(s: Pick<Settings, "region" | "onboarding">, guess: RegionCode): RegionCode {
+  const o = s.onboarding;
+  const confirmed = o.status === "finished" || o.step === "connect" || o.step === "ready" || o.step === "first_check" || s.region !== "us";
+  return confirmed ? s.region : guess;
+}
+
+/**
+ * The Whispersync tip on the stores step. Owning a Kindle ebook lets Audible sell its narration as a cheap add-on, and
+ * pricing counts that in only when both Audible and Kindle are tracked (never in Canada, see applyWhispersync).
+ * "add_kindle": Audible is on and Kindle is off. "both": both are on. null: nothing to say.
+ */
+export function whispersyncTip(on: ReadonlySet<StoreId>, region: RegionCode): "add_kindle" | "both" | null {
+  if (region === "ca" || !storeAvailable("audible", region) || !storeAvailable("kindle", region)) return null;
+  if (!on.has("audible")) return null;
+  return on.has("kindle") ? "both" : "add_kindle";
+}
+
 /** Unanswered membership questions for the stores that are on. */
 export function unansweredQuestions(on: ReadonlySet<StoreId>, answers: Partial<Memberships>): number {
   let n = 0;
@@ -117,13 +153,15 @@ export function trackedProviders(tracked: readonly RetailerCode[]): ProviderCode
   return PROVIDER_ORDER.filter(has);
 }
 
-/** Step 5 is skipped when nothing tracked needs a sign-in (Chirp alone, without its wishlist). */
-export function needsConnectStep(s: Pick<Settings, "trackedRetailers" | "onboarding">): boolean {
-  const providers = trackedProviders(s.trackedRetailers);
-  return providers.some((p) => p !== "chirp") || (providers.includes("chirp") && s.onboarding.sourcesPicked.includes("chirp"));
+/**
+ * The connect step is skipped only when no store is tracked. Chirp prices without a sign-in, but signing in is what
+ * brings in its wishlist and library, so Chirp alone still gets the (optional) connect step.
+ */
+export function needsConnectStep(s: Pick<Settings, "trackedRetailers">): boolean {
+  return trackedProviders(s.trackedRetailers).length > 0;
 }
 
 /** Where Continue goes after the stores step. */
-export function afterStores(s: Pick<Settings, "trackedRetailers" | "onboarding">): OnboardingStep {
+export function afterStores(s: Pick<Settings, "trackedRetailers">): OnboardingStep {
   return needsConnectStep(s) ? "connect" : "ready";
 }

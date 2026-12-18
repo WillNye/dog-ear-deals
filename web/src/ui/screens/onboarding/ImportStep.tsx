@@ -5,10 +5,10 @@ import { EXPORT_KIND_LABEL } from "../../../core";
 import type { BookKey, ExportView, LibraryExportKind } from "../../../engine/api";
 import { StepText, appOf, emptyListText, type ReadingApp } from "../../components/readingApps";
 import { EXPORT_ACCEPT, addListFromFile } from "../../engine/imports";
-import { Cover, ErrorCard, LinkButton, ProgressBar, Skeleton, Stamp, cx, shortDate, useToast, plural } from "../../components";
+import { Button, Cover, ErrorCard, LinkButton, ProgressBar, Skeleton, Stamp, cx, shortDate, useToast, plural } from "../../components";
 import { useRegion } from "../../engine/region";
 import { useEngine } from "../../engine/provider";
-import { importQueue, isReadingApp } from "./flow";
+import { STEP_NUMBER, isReadingApp, readingAppsPicked } from "./flow";
 import { Frame, Hl } from "./Frame";
 import { useDevice, useEngineQuery, useSetup } from "./hooks";
 import styles from "./Import.module.css";
@@ -22,14 +22,17 @@ type View =
   | { kind: "unrecognised"; filename: string; title: string; body: string }
   | { kind: "failed" };
 
-/** Route element for /setup/import/:kind: one screen per reading app picked on step 2. */
+/**
+ * Route element for /setup/import/:kind: the import guide for the reading app picked on step 2. Bare /setup/import
+ * (a setup resumed at this step) reopens the last app picked, or the picker.
+ */
 export function ImportRoute() {
   const { kind } = useParams();
   const settings = useEngineQuery((e) => e.getSettings(), ["settings"]);
   if (!kind) {
     if (!settings.data) return null;
-    const first = importQueue(settings.data.onboarding.sourcesPicked)[0];
-    return <Navigate to={first ? `/setup/import/${first}` : "/setup/stores"} replace />;
+    const last = readingAppsPicked(settings.data.onboarding.sourcesPicked).at(-1);
+    return <Navigate to={last ? `/setup/import/${last}` : "/setup/sources"} replace />;
   }
   if (!isReadingApp(kind)) return <Navigate to="/setup/sources" replace />;
   return <ImportStep key={kind} kind={kind} />;
@@ -41,7 +44,6 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
   const toast = useToast();
   const { save } = useSetup();
   const device = useDevice();
-  const settings = useEngineQuery((e) => e.getSettings(), ["settings"]);
   const exports = useEngineQuery((e) => e.listExports(), ["exports", "tbr"]);
   const [view, setView] = useState<View>({ kind: "idle" });
   const [addedIds, setAddedIds] = useState<number[]>([]);
@@ -52,14 +54,6 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
   // "Add your StoryGraph list", "Add your spreadsheet".
   const name = kind === "custom" ? "spreadsheet" : app.name;
 
-  const picked = settings.data?.onboarding.sourcesPicked ?? [];
-  const queue = importQueue(picked).includes(kind) ? importQueue(picked) : [kind];
-  const index = queue.indexOf(kind);
-  const nextKind = queue[index + 1] as LibraryExportKind | undefined;
-  const prevPath = index > 0 ? `/setup/import/${queue[index - 1]}` : "/setup/sources";
-
-  const lists = (exports.data ?? []).filter((e) => e.kind === kind || addedIds.includes(e.id));
-  const hasList = lists.length > 0;
 
   const choose = () => input.current?.click();
   const onFile = async (file: File | undefined) => {
@@ -92,18 +86,18 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
     }
   };
 
-  const next = async () => {
+  /** On to stores, or back to the reading-app picker for another list. */
+  const leave = async (to: "stores" | "sources") => {
     if (busy) return;
     setBusy(true);
     try {
-      await save({ step: nextKind ? "import" : "stores" });
-      navigate(nextKind ? `/setup/import/${nextKind}` : "/setup/stores");
+      await save({ step: to });
+      navigate(`/setup/${to}`);
     } catch {
       toast.show({ message: "That didn’t save. Try again.", tone: "warn" });
       setBusy(false);
     }
   };
-  const nextLabel = nextKind ? `Next: ${appOf(nextKind).name}` : "Continue";
 
   const fileInput = (
     <input
@@ -115,28 +109,6 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
       aria-hidden="true"
       onChange={(e) => void onFile(e.target.files?.[0])}
     />
-  );
-
-  const queueBar = queue.length > 1 && (
-    <div className={styles.queue}>
-      <span className={styles.ql}>
-        Import {index + 1} of {queue.length}
-      </span>
-      {queue.map((k, i) => {
-        const done = (exports.data ?? []).some((e) => e.kind === k) && k !== kind;
-        return (
-          <span key={k} className={styles.qgroup}>
-            {i > 0 && <span className={styles.qline} aria-hidden="true" />}
-            <span className={cx(styles.qchip, k === kind && styles.qOn, done && styles.qDone)} aria-current={k === kind ? "step" : undefined}>
-              <span className={styles.n} aria-hidden="true">
-                {done ? <Check /> : i + 1}
-              </span>
-              {appOf(k).name}
-            </span>
-          </span>
-        );
-      })}
-    </div>
   );
 
   const title =
@@ -174,10 +146,11 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
     ) : undefined;
 
   const problem = view.kind === "empty" || view.kind === "unrecognised" || view.kind === "failed";
+  // Once a list is in: "Add another list?" Continue (stores) is the main choice; another list goes back to the picker.
   const primary =
-    view.kind === "added" || (view.kind === "idle" && hasList) ? (
-      <Cta arrow onClick={() => void next()} disabled={busy}>
-        {nextLabel}
+    view.kind === "added" ? (
+      <Cta arrow onClick={() => void leave("stores")} disabled={busy}>
+        Continue
       </Cta>
     ) : (
       <Cta icon={<Upload aria-hidden="true" />} onClick={choose} disabled={view.kind === "reading"} busy={view.kind === "reading"}>
@@ -185,15 +158,27 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
       </Cta>
     );
   const secondary =
-    view.kind === "added" || (view.kind === "idle" && hasList) ? undefined : (
-      <LinkAction onClick={() => void next()}>{problem ? "Carry on without it" : "I’ll add this later"}</LinkAction>
+    view.kind === "added" ? (
+      <Button
+        variant="line"
+        size="lg"
+        className={styles.anotherBtn}
+        icon={<Plus aria-hidden="true" />}
+        onClick={() => void leave("sources")}
+        disabled={busy}
+      >
+        Add another list
+      </Button>
+    ) : (
+      <LinkAction onClick={() => void leave("stores")} disabled={busy}>
+        {problem ? "Carry on without it" : "I’ll add this later"}
+      </LinkAction>
     );
 
   return (
     <Frame
-      step={3}
-      back={prevPath}
-      before={queueBar || undefined}
+      step={STEP_NUMBER.import}
+      back="/setup/sources"
       title={title}
       lede={lede}
       center={view.kind === "added"}
@@ -233,7 +218,7 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
         </ErrorCard>
       )}
 
-      {(view.kind === "idle" || view.kind === "reading") && !hasList && <HowTo app={app} />}
+      {(view.kind === "idle" || view.kind === "reading") && <HowTo app={app} />}
       {problem && (
         <HowTo
           app={app}
@@ -243,7 +228,7 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
           heading={kind === "custom" ? "How to save a spreadsheet as CSV" : `How to export from ${name}`}
         />
       )}
-      {(view.kind === "idle" || view.kind === "reading") && !hasList && (
+      {(view.kind === "idle" || view.kind === "reading") && (
         <div className={styles.need}>
           <FileText aria-hidden="true" />
           <div>
@@ -258,21 +243,17 @@ function ImportStep({ kind }: { kind: LibraryExportKind }) {
         </div>
       )}
 
-      {(view.kind === "added" || (view.kind === "idle" && hasList)) && (
+      {view.kind === "added" && (
         <>
           {exports.loading && !exports.data ? (
             <Skeleton variant="block" height={60} label="Loading your lists" />
           ) : (
-            <ul className={styles.lists} aria-label="Your lists">
-              {lists.map((e) => (
-                <ListRow key={e.id} e={e} added={addedIds.includes(e.id)} />
-              ))}
-            </ul>
+            <YourLists lists={exports.data ?? []} added={addedIds} />
           )}
-          <button type="button" className={styles.addrow} onClick={choose}>
-            <Plus aria-hidden="true" />
-            Add another file
-          </button>
+          <div className={styles.another}>
+            <h2>Add another list?</h2>
+            <p>{kind === "custom" ? "From a reading app, or another spreadsheet." : `From another app, or a second ${name} export.`}</p>
+          </div>
         </>
       )}
     </Frame>
@@ -329,6 +310,17 @@ function FileChip({ name, detail }: { name: string; detail?: string }) {
         {detail && <span className="tnum">{detail}</span>}
       </div>
     </div>
+  );
+}
+
+/** Every list added so far; the ones added on this screen are stamped. Also shown on the reading-app picker. */
+export function YourLists({ lists, added = [], className }: { lists: readonly ExportView[]; added?: readonly number[]; className?: string }) {
+  return (
+    <ul className={cx(styles.lists, className)} aria-label="Your lists">
+      {lists.map((e) => (
+        <ListRow key={e.id} e={e} added={added.includes(e.id)} />
+      ))}
+    </ul>
   );
 }
 

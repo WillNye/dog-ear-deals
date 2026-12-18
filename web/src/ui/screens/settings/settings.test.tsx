@@ -162,11 +162,11 @@ describe("Stores & connections", () => {
     await engine.updateSettings({ memberships: { kindleUnlimited: null } });
     const update = vi.spyOn(engine, "updateSettings");
     renderAt("/settings/stores");
-    const question = await screen.findByRole("radiogroup", { name: "Kindle Unlimited?" });
+    const question = await screen.findByRole("radiogroup", { name: "Are you an active Kindle Unlimited member?" });
     expect(within(question).getByRole("radio", { name: "Yes" }).getAttribute("aria-checked")).toBe("false");
     expect(within(question).getByRole("radio", { name: "No" }).getAttribute("aria-checked")).toBe("false");
 
-    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Audible Plus member?" })).getByRole("radio", { name: "Yes" }));
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Are you an active Audible Plus member?" })).getByRole("radio", { name: "Yes" }));
     const bar = screen.getByRole("region", { name: "Unsaved changes" });
     expect(bar.textContent).toContain("Answer 1 question to save");
     expect((within(bar).getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
@@ -181,7 +181,7 @@ describe("Stores & connections", () => {
   it("moves between Yes and No with the arrow keys", async () => {
     await engine.updateSettings({ memberships: { kindleUnlimited: null } });
     renderAt("/settings/stores");
-    const question = await screen.findByRole("radiogroup", { name: "Kindle Unlimited?" });
+    const question = await screen.findByRole("radiogroup", { name: "Are you an active Kindle Unlimited member?" });
     const [yes, no] = within(question).getAllByRole("radio");
     expect(yes.tabIndex).toBe(0);
     expect(no.tabIndex).toBe(-1);
@@ -193,7 +193,7 @@ describe("Stores & connections", () => {
   it("keeps the draft and says so when a save fails", async () => {
     vi.spyOn(engine, "updateSettings").mockRejectedValue(new Error("db"));
     renderAt("/settings/stores");
-    fireEvent.click(within(await screen.findByRole("radiogroup", { name: "Audible Plus member?" })).getByRole("radio", { name: "Yes" }));
+    fireEvent.click(within(await screen.findByRole("radiogroup", { name: "Are you an active Audible Plus member?" })).getByRole("radio", { name: "Yes" }));
     fireEvent.click(within(screen.getByRole("region", { name: "Unsaved changes" })).getByRole("button", { name: "Save" }));
     expect(await screen.findByText("We couldn't save your changes. They're still here; try again.")).toBeTruthy();
     expect(screen.getByRole("region", { name: "Unsaved changes" }).textContent).toContain("1 unsaved change");

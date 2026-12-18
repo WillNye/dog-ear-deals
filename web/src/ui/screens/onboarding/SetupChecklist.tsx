@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import type { ConnectionView, EngineApi, ExportView, RunGate, Settings } from "../../../engine/api";
 import { Button, cx, useToast, plural, listJoin } from "../../components";
 import styles from "./Checklist.module.css";
-import { PROVIDER_LABEL, STORE_LABEL, importQueue, storesOf, trackedProviders } from "./flow";
+import { PROVIDER_LABEL, STORE_LABEL, readingAppsPicked, storesOf, trackedProviders } from "./flow";
 import { currencySymbol, regionCurrency, regionName } from "./format";
 import { FLAG, readFlag, useEngineQuery, writeFlag } from "./hooks";
 
@@ -46,7 +46,7 @@ function rows(d: Data): Row[] {
   const amazonPending = byProvider.get("amazon")?.pending?.kind === "amazon";
   const koboPending = byProvider.get("kobo")?.pending?.kind === "kobo";
   const firstExport = d.exports[0];
-  const wantsImport = importQueue(s.onboarding.sourcesPicked).length > 0;
+  const wantsImport = readingAppsPicked(s.onboarding.sourcesPicked).length > 0;
 
   let tbrSub: string;
   if (d.exports.length === 1 && firstExport) tbrSub = `${plural(firstExport.onTbr, "book")} from ${firstExport.displayName}`;
