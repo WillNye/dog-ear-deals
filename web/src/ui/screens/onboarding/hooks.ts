@@ -48,7 +48,7 @@ export function useSetup() {
   const engine = useEngine();
   const navigate = useNavigate();
   // Saving a step marks setup in progress, but never takes a finished setup back: only the first check finishes it,
-  // and a reader back in setup later (a reconnect, the checklist) must still land on Deals next time.
+  // and a reader back in setup afterwards (a reconnect, the checklist) must still land on Deals next time.
   const save = useCallback(
     async (patch: Partial<OnboardingState>) => {
       const s = await engine.getSettings();
@@ -57,18 +57,12 @@ export function useSetup() {
     },
     [engine],
   );
-  /** "Set up later": opens the app with the setup checklist. Never loses anything. */
-  const later = useCallback(async () => {
-    try {
-      const s = await engine.getSettings();
-      if (s.onboarding.status !== "finished") await engine.updateSettings({ onboarding: { status: "deferred" } });
-    } catch {
-      // Leaving setup never fails: the worst case is that setup reopens at its step next time.
-    } finally {
-      navigate("/deals", { replace: true });
-    }
-  }, [engine, navigate]);
-  return { save, later };
+  /**
+   * "Go to the app" from the end of setup (a first check that didn't finish, or nothing to check yet). Saves nothing:
+   * until a check finishes setup, opening the app again resumes setup at its step.
+   */
+  const goToApp = useCallback(() => navigate("/deals", { replace: true }), [navigate]);
+  return { save, goToApp };
 }
 
 /** "phone" on phones, "device" on desktop: "Everything stays on this phone." */

@@ -65,32 +65,92 @@ async function prime(patch: (e: SampleEngine) => Promise<unknown>) {
   return engine;
 }
 
-// ---- welcome and region --------------------------------------------------------------------------------------------
+// ---- welcome (the landing page) ------------------------------------------------------------------------------------
 describe("welcome", () => {
-  it("sends a first visit from / to setup, and Let's go saves progress", async () => {
+  it("sends a first visit from / to setup, and Let's go saves progress without choosing a region", async () => {
     renderAt("/");
     expect(await screen.findByRole("heading", { level: 1, name: /Deals on your TBR/ })).toBeTruthy();
     expect(where()).toBe("/setup");
-    expect(await screen.findByText(/Shopping in/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Let’s go/ }));
+    const before = (await sample!.getSettings()).region;
+    expect(screen.queryByText(/Shopping in/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Change region/ })).toBeNull();
+    const go = screen.getAllByRole("button", { name: /Let’s go/ });
+    await waitFor(() => expect((go[0] as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(go[0]);
     await waitFor(() => expect(where()).toBe("/setup/sources"));
     const s = await sample!.getSettings();
     expect(s.onboarding).toMatchObject({ status: "in_progress", step: "sources" });
+    expect(s.region).toBe(before);
   });
 
-  it("changes the region from the sheet", async () => {
+  it("repeats Let's go at the end of the page", async () => {
     renderAt("/setup");
-    fireEvent.click(await screen.findByRole("button", { name: /Change region/ }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("radio", { name: /UK & Ireland/ }));
-    await waitFor(() => expect(screen.getByText("United Kingdom", { exact: false })).toBeTruthy());
+    await screen.findByRole("heading", { level: 1, name: /Deals on your TBR/ });
+    const go = screen.getAllByRole("button", { name: /Let’s go/ });
+    expect(go.length).toBeGreaterThanOrEqual(2);
+    const last = go[go.length - 1];
+    expect(within(screen.getByRole("region", { name: /Ready to see/ })).getByRole("button", { name: /Let’s go/ })).toBe(last);
+    await waitFor(() => expect((last as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(last);
+    await waitFor(() => expect(where()).toBe("/setup/sources"));
   });
 
-  it("'Set up later' opens the app and remembers the choice", async () => {
+  it("shows the seven real books with Amazon cover art, falling back to a drawn cover if one fails", async () => {
     renderAt("/setup");
-    fireEvent.click(await screen.findByRole("button", { name: "Set up later" }));
-    await waitFor(() => expect(where()).toBe("/deals"));
-    expect((await sample!.getSettings()).onboarding.status).toBe("deferred");
+    const shelf = await screen.findByRole("list", { name: "An example to-read list" });
+    const items = within(shelf).getAllByRole("listitem");
+    expect(items.map((li) => li.textContent)).toEqual([
+      "The Count of Monte Cristo by Alexandre Dumas",
+      "Fourth Wing by Rebecca Yarros",
+      "Pride and Prejudice by Jane Austen",
+      "Project Hail Mary by Andy Weir",
+      "A Court of Thorns and Roses by Sarah J. Maas",
+      "Dungeon Crawler Carl by Matt Dinniman",
+      "The Love Hypothesis by Ali Hazelwood",
+    ]);
+    const imgs = shelf.querySelectorAll("img");
+    expect(imgs).toHaveLength(7);
+    for (const img of imgs) expect(img.getAttribute("src")).toMatch(/^https:\/\/m\.media-amazon\.com\/images\/I\//);
+    // No made-up titles anywhere on the page.
+    expect(document.body.textContent).not.toMatch(/Salt & Static|Everything We Borrow|Ninety Days of Rain|Quiet Orchard/);
+    fireEvent.error(imgs[0]);
+    expect(items[0].querySelector("img")).toBeNull();
+    expect(items[0].textContent).toContain("The Count of Monte Cristo");
+  });
+
+  it("labels every price on the page as an example", async () => {
+    renderAt("/setup");
+    const deals = await screen.findByRole("region", { name: /Your rules/ });
+    const cards = within(deals).getAllByRole("article");
+    expect(cards).toHaveLength(3);
+    for (const card of cards) expect(within(card).getByText("Example")).toBeTruthy();
+    expect(within(deals).getByText(/made-up prices/)).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: /Own the ebook/ })).getByText("Example")).toBeTruthy();
+  });
+
+  it("covers the stores, regions, privacy and FAQ, and links to the code", async () => {
+    renderAt("/setup");
+    await screen.findByRole("heading", { level: 1, name: /Deals on your TBR/ });
+    for (const name of [/How it works|Three steps/, /Five stores/, /Own the ebook/, /Already a member/, /your store/, /stay with you/, /Questions/]) {
+      expect(screen.getByRole("heading", { level: 2, name })).toBeTruthy();
+    }
+    const stores = within(screen.getByRole("region", { name: /Five stores/ }));
+    expect(stores.getAllByText("Every region but Brazil")).toHaveLength(2);
+    expect(stores.getByText("The US and Canada")).toBeTruthy();
+    expect(screen.getByText("Brazil").closest("li")?.textContent).toContain("Kobo");
+    const code = screen.getByRole("link", { name: /View the code on GitHub/ });
+    expect(code.getAttribute("href")).toBe("https://github.com/WillNye/dog-ear-deals");
+    expect(code.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(screen.getByText("Does it cost anything?").closest("details")).toBeTruthy();
+  });
+
+  it("offers no way to skip setup", async () => {
+    renderAt("/setup");
+    await screen.findByRole("heading", { level: 1, name: /Deals on your TBR/ });
+    expect(screen.queryByRole("button", { name: "Set up later" })).toBeNull();
+    renderAt("/setup/stores");
+    await screen.findByRole("heading", { level: 1, name: /stores/i });
+    expect(screen.queryByRole("button", { name: "Set up later" })).toBeNull();
   });
 });
 
@@ -463,8 +523,14 @@ describe("ready", () => {
   it("says so when there is nothing to check yet", async () => {
     renderAt("/setup/ready");
     expect(await screen.findByRole("heading", { level: 1, name: /Nothing to check yet/ }, SLOW)).toBeTruthy();
-    expect(await screen.findByRole("button", { name: "Go to the app" })).toBeTruthy();
+    const toApp = await screen.findByRole("button", { name: "Go to the app" });
     expect(screen.getByRole("button", { name: /Add your list/ })).toBeTruthy();
+    const before = (await sample!.getSettings()).onboarding.status;
+    fireEvent.click(toApp);
+    await waitFor(() => expect(where()).toBe("/deals"));
+    // Leaving saves nothing: setup is still unfinished, so opening the app again resumes it.
+    expect((await sample!.getSettings()).onboarding.status).toBe(before);
+    expect(before).not.toBe("finished");
   });
 
   it("asks for the list first when there is none, even if a store needs a sign-in", async () => {
@@ -833,20 +899,22 @@ describe("first check", () => {
 describe("setup checklist and home redirect", () => {
   it("lists what's left on Deals, and can be hidden", async () => {
     await prime(async (e) => {
-      await e.updateSettings({ onboarding: { status: "deferred", step: "stores" } });
+      await e.updateSettings({ onboarding: { status: "in_progress", step: "stores" } });
       await e.saveStructuralSettings({ trackedRetailers: ["librofm"] });
     });
     renderAt("/deals", { extra: <SetupChecklistCard /> });
     expect(await screen.findByRole("heading", { name: "Finish setting up" }, SLOW)).toBeTruthy();
     expect(screen.getByText(/of 5 done/)).toBeTruthy();
     expect(screen.getByText("Libro.fm not connected yet")).toBeTruthy();
+    expect(screen.queryByText(/minutes?/)).toBeNull();
+    expect(screen.getByRole("link", { name: /Where you shop/ }).getAttribute("href")).toBe("/setup/stores");
     fireEvent.click(screen.getByRole("button", { name: "Hide" }));
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Finish setting up" })).toBeNull());
   });
 
-  it("“Check anyway” keeps a deferred setup deferred", async () => {
+  it("“Check anyway” leaves an unfinished setup unfinished", async () => {
     await prime(async (e) => {
-      await e.updateSettings({ onboarding: { status: "deferred", step: "stores" } });
+      await e.updateSettings({ onboarding: { status: "in_progress", step: "stores" } });
       await e.saveStructuralSettings({ trackedRetailers: ["chirp"] });
       const p = await e.previewExport({ name: "storygraph.csv", text: STORYGRAPH });
       if (p.ok) await e.commitExport(p.previewId, { mode: "new" });
@@ -854,7 +922,7 @@ describe("setup checklist and home redirect", () => {
     renderAt("/deals", { extra: <SetupChecklistCard /> });
     fireEvent.click(await screen.findByRole("button", { name: "Check anyway" }, SLOW));
     await waitFor(() => expect(where()).toBe("/setup/check"));
-    expect((await sample!.getSettings()).onboarding.status).toBe("deferred");
+    expect((await sample!.getSettings()).onboarding.status).toBe("in_progress");
     await act(async () => {
       await sample!.cancelJob();
     });
@@ -871,8 +939,10 @@ describe("setup checklist and home redirect", () => {
   });
 
   it.each([
-    [{ status: "deferred" as const }, "/deals"],
     [{ status: "finished" as const }, "/deals"],
+    [{ status: "not_started" as const }, "/setup"],
+    // A device that chose the old "Set up later" resumes setup where it was left.
+    [{ status: "deferred" as const, step: "connect" as const }, "/setup/connect"],
     [{ status: "in_progress" as const, step: "stores" as const }, "/setup/stores"],
   ])("sends / by onboarding state %o → %s", async (onboarding, to) => {
     await prime((e) => e.updateSettings({ onboarding }));

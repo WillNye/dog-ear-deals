@@ -67,7 +67,7 @@ function rows(d: Data): Row[] {
       title: "Where you shop",
       sub: `${regionName(s.region)} · prices in ${currencySymbol(regionCurrency(s.region), s.region)}`,
       done: started,
-      to: "/setup",
+      to: "/setup/stores",
     },
     {
       key: "tbr",
@@ -94,7 +94,7 @@ function rows(d: Data): Row[] {
     {
       key: "check",
       title: "Run your first check",
-      sub: "About 3 minutes",
+      sub: "See which books on your list are on sale",
       done: d.gate.lastSucceededAt !== null,
       to: "/setup/ready",
     },
@@ -134,8 +134,8 @@ export function SetupChecklistCard({ className }: { className?: string }) {
       },
     });
   };
-  // Leaves the onboarding status alone: someone who chose "Set up later" stays deferred even if this check is
-  // cancelled or fails. A successful check finishes setup by itself.
+  // Leaves the onboarding status alone: setup stays unfinished if this check is cancelled or fails. A successful check
+  // finishes setup by itself.
   const checkAnyway = () => navigate("/setup/check", { state: { start: true } });
   const continueSetup = () => navigate(next?.to ?? "/setup/ready");
 
