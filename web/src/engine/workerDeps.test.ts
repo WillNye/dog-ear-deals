@@ -205,6 +205,17 @@ describe("productionDeps", () => {
     expect(deps.siteVersion).toBe("1.2.3");
   });
 
+  it("the relay probe is a no-cors GET of /v1/fx: true when anything answers, false when the request fails", async () => {
+    const request = vi.fn<typeof fetch>(async () => new Response(null, { status: 403 }));
+    const deps = productionDeps({ proxyUrl: "https://proxy.example", siteVersion: "1", fetch: request });
+    const signal = new AbortController().signal;
+    expect(await deps.probeRelay?.(signal)).toBe(true);
+    expect(request).toHaveBeenCalledWith("https://proxy.example/v1/fx", { mode: "no-cors", cache: "no-store", credentials: "omit", signal });
+    request.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    expect(await deps.probeRelay?.(signal)).toBe(false);
+    expect(await productionDeps({ proxyUrl: "", siteVersion: "1", fetch: request }).probeRelay?.(signal)).toBe(false);
+  });
+
   it("with a proxy: ProxyTransport, and FX from <proxy>/v1/fx, throwing on a non-OK answer", async () => {
     const request = vi.fn<typeof fetch>(async () => new Response(JSON.stringify(E2E_FX), { status: 200 }));
     const deps = productionDeps({ proxyUrl: "https://proxy.example", siteVersion: "1", fetch: request });

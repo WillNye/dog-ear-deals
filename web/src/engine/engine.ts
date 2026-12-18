@@ -36,6 +36,8 @@ export interface EngineDeps {
   tuning?: EngineTuning;
   /** Whether the browser says it has a network (navigator.onLine). Default: that, or true where there's none. */
   online?: () => boolean;
+  /** Whether the relay answers at all, whatever the status (a no-cors request): tells a refusal from no network. */
+  probeRelay?: (signal: AbortSignal) => Promise<boolean>;
 }
 
 /** While the kill switch is on, the gate checks the proxy again at most this often (decision 10). */
@@ -188,7 +190,7 @@ export function createEngine(deps: EngineDeps): EngineApi {
         h.tracker.setStatus(o.status); // the first snapshot goes out at once
         return asJob(h, () => runCheck({
           db: r.db, runOp: jobRunOp(r, o.epoch), schedule: scheduleFor(h, o.status === "resuming"), now,
-          fetchFx: deps.fetchFx, job: h, resumeSaveMs: tuning.resumeSaveMs, events: bus, epoch: o.epoch, online,
+          fetchFx: deps.fetchFx, job: h, resumeSaveMs: tuning.resumeSaveMs, events: bus, epoch: o.epoch, online, probeRelay: deps.probeRelay,
         }, { runId: o.runId, state: o.state ?? newRunState(h.id, o.skip), startedAt: o.startedAt }));
       },
     );
@@ -403,7 +405,7 @@ export function createEngine(deps: EngineDeps): EngineApi {
         job.tracker.setStatus("running"); // the first snapshot goes out at once
         return asJob(job, () => runSync({
           db: r.db, runOp: jobRunOp(r, epoch), schedule: scheduleFor(job, false), now, fetchFx: deps.fetchFx, job,
-          events: bus, epoch, online,
+          events: bus, epoch, online, probeRelay: deps.probeRelay,
         }));
       });
       if (!h) return { ok: false, reason: "busy" };

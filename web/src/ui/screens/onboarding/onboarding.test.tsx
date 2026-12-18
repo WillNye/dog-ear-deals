@@ -695,6 +695,19 @@ describe("first check", () => {
     expect(document.body.textContent).not.toMatch(/proxy/);
   });
 
+  it("explains a check the relay turned away as a pause, not a connection problem", async () => {
+    const f = finishedEngine({
+      status: "failed",
+      dealsTotal: 0,
+      retailers: {},
+      warnings: [{ code: "relay_refused", message: "x", retailer: null, at: 0 }],
+    });
+    renderAt("/setup/check", { engine: f.engine });
+    expect(await screen.findByText("Checks are paused")).toBeTruthy();
+    expect(screen.getByText("The relay is turning requests away right now, usually because it reached its monthly budget or saw too many requests in a short time. Try again later.")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/connection/);
+  });
+
   it("explains a stopped check", async () => {
     const f = finishedEngine({ status: "cancelled", dealsTotal: 3, retailers: {}, dealsFound: 3 });
     renderAt("/setup/check", { engine: f.engine });

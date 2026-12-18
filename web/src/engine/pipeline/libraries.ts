@@ -47,6 +47,9 @@ export const WARNING_TEXT = {
     `We couldn't save your renewed ${PROVIDER_LABEL[p]} sign-in on this device. If ${PROVIDER_LABEL[p]} stops working, reconnect it.`,
   /** Run-level: the relay couldn't be reached at all (`relay_unreachable` or `offline`), so the job stopped. */
   network: () => "We couldn't reach the stores. Check your connection, then try again.",
+  /** Run-level: the relay answered but turned the requests away (`relay_refused`: its monthly budget, or too many requests). */
+  relay_refused: () =>
+    "The relay is turning requests away right now, usually because it reached its monthly budget or saw too many requests in a short time. Try again later.",
   /** Run-level: Turnstile failed twice in the job (`verification_failed`: a blocked script, a dismissed challenge). */
   verification_failed: () =>
     "The quick browser check didn't finish, so no store was checked. Try again, and if a content blocker is on, let the check through.",

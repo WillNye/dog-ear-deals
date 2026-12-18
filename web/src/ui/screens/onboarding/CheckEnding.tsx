@@ -211,7 +211,11 @@ function JobEnding({ job, settings, onRetry }: Extract<CheckEndingProps, { kind:
             ) : undefined
           }
         >
-          <p>It’s usually a brief connection hiccup. Try again in a minute, or later from Deals.</p>
+          {code === "relay_refused" ? (
+            <p>The relay is turning requests away right now, usually because it reached its monthly budget or saw too many requests in a short time. Try again later.</p>
+          ) : (
+            <p>It’s usually a brief connection hiccup. Try again in a minute, or later from Deals.</p>
+          )}
         </ErrorCard>
       </Frame>
     );
@@ -453,6 +457,8 @@ function failureTitle(code: string | undefined): string {
   switch (code) {
     case "network":
       return "We couldn’t reach the stores this time.";
+    case "relay_refused":
+      return "Checks are paused";
     case "disabled":
       return "Checks are switched off for now.";
     default:

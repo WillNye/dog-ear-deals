@@ -134,6 +134,17 @@ export function productionDeps(o: {
       if (!res.ok) throw new Error(`fx_http_${res.status}`);
       return (await res.json()) as FxResponse;
     },
+    // A no-cors request resolves (opaque) for any HTTP answer, even a WAF 403 that has no CORS headers, and rejects only
+    // when nothing answered. `signal` is guardRelay's: it carries the probe's timeout and the job's cancel.
+    probeRelay: async (signal: AbortSignal): Promise<boolean> => {
+      if (!proxyUrl) return false;
+      try {
+        await request(`${proxyUrl}/v1/fx`, { mode: "no-cors", cache: "no-store", credentials: "omit", signal });
+        return true;
+      } catch {
+        return false;
+      }
+    },
     now: Date.now,
     sleep: abortableSleep,
     siteVersion: o.siteVersion,

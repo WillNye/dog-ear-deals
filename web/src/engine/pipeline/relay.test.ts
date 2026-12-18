@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { OpCall, OpOutcome, RunOp } from "../ops/types";
 import { throwIfFatal } from "../ops/types";
 import { guardRelay } from "./relay";
@@ -94,5 +94,80 @@ describe("guardRelay", () => {
     await guarded(call());
     await guarded(call());
     expect(await guarded(call())).toMatchObject({ code: "verification_failed" });
+  });
+
+  describe("telling a refusal from a network failure (the relay probe)", () => {
+    const probing = (answer: (signal: AbortSignal) => Promise<boolean>) => {
+      const probe = vi.fn(answer);
+      return { probe, o: { online: () => true, probe, probeTimeoutMs: 50 } };
+    };
+
+    it("a probe the relay answers means it turned us away: relay_refused, which stops the job", async () => {
+      const t = probing(async () => true);
+      const guarded = guardRelay(async () => fail("unreachable"), t.o);
+      const out = await guarded(call());
+      expect(out).toMatchObject({ ok: false, code: "relay_refused", retryable: false });
+      expect(() => throwIfFatal(out)).toThrow(/^relay_refused$/);
+      expect(await guarded(call())).toMatchObject({ code: "relay_refused" });
+    });
+
+    it("a probe that fails means the relay can't be reached", async () => {
+      const t = probing(async () => false);
+      expect(await guardRelay(async () => fail("unreachable"), t.o)(call())).toMatchObject({ code: "relay_unreachable" });
+      const rejects = probing(async () => { throw new TypeError("Failed to fetch"); });
+      expect(await guardRelay(async () => fail("unreachable"), rejects.o)(call())).toMatchObject({ code: "relay_unreachable" });
+    });
+
+    it("offline is offline, without probing", async () => {
+      const t = probing(async () => true);
+      const out = await guardRelay(async () => fail("unreachable"), { ...t.o, online: () => false })(call());
+      expect(out).toMatchObject({ code: "offline" });
+      expect(t.probe).not.toHaveBeenCalled();
+    });
+
+    it("a probe that never answers times out as unreachable", async () => {
+      const t = probing(() => new Promise<boolean>(() => {}));
+      const out = await guardRelay(async () => fail("unreachable"), t.o)(call());
+      expect(out).toMatchObject({ code: "relay_unreachable" });
+    });
+
+    it("a caller's abort during the probe is respected: the op keeps its outcome and the job isn't stopped", async () => {
+      let probeSignal: AbortSignal | undefined;
+      const t = probing((signal) => new Promise<boolean>(() => { probeSignal = signal; }));
+      const ac = new AbortController();
+      let n = 0;
+      const answers = [fail("unreachable"), ok];
+      const guarded = guardRelay(async () => answers[n++], t.o);
+      const out = guarded({ ...call(), signal: ac.signal });
+      await new Promise((r) => setTimeout(r, 5));
+      ac.abort();
+      expect(await out).toMatchObject({ ok: false, code: "unreachable" });
+      expect(probeSignal?.aborted).toBe(true);
+      expect(await guarded(call())).toEqual(ok);
+    });
+
+    it("probes once for ops failing together, not once per op", async () => {
+      const t = probing(async () => true);
+      const p = parked();
+      const guarded = guardRelay(p.run, t.o);
+      const a = guarded(call());
+      const b = guarded(call());
+      await Promise.resolve();
+      p.pending[0].resolve(fail("unreachable"));
+      p.pending[1].resolve(fail("unreachable"));
+      expect(await a).toMatchObject({ code: "relay_refused" });
+      expect(await b).toMatchObject({ code: "relay_refused" });
+      expect(t.probe).toHaveBeenCalledTimes(1);
+    });
+
+    it("once an op reached the relay nothing is probed and the failure stays ordinary", async () => {
+      const t = probing(async () => true);
+      const answers = [ok, fail("unreachable")];
+      let i = 0;
+      const guarded = guardRelay(async () => answers[i++], t.o);
+      await guarded(call());
+      expect(await guarded(call())).toMatchObject({ code: "unreachable", retryable: true });
+      expect(t.probe).not.toHaveBeenCalled();
+    });
   });
 });

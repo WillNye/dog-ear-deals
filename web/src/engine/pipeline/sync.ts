@@ -72,7 +72,7 @@ export async function runSync(env: SyncEnv): Promise<SyncResult> {
     return o;
   };
 
-  const guarded = guardRelay(env.schedule(env.runOp), { online: env.online ?? (() => true) });
+  const guarded = guardRelay(env.schedule(env.runOp), { online: env.online ?? (() => true), probe: env.probeRelay });
   const ctx: RunContext = {
     db, runOp: ledger.counting(tally(tokenSaveWarnings(guarded, ledger))), now, signal: job.signal, settings: db.settings.get(),
     progress: tracker, ledger, state: newRunState(job.id, []), persist: () => {}, runId: null,

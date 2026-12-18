@@ -29,6 +29,8 @@ const linksToStores = (w: RunWarning) => SIGN_IN_CODES.has(w.code) || w.code ===
 // something we never say in the UI. Then, or when there is none, our own words for the code stand in.
 const BANNED = /\b(proxy|token|opfs|wasm|libby)\b/i;
 export const NETWORK_TEXT = "We couldn’t reach the stores. Check your connection, then try again.";
+const REFUSED_TEXT =
+  "The relay is turning requests away right now, usually because it reached its monthly budget or saw too many requests in a short time. Try again later.";
 const VERIFICATION_TEXT =
   "The quick browser check didn’t finish, so no store was checked. Try again, and if a content blocker is on, let the check through.";
 
@@ -79,6 +81,8 @@ export function warningText(w: RunWarning, who: string): string {
       return "Checks are paused for now. Your list is saved.";
     case "network":
       return NETWORK_TEXT;
+    case "relay_refused":
+      return REFUSED_TEXT;
     case "verification_failed":
       return VERIFICATION_TEXT;
     case "token_save_failed":
@@ -96,6 +100,7 @@ const RUN_ERRORS: Record<string, string> = {
   network: NETWORK_TEXT,
   offline: NETWORK_TEXT,
   relay_unreachable: NETWORK_TEXT,
+  relay_refused: REFUSED_TEXT,
   paused: "Checks are paused for now. Your list is saved.",
   disabled: "Checks are paused for now. Your list is saved.",
   interrupted: "Stopped when the page closed.",

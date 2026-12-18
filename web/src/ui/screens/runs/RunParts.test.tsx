@@ -53,12 +53,19 @@ describe("run wording", () => {
     expect(screen.getByRole("link", { name: "Reconnect Amazon" })).toBeTruthy();
   });
 
+  it("words a refused relay as a pause, not a connection problem, as a run error and as a warning", () => {
+    const w = { code: "relay_refused", message: "x", retailer: null, at: 0 };
+    expect(warningText(w, "Check")).toBe("The relay is turning requests away right now, usually because it reached its monthly budget or saw too many requests in a short time. Try again later.");
+    expect(runErrorText("relay_refused")).not.toMatch(/connection/);
+  });
+
   it.each([
     ["nothing_priced", "No store could be checked this time. Deals from your last complete check are still here."],
     ["disabled", "Checks are paused for now. Your list is saved."],
     ["session_invalid", "We couldn’t keep a safe connection to the stores. Reload the page, then try again."],
     ["pipeline_error", "Something went wrong partway through. Deals from your last complete check are still here."],
     ["interrupted", "Stopped when the page closed."],
+    ["relay_refused", "The relay is turning requests away right now, usually because it reached its monthly budget or saw too many requests in a short time. Try again later."],
     ["verification_failed", "The quick browser check didn’t finish, so no store was checked. Try again, and if a content blocker is on, let the check through."],
   ])("words the run error %s", (code, text) => {
     expect(runErrorText(code)).toBe(text);

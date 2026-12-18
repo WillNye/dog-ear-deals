@@ -37,17 +37,20 @@ export interface CheckEnv {
   epoch?: number;
   /** Whether the browser says it has a network, read when the relay can't be reached (relay.ts). Default: true. */
   online?(): boolean;
+  /** Whether the relay answers at all (any HTTP status), asked once when an op can't reach it. Default: it doesn't. */
+  probeRelay?(signal: AbortSignal): Promise<boolean>;
 }
 
 /**
  * A job error that ends a check or sync at once (an op's throwIfFatal): the kill switch, a session that can't be
  * renewed, a relay that can't be reached, or Turnstile failing twice. Warned for the job's own screens: `paused` for
- * the kill switch, `network` when the relay can't be reached, `verification_failed` for Turnstile.
+ * the kill switch, `network` when the relay can't be reached, `relay_refused` when it turned the requests away, `verification_failed` for Turnstile.
  */
 export function jobStopped(e: unknown, ledger: RunLedger): FatalCode | null {
   if (!(e instanceof EngineError) || !isFatal(e.code)) return null;
   if (e.code === "disabled") ledger.warn("paused", WARNING_TEXT.paused(), null);
   if (e.code === "relay_unreachable" || e.code === "offline") ledger.warn("network", WARNING_TEXT.network(), null);
+  if (e.code === "relay_refused") ledger.warn("relay_refused", WARNING_TEXT.relay_refused(), null);
   if (e.code === "verification_failed") ledger.warn("verification_failed", WARNING_TEXT.verification_failed(), null);
   return e.code;
 }
@@ -88,7 +91,7 @@ const NO_EVENTS: EventSink = { emit: () => {}, data: () => {} };
  *
  * - The signal aborting → `cancelled`, with error "interrupted" when that was the reason; no observations are written
  *   (decision 7).
- * - EngineError `disabled` / `session_invalid` / `relay_unreachable` / `offline` / `verification_failed` → `failed`
+ * - EngineError `disabled` / `session_invalid` / `relay_unreachable` / `relay_refused` / `offline` / `verification_failed` → `failed`
  *   with that error.
  * - The data replaced since the job started (Delete all, restore) → `cancelled`, with nothing written.
  * - Anything else → `failed` with "pipeline_error", logged as `{ op, code }` only.
@@ -107,7 +110,7 @@ export async function runCheck(env: CheckEnv, o: { runId: number; state: RunStat
   let deals: DealCard[] = [];
   const summary = (): RunSummary => ledger.summary({ durationMs: now() - o.startedAt, tbrCount, dealsFound: deals.length });
   const resume = createResumeStore({ db, runId: o.runId, state: () => state, summary, now, saveMs: env.resumeSaveMs });
-  const guarded = guardRelay(env.schedule(env.runOp), { online: env.online ?? (() => true) });
+  const guarded = guardRelay(env.schedule(env.runOp), { online: env.online ?? (() => true), probe: env.probeRelay });
   const runOp = alive(tokenSaveWarnings(guarded, ledger), () => resume.touch());
   const ctx: RunContext = {
     db, runOp: ledger.counting(runOp), now, signal: job.signal, settings, progress: tracker, ledger,

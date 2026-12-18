@@ -8,7 +8,7 @@
 export type EngineErrorCode =
   | "not_ready" | "busy" | "invalid_criteria" | "not_found" | "unavailable" | "disabled" | "session_invalid"
   | "not_backup" | "newer_version" | "corrupt" | "interrupted" | "pipeline_error" | "key_destroy_failed" | "delete_failed"
-  | "restore_failed" | "worker_failed";
+  | "restore_failed" | "worker_failed" | "relay_unreachable" | "relay_refused" | "offline" | "verification_failed";
 
 const CODED = /^([a-z][a-z0-9_]*)(?::\s*([\s\S]*))?$/;
 
