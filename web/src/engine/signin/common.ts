@@ -14,6 +14,7 @@ export const SIGN_IN_MESSAGE: Readonly<Record<SignInError, string>> = {
   timeout: "The code expired before it was used. Get a new code.",
   unavailable: "The store didn't answer. Try again in a minute.",
   disabled: "Checks are paused right now, so connecting is paused too.",
+  verification_failed: "The quick browser check didn't finish, so nothing was sent. Try again, and if a content blocker is on, let the check through.",
   cancelled: "Sign-in cancelled.",
 };
 
@@ -26,6 +27,8 @@ export function signInError(code: OpErrorCode, flow: "amazon" | "password" | "ko
       return flow === "amazon" ? "wrong_url" : flow === "kobo" ? "unavailable" : "bad_credentials";
     case "disabled":
       return "disabled";
+    case "challenge_failed":
+      return "verification_failed";
     default:
       return "unavailable";
   }

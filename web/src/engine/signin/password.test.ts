@@ -52,6 +52,8 @@ describe("password sign-in", () => {
     expect(signInError("bad_request", "password")).toBe("bad_credentials");
     expect(signInError("bad_request", "kobo")).toBe("unavailable");
     expect(signInError("throttled", "amazon")).toBe("unavailable");
+    expect(signInError("challenge_failed", "kobo")).toBe("verification_failed");
+    expect(signInError("challenge_failed", "password")).toBe("verification_failed");
     expect(signInError("aborted", "password")).toBe("unavailable");
   });
 

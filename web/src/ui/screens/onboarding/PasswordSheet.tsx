@@ -209,6 +209,8 @@ export function signInFailure(name: string, error: string): string {
       return `${name} took too long to answer. Try again.`;
     case "disabled":
       return "Sign-in is paused for now. Try again later.";
+    case "verification_failed":
+      return "The quick browser check didn’t finish. Try again, and if a content blocker is on, let the check through.";
     case "expired":
       return "That sign-in timed out. Start again; it takes about a minute.";
     default:

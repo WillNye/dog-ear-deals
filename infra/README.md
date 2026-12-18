@@ -63,9 +63,14 @@ Each stack (and bootstrap) commits a `.terraform.lock.hcl` with hashes for `linu
 
 ### `stacks/turnstile`
 
-Cloudflare Turnstile widget `dog-ear-deals` (managed mode; domains `willnye.github.io` and `localhost`) plus two SSM
+Cloudflare Turnstile widget `dog-ear-deals` (invisible mode; domains `willnye.github.io` and `localhost`) plus two SSM
 parameters: `/dogear/prod/turnstile-sitekey` (String) and `/dogear/prod/turnstile-secret` (SecureString). Needs
 `-var cloudflare_account_id=...` and the Turnstile-scoped API token in `CLOUDFLARE_API_TOKEN`.
+
+Invisible mode means Cloudflare never asks a visitor to click: it verifies silently or not at all. The trade-off is that
+the widget can't fall back to a click, so a visitor Cloudflare can't verify silently (some content blockers, unusual
+networks) gets an error instead of a challenge. The app says so in plain words ("The quick browser check didn't
+finish...") and the person can retry.
 
 The widget secret is stored in this stack's state (the private, encrypted state bucket) as well as in SSM.
 
