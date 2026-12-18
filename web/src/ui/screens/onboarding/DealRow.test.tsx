@@ -36,6 +36,14 @@ const show = (d: DealCard, region: "us" | "uk" = "us") =>
   ).container;
 
 describe("setup's deal row renders a deal as Deals does", () => {
+  it("links only to the store's own https pages", () => {
+    expect(show(deal({})).querySelector('a[href="https://libro.fm/x"]')).not.toBeNull();
+    for (const productUrl of ["javascript:alert(1)", "http://libro.fm/x", "https://libro.fm.evil.example/x"]) {
+      const best = { observation: { retailer: "librofm", productUrl } } as unknown as Partial<DealCard["best"]>;
+      expect(show(deal(best)).querySelector("a")).toBeNull();
+    }
+  });
+
   it("shows no struck price or discount when the store gave no list price", () => {
     const el = show(deal({ list: usd(0), discountPct: 0 }));
     expect(el.querySelector("s")).toBeNull();
