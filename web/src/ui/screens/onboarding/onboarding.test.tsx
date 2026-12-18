@@ -491,7 +491,7 @@ describe("connect", () => {
     }
   });
 
-  it("offers a new Kobo code once the old one expires", async () => {
+  it("offers a new Kobo sign-in link once the old one expires", async () => {
     const koboBegin = vi.fn(async () => ({ ok: true as const, code: "AB12CD", activationUrl: "https://www.kobo.com/activate", expiresAt: Date.now() - 1 }));
     const engine = fakeEngine({
       listConnections: async () => [conn("kobo")],
@@ -500,20 +500,25 @@ describe("connect", () => {
     });
     renderAt("/setup/connect?connect=kobo", { engine });
     // The sheet's clock ticks once a second, so "expired" can take up to a second to show.
-    expect(await screen.findByText("That code expired before Kobo heard back.", {}, SLOW)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Get a new code" }));
+    expect(await screen.findByText("That sign-in link expired before Kobo heard back.", {}, SLOW)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Get a new link" }));
     await waitFor(() => expect(koboBegin).toHaveBeenCalledTimes(2));
   });
 
-  it("shows a live Kobo code with its countdown", async () => {
+  it("offers one Kobo sign-in button that opens Kobo in a new tab, then waits", async () => {
     const engine = fakeEngine({
       listConnections: async () => [conn("kobo")],
-      koboBegin: async () => ({ ok: true as const, code: "AB12CD", activationUrl: "https://www.kobo.com/activate", expiresAt: Date.now() + 9 * 60_000 }),
+      koboBegin: async () => ({ ok: true as const, code: "AB12CD", activationUrl: "https://auth.kobobooks.com/ActivateOnWeb/Start?code=AB12CD", expiresAt: Date.now() + 9 * 60_000 }),
       getSettings: async () => settings({ trackedRetailers: ["kobo_ebook"] }),
     });
     renderAt("/setup/connect?connect=kobo", { engine });
-    expect(await screen.findByText("Your code: A B 1 2 C D")).toBeTruthy();
-    expect(screen.getByText(/Expires in/)).toBeTruthy();
+    const link = await screen.findByRole("link", { name: /Sign in to Kobo/ });
+    expect(link.getAttribute("href")).toBe("https://auth.kobobooks.com/ActivateOnWeb/Start?code=AB12CD");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(screen.queryByText(/AB12CD|Expires in|Copy code/)).toBeNull();
+    expect(screen.queryByText("Waiting for Kobo…")).toBeNull();
+    fireEvent.click(link);
     expect(screen.getByText("Waiting for Kobo…")).toBeTruthy();
   });
 });

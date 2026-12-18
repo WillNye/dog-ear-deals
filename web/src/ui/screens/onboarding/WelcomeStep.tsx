@@ -3,7 +3,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { REGION_CURRENCY, defaultCriteria } from "../../../core";
+import { REGION_CURRENCY, REGION_LABEL, defaultCriteria } from "../../../core";
 import type { CurrencyCode, RegionCode } from "../../../engine/api";
 import {
   Badge, BookCard, Button, Card, Cover, FormatChip, LinkButton, Stamp, Wordmark, cx, formatMoney, listJoin,
@@ -451,6 +451,27 @@ function Memberships() {
 }
 
 // ---- regions ----------------------------------------------------------------------------------------------------------
+/**
+ * The region cards: stores that share a currency and the same set of supported stores (the euro stores) share a card,
+ * named after the stores' countries ("Europe: France, Germany, Italy and Spain"), so the page doesn't repeat itself.
+ */
+export function regionGroups(): { codes: RegionCode[]; label: string; currency: CurrencyCode; stores: string[] }[] {
+  const groups = new Map<string, { codes: RegionCode[]; currency: CurrencyCode; stores: string[] }>();
+  for (const o of REGION_OPTIONS) {
+    const currency = REGION_CURRENCY[o.code];
+    const stores = STORE_ORDER.filter((s) => storeAvailable(s, o.code)).map((s) => STORE_LABEL[s]);
+    const key = `${currency}|${stores.join(",")}`;
+    const g = groups.get(key);
+    if (g) g.codes.push(o.code);
+    else groups.set(key, { codes: [o.code], currency, stores });
+  }
+  const label = (codes: RegionCode[]) => {
+    if (codes.length === 1) return REGION_OPTIONS.find((o) => o.code === codes[0])?.label ?? REGION_LABEL[codes[0]];
+    return `Europe: ${listJoin(codes.map((c) => REGION_LABEL[c]))}`;
+  };
+  return [...groups.values()].map((g) => ({ ...g, label: label(g.codes) }));
+}
+
 function Regions() {
   return (
     <section className={styles.section} aria-labelledby="landing-regions">
@@ -459,19 +480,15 @@ function Regions() {
         during setup and can change it in Settings.
       </SectionHead>
       <ul className={styles.regions}>
-        {REGION_OPTIONS.map((o) => {
-          const currency = REGION_CURRENCY[o.code];
-          const stores = STORE_ORDER.filter((s) => storeAvailable(s, o.code)).map((s) => STORE_LABEL[s]);
-          return (
-            <li key={o.code}>
-              <b>{o.label}</b>
-              <span className={styles.cur}>
-                {currencySymbol(currency, o.code)} {currency}
-              </span>
-              <p>{listJoin(stores)}</p>
-            </li>
-          );
-        })}
+        {regionGroups().map((g) => (
+          <li key={g.codes.join("-")}>
+            <b>{g.label}</b>
+            <span className={styles.cur}>
+              {currencySymbol(g.currency, g.codes[0])} {g.currency}
+            </span>
+            <p>{listJoin(g.stores)}</p>
+          </li>
+        ))}
       </ul>
     </section>
   );

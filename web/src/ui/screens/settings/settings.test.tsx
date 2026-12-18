@@ -261,12 +261,12 @@ describe("Stores & connections", () => {
     await waitFor(() => expect(within(screen.getByRole("region", { name: "Libro.fm" })).getByText("Connected")).toBeTruthy());
   });
 
-  it("reconnects Kobo with a code and finishes when Kobo confirms", async () => {
+  it("reconnects Kobo with a sign-in link and finishes when Kobo confirms", async () => {
     renderAt("/settings/stores");
     const kobo = await screen.findByRole("region", { name: "Kobo" });
     fireEvent.click(within(kobo).getByRole("button", { name: "Reconnect" }));
     const dialog = await screen.findByRole("dialog", { name: "Connect Kobo" });
-    expect(await within(dialog).findByText(/^Your code:/)).toBeTruthy();
+    fireEvent.click(await within(dialog).findByRole("link", { name: /Sign in to Kobo/ }));
     expect(within(dialog).getByText("Waiting for Kobo…")).toBeTruthy();
     // The sample engine confirms the code by itself after a few (sped-up) seconds.
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 4000 });
