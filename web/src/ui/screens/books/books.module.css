@@ -431,6 +431,20 @@
   font-weight: 700;
 }
 
+/* A card's footer: the deal's "where" on the left, the track / mute control at the end. */
+.footRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+
+.footRow > .where,
+.footRow > .noDeal {
+  margin-right: auto;
+}
+
 .noDeal {
   font: 500 12px/1.35 var(--ui);
   color: var(--faint);

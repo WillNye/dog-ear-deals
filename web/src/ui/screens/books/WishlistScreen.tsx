@@ -1,9 +1,9 @@
-import { ArrowUpDown, BellOff, Eye, Plus } from "lucide-react";
+import { ArrowUpDown, Bell, BellOff, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { RETAILER_LABEL, RETAILER_PROVIDER } from "../../../core";
 import type {
-  ExportView, JobSnapshot, LibraryExportKind, OriginView, RegionCode, RetailerReadiness, SyncStatus, TbrTotals,
+  BookKey, ExportView, JobSnapshot, LibraryExportKind, OriginView, RegionCode, RetailerReadiness, SyncStatus, TbrTotals,
   WishlistOrigin, WishlistQuery, WishlistRow,
 } from "../../../engine/api";
 import {
@@ -37,6 +37,8 @@ const FORMATS = [
   { value: "audiobook", label: "Audiobook" },
   { value: "ebook", label: "Ebook" },
 ];
+
+const NO_PENDING: ReadonlyMap<string, boolean> = new Map();
 
 const LIST_TOPICS = ["wishlist", "tbr", "settings"] as const;
 const META_TOPICS = ["wishlist", "tbr", "settings", "exports", "connections", "library"] as const;
@@ -159,27 +161,70 @@ export function WishlistScreen() {
     [engine, q, format, origin, show, sort],
   );
 
+  // Optimistic mute state, by book (a mute covers every format). Dropped once the list has been read again.
+  const [pendingAt, setPending] = useState<{ rev: number; map: ReadonlyMap<string, boolean> }>({ rev: 0, map: new Map() });
+  const pending = pendingAt.rev === listRevision ? pendingAt.map : NO_PENDING;
+  const muteKey = (r: BookKey) => JSON.stringify([r.title, r.authors]);
+
   const setMuted = useCallback(
-    (row: WishlistRow, muted: boolean) => {
-      void ask(() => engine.setMuted({ title: row.title, authors: row.authors }, muted)).catch(() =>
-        toast.show({ message: `We couldn’t ${muted ? "mute" : "unmute"} that book. Try again in a moment.`, tone: "warn" }),
+    function setMuted(row: WishlistRow, muted: boolean, undo = true) {
+      const key = muteKey(row);
+      const mark = (v: boolean | null) =>
+        setPending((p) => {
+          const next = new Map(p.rev === listRevision ? p.map : NO_PENDING);
+          if (v === null) next.delete(key);
+          else next.set(key, v);
+          return { rev: listRevision, map: next };
+        });
+      mark(muted);
+      ask(() => engine.setMuted({ title: row.title, authors: row.authors }, muted)).then(
+        () => {
+          if (undo) {
+            toast.show({
+              message: muted ? `Stopped tracking deals for “${row.title}”.` : `Tracking deals for “${row.title}” again.`,
+              action: { label: "Undo", onAction: () => setMuted(row, !muted, false) },
+            });
+          }
+        },
+        () => {
+          mark(null);
+          toast.show({ message: `We couldn’t ${muted ? "mute" : "unmute"} that book. Try again in a moment.`, tone: "warn" });
+        },
       );
     },
-    [engine, toast],
+    [engine, toast, listRevision],
   );
 
   const renderItem = useCallback(
-    (row: WishlistRow, mode: RenderMode) => {
+    (source: WishlistRow, mode: RenderMode) => {
+      const override = pending.get(muteKey(source));
+      const row = override === undefined ? source : { ...source, muted: override };
       const deal = row.bestDeal;
-      const unmute = (
-        <Button size="sm" variant="secondary" icon={<Eye aria-hidden="true" />} onClick={() => setMuted(row, false)}>
-          Unmute
+      const toggle = row.muted ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          icon={<Bell aria-hidden="true" />}
+          aria-label={`Track deals for ${row.title}`}
+          onClick={() => setMuted(row, false)}
+        >
+          Track deals
+        </Button>
+      ) : (
+        <Button
+          size="sm"
+          variant="ghost"
+          iconOnly
+          aria-label={`Stop tracking deals for ${row.title}`}
+          title="Stop tracking deals"
+          onClick={() => setMuted(row, true)}
+        >
+          <Bell aria-hidden="true" />
         </Button>
       );
-      let footer;
-      if (row.muted) footer = unmute;
-      else if (mode !== "card") {
-        footer = deal ? (
+      let where = null;
+      if (!row.muted) {
+        where = deal ? (
           <span className={styles.where}>
             on <b>{RETAILER_LABEL[deal.retailer]}</b>
           </span>
@@ -187,6 +232,12 @@ export function WishlistScreen() {
           <span className={styles.noDeal}>No deal yet</span>
         );
       }
+      const footer = (
+        <div className={styles.footRow}>
+          {where}
+          {toggle}
+        </div>
+      );
       return (
         <BookCard
           mode={mode}
@@ -220,7 +271,7 @@ export function WishlistScreen() {
         />
       );
     },
-    [exportKinds, region, setMuted],
+    [exportKinds, region, setMuted, pending],
   );
 
   const filtered = !!(q || format || origin);

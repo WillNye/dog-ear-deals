@@ -56,22 +56,51 @@ describe("WishlistScreen", () => {
     expect(screen.getByRole("button", { name: `Source: ${first.displayName}` })).toBeTruthy();
   });
 
-  it("lists muted books, and Unmute takes the book off the muted list", async () => {
+  it("lists muted books, and Track deals takes the book off the muted list", async () => {
     const engine = sampleEngine();
     renderScreen(<WishlistScreen />, engine, "/wishlist?show=muted");
     const list = await screen.findByRole("list", { name: "Wishlist" });
     await waitFor(() => expect(within(list).getAllByRole("article")).toHaveLength(3));
-    fireEvent.click(within(list).getAllByRole("button", { name: "Unmute" })[0]);
+    fireEvent.click(within(list).getAllByRole("button", { name: /^Track deals for / })[0]!);
     await waitFor(() => expect(within(screen.getByRole("list", { name: "Wishlist" })).getAllByRole("article")).toHaveLength(2));
     expect((await engine.tbrTotals()).muted).toBe(2);
   });
 
-  it("says so when Unmute doesn't save", async () => {
+  it("mutes from the card, shows it at once, and Undo puts it back", async () => {
+    const engine = sampleEngine();
+    const spy = vi.spyOn(engine, "setMuted");
+    renderScreen(<WishlistScreen />, engine, "/wishlist");
+    const list = await screen.findByRole("list", { name: "Wishlist" });
+    const stop = (await within(list).findAllByRole("button", { name: /^Stop tracking deals for / }))[0]!;
+    const title = stop.getAttribute("aria-label")!.replace("Stop tracking deals for ", "");
+    fireEvent.click(stop);
+    // Optimistic: the card flips to its muted state and offers the way back.
+    expect(await within(list).findByRole("button", { name: `Track deals for ${title}` })).toBeTruthy();
+    expect(spy).toHaveBeenCalledWith(expect.objectContaining({ title }), true);
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(spy).toHaveBeenLastCalledWith(expect.objectContaining({ title }), false));
+    expect(await within(screen.getByRole("list", { name: "Wishlist" })).findByRole("button", { name: `Stop tracking deals for ${title}` })).toBeTruthy();
+  });
+
+  it("says so, and reverts, when muting doesn't save", async () => {
+    const engine = sampleEngine();
+    vi.spyOn(engine, "setMuted").mockRejectedValue(new Error("db"));
+    renderScreen(<WishlistScreen />, engine, "/wishlist");
+    const list = await screen.findByRole("list", { name: "Wishlist" });
+    const stop = (await within(list).findAllByRole("button", { name: /^Stop tracking deals for / }))[0]!;
+    const title = stop.getAttribute("aria-label")!.replace("Stop tracking deals for ", "");
+    fireEvent.click(stop);
+    expect(await screen.findByText("We couldn’t mute that book. Try again in a moment.")).toBeTruthy();
+    expect(within(list).queryByRole("button", { name: `Track deals for ${title}` })).toBeNull();
+    expect(within(list).getByRole("button", { name: `Stop tracking deals for ${title}` })).toBeTruthy();
+  });
+
+  it("says so when Track deals doesn't save", async () => {
     const engine = sampleEngine();
     vi.spyOn(engine, "setMuted").mockRejectedValue(new Error("db"));
     renderScreen(<WishlistScreen />, engine, "/wishlist?show=muted");
     const list = await screen.findByRole("list", { name: "Wishlist" });
-    fireEvent.click((await within(list).findAllByRole("button", { name: "Unmute" }))[0]);
+    fireEvent.click((await within(list).findAllByRole("button", { name: /^Track deals for / }))[0]!);
     expect(await screen.findByText("We couldn’t unmute that book. Try again in a moment.")).toBeTruthy();
   });
 
