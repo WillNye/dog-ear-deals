@@ -16,8 +16,10 @@ from dogear_proxy.schemas import KoboTokens
 
 SESSION = {"x-dogear-session": GOOD_SESSION}
 HTML = (Path(__file__).parent.parent / "fixtures/kobo/activate.html").read_text()
+LEGACY_HTML = (Path(__file__).parent.parent / "fixtures/kobo/activate_legacy.html").read_text()
 ACTIVATE = "https://auth.kobobooks.com/ActivateOnWeb"
-POLL = "https://auth.kobobooks.com/ActivateOnWeb/CheckStatus?opId=FAKE-OP&sig=fakesig"
+LEGACY_POLL = "https://auth.kobobooks.com/ActivateOnWeb/CheckStatus?opId=FAKE-OP&sig=fakesig"
+POLL = "https://auth.kobobooks.com/us/en/activateonweb/poll?workflowId=00000000-0000-4000-8000-000000000000"
 DEVICE = "0123456789abcdef" * 4
 SERIAL = "fedcba9876543210" * 2
 POLL_ARGS = {"pollUrl": POLL, "deviceId": DEVICE, "serialNumber": SERIAL}
@@ -43,7 +45,7 @@ async def test_activate_start_parses_page_and_generates_identity() -> None:
     lines = ndjson(resp)
     assert [line["type"] for line in lines] == ["item", "done"]
     data = lines[0]["data"]
-    assert data["pollUrl"] == "https://auth.kobobooks.com/ActivateOnWeb/CheckStatus?opId=FAKE-OP&sig=fakesig"
+    assert data["pollUrl"] == POLL
     assert data["activationUrl"] == "https://auth.kobobooks.example/activate?x=1&code=123456"
     assert data["code"] == "123456"
     assert re.fullmatch(r"[0-9a-f]{64}", data["deviceId"])
@@ -160,6 +162,7 @@ async def test_device_auth_non_bearer_is_upstream_error() -> None:
     "poll_url",
     [
         "https://evil.example/ActivateOnWeb/CheckStatus",
+        "https://evil.example/us/en/activateonweb/poll?workflowId=abc",
         "http://auth.kobobooks.com/x",
         "https://auth.kobobooks.com.evil.example/x",
         "https://auth.kobobooks.com@evil.example/x",
@@ -180,8 +183,50 @@ async def test_poll_url_must_be_on_kobo(poll_url: str) -> None:
     assert "evil" not in resp.text
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        POLL,
+        "https://auth.kobobooks.com/gb/en-gb/activateonweb/poll?workflowId=abc-123",
+        "https://AUTH.kobobooks.com/US/EN/ActivateOnWeb/Poll?workflowId=abc",
+        "https://auth.kobobooks.com:443/us/en/activateonweb/poll?workflowId=abc",
+    ],
+)
+def test_is_allowed_poll_url_accepts_the_locale_path(url: str) -> None:
+    assert is_allowed_poll_url(url)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://evil.example/us/en/activateonweb/poll?workflowId=abc",
+        "https://auth.kobobooks.com.evil.example/us/en/activateonweb/poll?workflowId=abc",
+        "https://storeapi.kobo.com/us/en/activateonweb/poll?workflowId=abc",
+        "http://auth.kobobooks.com/us/en/activateonweb/poll?workflowId=abc",
+        "https://auth.kobobooks.com/us/en/activateonweb/start?workflowId=abc",
+        "https://auth.kobobooks.com/us/en/activateonweb/poll/extra?workflowId=abc",
+        "https://auth.kobobooks.com/us/en/activateonweb/poll/../../v1/auth/device?workflowId=abc",
+        "https://auth.kobobooks.com/us/en/extra/activateonweb/poll?workflowId=abc",
+        "https://auth.kobobooks.com/usa/en/activateonweb/poll?workflowId=abc",
+        "https://auth.kobobooks.com/us/e/activateonweb/poll?workflowId=abc",
+        "https://auth.kobobooks.com/us/en/activateonweb/poll;x=1?workflowId=abc",
+        "https://auth.kobobooks.com/us/en/activateonweb/poll",
+        "https://auth.kobobooks.com/us/en/activateonweb/poll?workflowId=",
+        "https://auth.kobobooks.com/us/en/activateonweb/poll?workflowId=abc&x=1",
+        "https://auth.kobobooks.com/us/en/activateonweb/poll?other=abc",
+        "https://auth.kobobooks.com/us/en/activateonweb/poll?workflowId=abc#frag",
+        "https://user:pw@auth.kobobooks.com/us/en/activateonweb/poll?workflowId=abc",
+        "https://user@auth.kobobooks.com/us/en/activateonweb/poll?workflowId=abc",
+        "https://auth.kobobooks.com:8443/us/en/activateonweb/poll?workflowId=abc",
+        "https://auth.kobobooks.com:80/us/en/activateonweb/poll?workflowId=abc",
+    ],
+)
+def test_is_allowed_poll_url_rejects_lookalikes(url: str) -> None:
+    assert not is_allowed_poll_url(url)
+
+
 def test_is_allowed_poll_url() -> None:
-    assert is_allowed_poll_url(POLL)
+    assert is_allowed_poll_url(LEGACY_POLL)
     assert is_allowed_poll_url("https://auth.kobobooks.com/ActivateOnWeb/CheckStatus")
     assert not is_allowed_poll_url("https://auth.kobobooks.com:99999/x")
     # The poll POST goes only to the activation status path: never another Kobo endpoint.
@@ -192,8 +237,18 @@ def test_is_allowed_poll_url() -> None:
 
 
 @respx.mock
+async def test_activate_start_still_reads_the_legacy_page() -> None:
+    respx.get(ACTIVATE).respond(200, text=LEGACY_HTML)
+    async with app_client() as client:
+        resp = await client.post("/v1/op", json=op_body("kobo.activateStart", args={}), headers=SESSION)
+    data = ndjson(resp)[0]["data"]
+    assert data["pollUrl"] == LEGACY_POLL
+    assert data["code"] == "123456"
+
+
+@respx.mock
 async def test_activate_start_with_an_unexpected_poll_endpoint_is_a_changed_page() -> None:
-    respx.get(ACTIVATE).respond(200, text=HTML.replace("/ActivateOnWeb/CheckStatus?", "/Elsewhere?"))
+    respx.get(ACTIVATE).respond(200, text=HTML.replace("/us/en/activateonweb/poll?", "/us/en/activateonweb/start?"))
     async with app_client() as client:
         resp = await client.post("/v1/op", json=op_body("kobo.activateStart", args={}), headers=SESSION)
     line = ndjson(resp)[0]
