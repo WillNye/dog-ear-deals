@@ -25,7 +25,7 @@ export interface PasswordSheetProps {
   onOpenChange: (open: boolean) => void;
   onConnected: () => void;
   onLater: () => void;
-  /** Chirp: the user picked its wishlist on step 2. */
+  /** Chirp: mention that signing in brings in its wishlist (a connected store's wishlist is always synced). */
   chirpWishlist?: boolean;
 }
 
@@ -209,6 +209,8 @@ export function signInFailure(name: string, error: string): string {
       return `${name} took too long to answer. Try again.`;
     case "disabled":
       return "Sign-in is paused for now. Try again later.";
+    case "verification_failed":
+      return "The quick browser check didn’t finish. Try again, and if a content blocker is on, let the check through.";
     case "expired":
       return "That sign-in timed out. Start again; it takes about a minute.";
     default:

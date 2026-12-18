@@ -3,17 +3,17 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button, Cover, Wordmark, cx, useIsDesktop } from "../../components";
 import { STEP_RAIL, TOTAL_STEPS } from "./flow";
-import { useSetup } from "./hooks";
+import { BOOKS, type LandingBook } from "./landingBooks";
 import styles from "./Onboarding.module.css";
 
 export interface FrameProps {
-  /** 1–6: shows the progress; omit on screens outside the stepper (first check). */
+  /** 1–5: shows the progress; omit on screens outside the stepper (first check). */
   step?: number;
-  /** Where Back goes. Null shows the brand instead (welcome). */
+  /** Where Back goes. Null shows the brand instead. */
   back?: string | null;
-  /** Replaces "Set up later" at the top right. */
+  /** Shown at the top right (the first check's "Check finished" chip). */
   topRight?: ReactNode;
-  /** Shown above the heading (the welcome hero). */
+  /** Shown above the heading. */
   before?: ReactNode;
   /** The page heading (h1). */
   title: ReactNode;
@@ -27,8 +27,6 @@ export interface FrameProps {
   note?: ReactNode;
   /** Content pinned above the actions (the trust strip). */
   pinned?: ReactNode;
-  /** Desktop top bar extra (the region chip). */
-  navExtra?: ReactNode;
   /** Centre the heading (import success). */
   center?: boolean;
   /**
@@ -39,9 +37,12 @@ export interface FrameProps {
   className?: string;
 }
 
-/** The full-screen stepper: progress, Back, "Set up later", and the pinned footer. A folded card on desktop. */
+/**
+ * The full-screen stepper: progress, Back and the pinned footer. A folded card on desktop. There is no way to skip
+ * setup: the app is no use without it, and opening the app part-way through resumes setup where it was left.
+ */
 export function Frame({
-  step, back = null, topRight, before, title, lede, children, actions, secondary, note, pinned, navExtra, center, focusKey, className,
+  step, back = null, topRight, before, title, lede, children, actions, secondary, note, pinned, center, focusKey, className,
 }: FrameProps) {
   const desktop = useIsDesktop();
   const navigate = useNavigate();
@@ -51,12 +52,6 @@ export function Frame({
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, [pathname, focusKey, desktop]);
-  const { later } = useSetup();
-  const setUpLater = (
-    <button type="button" className={styles.skip} onClick={() => void later()}>
-      Set up later
-    </button>
-  );
   const backButton = back ? (
     <Button
       variant="line"
@@ -76,10 +71,7 @@ export function Frame({
       <div className={cx(styles.desk, className)}>
         <header className={styles.dnav}>
           <Wordmark size={22} />
-          <div className={styles.dnavSide}>
-            {navExtra}
-            {topRight ?? setUpLater}
-          </div>
+          {topRight && <div className={styles.dnavSide}>{topRight}</div>}
         </header>
         {step !== undefined && <StepRail step={step} />}
         <SideCovers />
@@ -99,10 +91,11 @@ export function Frame({
                   <i />
                   <i />
                 </div>
+                {/* Back on the left, then the note; secondary and primary actions end on the right. */}
                 <div className={styles.dfoot}>
+                  {backButton}
                   <p className={styles.dnote}>{note ?? <DefaultNote />}</p>
                   {secondary && <div className={styles.dsecondary}>{secondary}</div>}
-                  {backButton}
                   {actions}
                 </div>
               </>
@@ -117,7 +110,7 @@ export function Frame({
     <div className={cx(styles.frame, className)}>
       <header className={styles.top}>
         {backButton ?? <Wordmark size={18} />}
-        {topRight ?? setUpLater}
+        {topRight}
       </header>
       {step !== undefined && <Progress step={step} />}
       {before}
@@ -194,15 +187,19 @@ function SideCovers() {
   return (
     <div className={styles.sides} aria-hidden="true">
       <div className={styles.sideL}>
-        <Cover title="Salt & Static" author="J. R. Whitlock" width={96} className={styles.sideA} />
-        <Cover title="Everything We Borrowed" author="Lena Duarte" width={96} className={styles.sideB} />
+        <SideCover book={BOOKS.monteCristo} className={styles.sideA} />
+        <SideCover book={BOOKS.dcc} className={styles.sideB} />
       </div>
       <div className={styles.sideR}>
-        <Cover title="Ninety Days of Rain" author="Sam Kowalski" width={96} className={styles.sideC} />
-        <Cover title="The Quiet Orchard" author="Hana Sato" width={96} className={styles.sideD} />
+        <SideCover book={BOOKS.pride} className={styles.sideC} />
+        <SideCover book={BOOKS.loveHypothesis} className={styles.sideD} />
       </div>
     </div>
   );
+}
+
+function SideCover({ book, className }: { book: LandingBook; className: string }) {
+  return <Cover title={book.title} author={book.author} imageUrl={book.cover} width={96} className={className} />;
 }
 
 /** A heading word in the accent colour ("Where do you keep your <Hl>want-to-read</Hl> list?"). */

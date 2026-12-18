@@ -217,7 +217,7 @@ function Running({
       ? "First deal found! We’re still looking."
       : deals.length
         ? `${deals.length} ${deals.length === 1 ? "deal" : "deals"} found so far`
-        : "Checking your TBR. Keep this screen open, about 3 minutes.",
+        : "Checking your TBR. Keep this screen open until the check finishes.",
   );
 
   if (moment) {
@@ -312,7 +312,7 @@ function Running({
     >
       <p className={styles.keep}>
         <span>
-          <b>Keep this screen open</b> — about 3 minutes
+          <b>Keep this screen open</b> until the check finishes. Progress for each store is below.
         </span>
         <em className={cx(styles.tchip, "tnum")} aria-label={`${elapsed} elapsed`}>
           {elapsed}

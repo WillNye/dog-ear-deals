@@ -94,13 +94,19 @@ describe("share landing", () => {
   });
 
   it("without a remembered start, goes by the setup status", async () => {
-    await make("deferred");
+    await make("finished");
     stubCaches();
     renderApp("/connect/amazon?share=1");
     await waitFor(() => expect(at).toBe("/settings/stores?connect=amazon&share=1"));
     act(() => engine.sample.dispose());
 
     await make("in_progress");
+    renderApp("/connect/amazon?share=1");
+    await waitFor(() => expect(at).toBe("/setup/connect?connect=amazon&share=1"));
+    act(() => engine.sample.dispose());
+
+    // The old "Set up later" resumes setup, so its sign-ins go back to setup too.
+    await make("deferred");
     renderApp("/connect/amazon?share=1");
     await waitFor(() => expect(at).toBe("/setup/connect?connect=amazon&share=1"));
   });

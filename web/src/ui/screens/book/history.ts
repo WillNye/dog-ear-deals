@@ -33,6 +33,9 @@ export interface ChartModel {
   changeCount: number;
 }
 
+/** Fixed per retailer on every book (the mockup's retailer lines); defined per theme in seriesColors.module.css. */
+export const seriesColor = (r: RetailerCode) => `var(--s-${r})`;
+
 const major = (amount: number, currency: CurrencyCode) => amount / 10 ** CURRENCY_DIGITS[currency];
 
 /** The amount a point plots at in `currency` (display, or charged when drawing unconverted prices), or null. */

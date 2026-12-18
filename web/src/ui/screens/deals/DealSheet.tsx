@@ -2,12 +2,12 @@ import { ArrowUpRight, Bell, BellOff, ChevronRight } from "lucide-react";
 import type { BookDetail, DealCard, Offer, RegionCode } from "../../../engine/api";
 import {
   Badge, Button, Cover, cx, DueDateCard, ErrorCard, FormatChip, formatMoney, listKnown, LinkButton, Perforation,
-  priceText, Sheet, shortDate, Skeleton, Stamp, shownDiscount, timeOrDate, type DueDateLine, storeName,
+  priceText, safeRetailerUrl, Sheet, shortDate, Skeleton, Stamp, shownDiscount, timeOrDate, type DueDateLine, storeName,
 } from "../../components";
 import { useEngine } from "../../engine/provider";
 import styles from "./DealSheet.module.css";
 import { foundInRun, type DealRef } from "./format";
-import { Sparkline } from "./Sparkline";
+import { PRICE_LINES_BLOCK_H, PriceLines } from "./PriceLines";
 import { useAsync } from "./useAsync";
 
 const DAY = 86_400_000;
@@ -90,7 +90,7 @@ function RetailerRows({ offers, best, region }: { offers: Offer[]; best: Offer |
         const isBest = o === best;
         const label = storeName(o.observation.retailer);
         const t = priceText(o.price, region);
-        const url = o.observation.productUrl;
+        const url = safeRetailerUrl(o.observation.retailer, o.observation.productUrl);
         return (
           <li key={`${o.observation.retailer}-${o.observation.format}`} className={cx(styles.rrow, isBest && styles.bestRow)}>
             <span className={styles.nm}>
@@ -119,7 +119,7 @@ function RetailerRows({ offers, best, region }: { offers: Offer[]; best: Offer |
 
 /**
  * Deal detail: the price ticket with its due-date card, a perforation, every retailer's current price with the BEST
- * stamp, a 90-day sparkline, and View deal / Mute. A bottom sheet on phone, a centred dialog on desktop.
+ * stamp, a 90-day chart with a line per store, and View deal / Mute. A bottom sheet on phone, a dialog on desktop.
  */
 export function DealSheet({ deal, card, region, rev, now, isNew: cardIsNew, latestRunId, justNow, onClose, onMute, onUnmute, onOpenBook }: DealSheetProps) {
   const engine = useEngine();
@@ -147,10 +147,9 @@ export function DealSheet({ deal, card, region, rev, now, isNew: cardIsNew, late
   const failedBare = failed && !card;
   const lastChecked = offers.length ? Math.max(...offers.map((o) => o.observation.observedAt)) : null;
   const retailer = best ? storeName(best.observation.retailer) : null;
-  const url = best?.observation.productUrl ?? null;
+  const url = best ? safeRetailerUrl(best.observation.retailer, best.observation.productUrl) : null;
 
   const firstLoad = detail.loading && !card;
-  const history = d?.history ?? [];
   const listPrice = best && listKnown(best) && !best.list.unconvertible ? best.list.display : null;
 
   const footer = !gone && !failedBare && (
@@ -192,6 +191,7 @@ export function DealSheet({ deal, card, region, rev, now, isNew: cardIsNew, late
       hideTitle
       footer={footer || undefined}
       className={styles.sheet}
+      bodyClassName={styles.body}
     >
       <div className={styles.top}>
         <Cover title={title} author={authors} imageUrl={imageUrl} width={92} className={styles.cover} />
@@ -264,9 +264,9 @@ export function DealSheet({ deal, card, region, rev, now, isNew: cardIsNew, late
             Price history <em className="typ">Last 90 days</em>
           </h3>
           {d ? (
-            <Sparkline series={history} from={now - 90 * DAY} now={now} region={region} list={listPrice} />
+            <PriceLines detail={d} from={now - 90 * DAY} now={now} region={region} list={listPrice} />
           ) : !failed ? (
-            <Skeleton variant="block" height={96} label="Loading price history" />
+            <Skeleton variant="block" height={PRICE_LINES_BLOCK_H} label="Loading price history" />
           ) : null}
           <Button variant="ghost" size="sm" className={styles.more} onClick={onOpenBook} iconAfter={<ChevronRight aria-hidden="true" />}>
             Book details

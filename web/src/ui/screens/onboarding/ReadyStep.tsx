@@ -5,7 +5,7 @@ import type { EngineApi, ExportView, OriginView, ProviderCode, RunGate, Settings
 import { Button, Cover, Skeleton, cx, formatCount } from "../../components";
 import { useEngine } from "../../engine/provider";
 import { CriteriaSentence } from "./CriteriaSentence";
-import { STORE_LABEL, STORE_RETAILERS, needsConnectStep, storesOf, type StoreId } from "./flow";
+import { STEP_NUMBER, STORE_LABEL, STORE_RETAILERS, needsConnectStep, storesOf, type StoreId } from "./flow";
 import { currencySymbol, regionCurrency, regionName } from "./format";
 import { Frame, Hl } from "./Frame";
 import { useDevice, useEngineQuery } from "./hooks";
@@ -42,7 +42,7 @@ async function loadSummary(e: EngineApi): Promise<Summary> {
   return { tbr: page.totals.tbr, sources, overlap: Math.max(0, sum - page.totals.tbr), covers: page.items };
 }
 
-/** Step 6: "You're set." What we'll watch, where, and the deal criteria, with the first check one tap away. */
+/** Step 5: "You're set." What we'll watch, where, and the deal criteria, with the first check one tap away. */
 export function ReadyStep() {
   const engine = useEngine();
   const navigate = useNavigate();
@@ -59,19 +59,19 @@ export function ReadyStep() {
 
   if (!s || !summary.data || !gate.data) {
     return (
-      <Frame step={6} back={back} title={<>You’re <Hl>set</Hl>.</>} lede="Here’s what we’ll watch. Tap to change.">
+      <Frame step={STEP_NUMBER.ready} back={back} title={<>You’re <Hl>set</Hl>.</>} lede="Here’s what we’ll watch. Tap to change.">
         <Skeleton variant="block" height={190} label="Loading your summary" />
         <Skeleton variant="block" count={2} height={80} />
       </Frame>
     );
   }
 
-  if (nothing) return <NothingToCheck gate={gate.data} step={6} back={back} />;
+  if (nothing) return <NothingToCheck gate={gate.data} step={STEP_NUMBER.ready} back={back} />;
 
   const owned = (connections.data ?? []).some((c) => c.state === "connected");
   return (
     <Frame
-      step={6}
+      step={STEP_NUMBER.ready}
       back={back}
       title={
         <>
@@ -84,7 +84,7 @@ export function ReadyStep() {
           Run my first check
         </Cta>
       }
-      note={`About 3 minutes · everything stays on this ${device}`}
+      note={`Everything stays on this ${device}`}
     >
       <div className={styles.grid}>
         <SummaryCard summary={summary.data} />

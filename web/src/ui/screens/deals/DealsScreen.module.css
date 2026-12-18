@@ -82,6 +82,117 @@
   flex: none;
 }
 
+/* ---------- max price: a chip-sized field ("Max price $ [ ]") ---------- */
+.maxPrice {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 4px 0 12px;
+  border-radius: var(--r-chip);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  color: var(--text);
+  font: 600 13px/1 var(--ui);
+  white-space: nowrap;
+  flex: none;
+  cursor: text;
+}
+
+.maxPrice:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.maxPriceOn {
+  box-shadow: inset 0 0 0 1.5px var(--text);
+}
+
+.maxPriceBad,
+.maxPriceBad:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--ember);
+}
+
+.maxPriceLabel {
+  margin-right: 4px;
+  cursor: text;
+}
+
+.maxPriceSymbol {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.maxPriceInput {
+  width: 5ch;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 0;
+  border: 0;
+  background: transparent;
+  font: 700 13.5px/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  outline: none;
+}
+
+.maxPriceInput::placeholder {
+  color: var(--faint);
+  font-weight: 600;
+}
+
+.maxPriceClear {
+  position: relative;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-left: -2px;
+  border: 0;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.maxPriceClear:hover {
+  background: var(--sunk);
+  color: var(--text);
+}
+
+.maxPriceClear svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.4;
+}
+
+/* 44px touch target without changing the look; 16px text so phones don't zoom in on focus. */
+@media (pointer: coarse) {
+  .maxPriceInput {
+    font-size: 16px;
+  }
+
+  .maxPriceClear::before {
+    content: "";
+    position: absolute;
+    inset: -9px;
+  }
+}
+
+.maxPriceError {
+  margin: -4px 0 10px;
+  font: 600 13px/1.4 var(--ui);
+  color: var(--accent-text-strong);
+}
+
+/* Desktop: the toolbar wraps, so the error takes a line of its own under the filters. */
+.toolbarError {
+  flex-basis: 100%;
+  margin: -2px 0 0;
+}
+
 /* ---------- desktop toolbar ---------- */
 .toolbar {
   display: flex;
@@ -150,6 +261,12 @@
 
 .muteBtn {
   color: var(--muted);
+}
+
+/* "Libro.fm ↗": the store link never wraps or shrinks; the "Also on" text gives way instead. */
+.storeLink {
+  flex: none;
+  white-space: nowrap;
 }
 
 /* The small icon buttons (card Mute, warning dismiss) reach 44 × 44 on touch screens without growing. */

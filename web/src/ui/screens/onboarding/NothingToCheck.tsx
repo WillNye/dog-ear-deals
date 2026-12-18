@@ -17,7 +17,7 @@ const unique = <T,>(xs: T[]) => [...new Set(xs)];
  */
 export function NothingToCheck({ gate, step, back }: { gate: RunGate; step?: number; back?: string }) {
   const navigate = useNavigate();
-  const { later } = useSetup();
+  const { goToApp } = useSetup();
   const totals = useEngineQuery((e) => e.tbrTotals(), ["tbr", "exports", "wishlist"]);
   const tbr = totals.data?.tbr ?? 0;
 
@@ -28,7 +28,7 @@ export function NothingToCheck({ gate, step, back }: { gate: RunGate; step?: num
   const noSignIn = anonymous.length ? ` ${listJoin(anonymous)} ${anonymous.length === 1 ? "needs" : "need"} no sign-in.` : "";
 
   const toApp = (
-    <Button variant="ghost" block onClick={() => void later()}>
+    <Button variant="ghost" block onClick={goToApp}>
       Go to the app
     </Button>
   );

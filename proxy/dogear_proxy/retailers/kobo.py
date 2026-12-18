@@ -67,12 +67,24 @@ def random_hex(length: int) -> str:
 
 
 POLL_PATH = "/ActivateOnWeb/CheckStatus"
-"""The activation status endpoint, the only URL `kobo.activatePoll` may POST to (its query comes from the page)."""
+"""The legacy activation status endpoint (its query comes from the page)."""
+
+_LOCALE_POLL_PATH = re.compile(r"/[a-z]{2}/[a-z]{2}(-[a-z]{2})?/activateonweb/poll", re.IGNORECASE | re.ASCII)
+"""The current one: `/<country>/<language>/activateonweb/poll`, queried with the page's `workflowId`."""
+
+_WORKFLOW_ID_QUERY = re.compile(r"workflowId=[0-9A-Za-z-]{1,64}")
+
+
+def _is_poll_path_and_query(path: str, query: str) -> bool:
+    if path == POLL_PATH:
+        return True
+    return bool(_LOCALE_POLL_PATH.fullmatch(path) and _WORKFLOW_ID_QUERY.fullmatch(query))
 
 
 def is_allowed_poll_url(url: str) -> bool:
-    """True only for an https URL to Kobo's activation status endpoint (`AUTH_HOST` + `POLL_PATH`, default port, no
-    credentials): the poll is a POST, so it may reach no other Kobo endpoint."""
+    """True only for an https URL to Kobo's activation status endpoint (`AUTH_HOST`, the legacy `POLL_PATH` or the
+    locale-prefixed `/activateonweb/poll` with only a `workflowId` query; default port, no credentials, no fragment):
+    the poll is a POST, so it may reach no other Kobo endpoint."""
     try:
         parsed = urllib.parse.urlparse(url)
         port = parsed.port
@@ -81,7 +93,9 @@ def is_allowed_poll_url(url: str) -> bool:
     return (
         parsed.scheme == "https"
         and parsed.hostname == AUTH_HOST
-        and parsed.path == POLL_PATH
+        and _is_poll_path_and_query(parsed.path, parsed.query)
+        and not parsed.params
+        and not parsed.fragment
         and port in (None, 443)
         and parsed.username is None
         and parsed.password is None

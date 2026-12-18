@@ -22,6 +22,8 @@ export interface SheetProps {
   /** Extra element rendered before the scroll area, inside the sheet (e.g. a header block with a cover). */
   header?: ReactNode;
   className?: string;
+  /** Extra class for the scrolling body. */
+  bodyClassName?: string;
   children?: ReactNode;
 }
 
@@ -45,6 +47,7 @@ export function Sheet({
   width = "md",
   header,
   className,
+  bodyClassName,
   children,
 }: SheetProps) {
   // Before Radix moves focus into the sheet (its focus scope does that in an effect, after layout effects).
@@ -92,7 +95,7 @@ export function Sheet({
               </Dialog.Close>
             </div>
             {header}
-            <div className={styles.body}>{children}</div>
+            <div className={cx(styles.body, bodyClassName)}>{children}</div>
             {footer && <div className={styles.footer}>{footer}</div>}
           </Dialog.Content>
         </div>

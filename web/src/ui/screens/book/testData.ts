@@ -3,6 +3,7 @@ import type {
   BookDetail, ConnectionView, CurrencyCode, DisplayPrice, HistoryPoint, Offer, RetailerCode, Settings,
 } from "../../../engine/api";
 import { RETAILER_FORMAT } from "../../../core/codes";
+import { RETAILER_HOSTS } from "../../components/storeUrl";
 
 export const DAY = 86_400_000;
 export const NOW = Date.UTC(2026, 11, 11, 15, 0);
@@ -23,7 +24,7 @@ export function converted(displayAmount: number, displayCurrency: CurrencyCode, 
   };
 }
 
-export function offer(retailer: RetailerCode, current: DisplayPrice, list: DisplayPrice, o: Partial<Offer> = {}, url: string | null = "https://example.test/book"): Offer {
+export function offer(retailer: RetailerCode, current: DisplayPrice, list: DisplayPrice, o: Partial<Offer> = {}, url: string | null = `https://www.${RETAILER_HOSTS[retailer][0]}/book`): Offer {
   const l = list.charged.amount;
   const c = current.charged.amount;
   const discountPct = c === 0 ? 100 : l <= 0 ? 0 : Math.floor(((l - c) * 100) / l);

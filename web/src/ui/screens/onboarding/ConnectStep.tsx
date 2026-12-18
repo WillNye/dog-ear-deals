@@ -6,7 +6,7 @@ import type { ConnectionView, LibraryRetailerSummary, ProviderCode } from "../..
 import { Button, Skeleton, Stamp, cx, useToast, formatCount } from "../../components";
 import { AmazonSheet } from "./AmazonSheet";
 import styles from "./Connect.module.css";
-import { PROVIDER_SUB, trackedProviders } from "./flow";
+import { PROVIDER_SUB, STEP_NUMBER, trackedProviders } from "./flow";
 import { Frame, Hl } from "./Frame";
 import { FLAG, readFlag, useEngineQuery, useSetup, writeFlag } from "./hooks";
 import { KoboSheet } from "./KoboSheet";
@@ -108,10 +108,9 @@ export function ConnectStep() {
     }
   };
 
-  const chirpWishlist = !!s?.onboarding.sourcesPicked.includes("chirp");
   return (
     <Frame
-      step={5}
+      step={STEP_NUMBER.connect}
       back="/setup/stores"
       title={
         <>
@@ -147,7 +146,6 @@ export function ConnectStep() {
               connection={byProvider.get(p)}
               deferred={deferred.includes(p)}
               owned={ownedCount(p, library.data)}
-              chirpWishlist={chirpWishlist}
               onConnect={() => open(p)}
             />
           ))}
@@ -180,7 +178,7 @@ export function ConnectStep() {
         onOpenChange={(o) => !o && close()}
         onConnected={() => connected("chirp")}
         onLater={() => later("chirp")}
-        chirpWishlist={chirpWishlist}
+        chirpWishlist
       />
       <KoboSheet
         open={openProvider === "kobo"}
@@ -194,13 +192,12 @@ export function ConnectStep() {
 }
 
 function ProviderCard({
-  provider, connection, deferred, owned, chirpWishlist, onConnect,
+  provider, connection, deferred, owned, onConnect,
 }: {
   provider: ProviderCode;
   connection: ConnectionView | undefined;
   deferred: boolean;
   owned: number;
-  chirpWishlist: boolean;
   onConnect: () => void;
 }) {
   const state = connection?.state ?? "disconnected";
@@ -291,11 +288,11 @@ function ProviderCard({
         )}
         {anonymous && (
           <p className={styles.cnm}>
-            No sign-in needed: we still check Chirp prices. We can’t see what you already own on Chirp.
-            {chirpWishlist && " Sign in to bring in your Chirp wishlist (only books on sale right now)."}
+            No sign-in needed: we still check Chirp prices. We can’t see what you already own on Chirp. Sign in to bring
+            in your Chirp wishlist (only books on sale right now).
           </p>
         )}
-        {provider === "chirp" && isConnected && chirpWishlist && (
+        {provider === "chirp" && isConnected && (
           <p className={styles.cnm}>Chirp’s wishlist brings in only books on sale right now.</p>
         )}
       </div>

@@ -1,11 +1,11 @@
 import { ArrowUpDown, BookOpen, Headphones, LibraryBig } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { RETAILERS, RETAILER_FORMAT, RETAILER_LABEL, RETAILER_PROVIDER } from "../../../core";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { RETAILER_FORMAT, RETAILER_LABEL, RETAILER_PROVIDER, type ConcreteFormat } from "../../../core";
 import type {
   JobSnapshot, LibraryQuery, LibraryRetailerSummary, OwnedBook, ProviderCode, RetailerCode, RetailerReadiness,
 } from "../../../engine/api";
 import {
-  BookCard, BookCollection, Button, Card, EmptyState, ErrorCard, FilterMenu, SearchField, Segmented, Skeleton, cx,
+  BookCard, BookCollection, Button, Card, EmptyState, ErrorCard, FilterMenu, SearchField, Skeleton, cx,
   encodeBookKey, formatCount, plural, shortDate, useCollectionParams, useIsDesktop, type RenderMode, useNow,
 } from "../../components";
 import { ask, useEngineRefresh } from "../../engine/events";
@@ -14,11 +14,10 @@ import { useRegion } from "../../engine/region";
 import { PageHeader } from "../../shell/PageHeader";
 import styles from "./books.module.css";
 import { callNumber } from "./format";
-import { ConnectLink, SourceCard, SyncNowButton, type SourceStatus } from "./SourceCard";
+import { ConnectLink, SourceCard, SyncNowButton } from "./SourceCard";
 import { blockerOf, sourceStatus, type Blocker } from "./status";
 import { useRunningJob } from "./useEngineFeed";
 import { useRestoredRefresh } from "./useRestoredRefresh";
-import { useScrollFade } from "./useScrollFade";
 import { useSearchText } from "./useSearchText";
 import { laneOf, useSync } from "./useSync";
 
@@ -28,6 +27,12 @@ const SORTS: { value: Sort; label: string; query: Pick<LibraryQuery, "sort" | "d
   { value: "title", label: "Title A–Z", query: { sort: "title", dir: "asc" } },
   { value: "author", label: "Author A–Z", query: { sort: "author", dir: "asc" } },
   { value: "store", label: "Store", query: { sort: "retailer", dir: "asc" } },
+];
+
+const FORMATS = [
+  { value: "any", label: "All formats" },
+  { value: "audiobook", label: "Audiobook" },
+  { value: "ebook", label: "Ebook" },
 ];
 
 const LIST_TOPICS = ["library", "settings"] as const;
@@ -41,8 +46,8 @@ interface Meta {
   readiness: RetailerReadiness[];
 }
 
-function parseStore(v: string | null): RetailerCode | null {
-  return v && (RETAILERS as readonly string[]).includes(v) ? (v as RetailerCode) : null;
+function parseFormat(v: string | null): ConcreteFormat | null {
+  return v === "audiobook" || v === "ebook" ? v : null;
 }
 function parseSort(v: string | null): Sort {
   return v === "title" || v === "author" || v === "store" ? v : "recent";
@@ -56,10 +61,8 @@ export function LibraryScreen() {
   const engine = useEngine();
   const isDesktop = useIsDesktop();
   const { searchParams, setFilters } = useCollectionParams();
-  const store = parseStore(searchParams.get("store"));
-  const sortParam = parseSort(searchParams.get("sort"));
-  // "Store" order only means something across stores.
-  const sort = sortParam === "store" && store ? "recent" : sortParam;
+  const format = parseFormat(searchParams.get("format"));
+  const sort = parseSort(searchParams.get("sort"));
   const q = searchParams.get("q") ?? "";
   const [text, setText] = useSearchText(q, (v) => setFilters({ q: v || null }, { replace: true }));
 
@@ -97,38 +100,16 @@ export function LibraryScreen() {
     };
   }, [engine, metaRevision, metaRetry]);
 
-  // The phone heading's count belongs to the list it was read for: a new store or search shows none until its own.
-  const listKey = JSON.stringify([store, q, sort]);
+  // The phone heading's count belongs to the list it was read for: a new format or search shows none until its own.
+  const listKey = JSON.stringify([format, q, sort]);
   const [counted, setCounted] = useState<{ key: string; n: number } | null>(null);
   const onTotal = useCallback((n: number) => setCounted({ key: listKey, n }), [listKey]);
   const total = counted?.key === listKey ? counted.n : null;
   const restored = useRestoredRefresh(!isDesktop, `library:${listKey}`);
 
-  // Phone: the store tabs scroll sideways; keep the selected one in view (a link straight to ?store=chirp).
-  const tabsRef = useRef<HTMLDivElement | null>(null);
-  const fadeRef = useScrollFade<HTMLDivElement>();
-  const setTabsRef = useCallback(
-    (el: HTMLDivElement | null) => {
-      tabsRef.current = el;
-      fadeRef(el);
-    },
-    [fadeRef],
-  );
-  const hasMeta = meta !== null;
-  useEffect(() => {
-    const row = tabsRef.current;
-    const on = row?.querySelector<HTMLElement>('[data-state="on"]');
-    if (!row || !on) return;
-    const left = on.offsetLeft - row.offsetLeft;
-    if (left < row.scrollLeft || left + on.offsetWidth > row.scrollLeft + row.clientWidth) {
-      row.scrollLeft = Math.max(0, left - 16);
-    }
-  }, [store, hasMeta]);
-
   const readiness = useMemo(() => new Map((meta?.readiness ?? []).map((r) => [r.retailer, r])), [meta]);
   // Stores worth a tab: tracked ones, and any with a stored copy.
   const stores = useMemo(() => (meta?.summary ?? []).filter((s) => s.tracked || s.count > 0), [meta]);
-  const selected = store ? (meta?.summary.find((s) => s.retailer === store) ?? null) : null;
   const allCount = stores.reduce((n, s) => n + s.count, 0);
   const blockerFor = (s: LibraryRetailerSummary) => blockerOf(readiness.get(s.retailer), s.tracked);
   // Sync now only helps when a store can sync: an untracked or signed-out store isn't read.
@@ -140,14 +121,14 @@ export function LibraryScreen() {
       const page = await ask(() =>
         engine.library({
           search: q || undefined,
-          retailers: store ? [store] : undefined,
+          formats: format ? [format] : undefined,
           ...sq,
           window: { offset, limit },
         }),
       );
       return { items: page.items, total: page.total };
     },
-    [engine, q, store, sort],
+    [engine, q, format, sort],
   );
 
   const renderItem = useCallback(
@@ -171,46 +152,28 @@ export function LibraryScreen() {
           meta={
             <span className={styles.ownedMeta}>
               Added {shortDate(b.firstSeen, region, now)}
-              {!store && (
-                <>
-                  {" · "}
-                  <b>{RETAILER_LABEL[b.retailer]}</b>
-                </>
-              )}
+              {" · "}
+              <b>{RETAILER_LABEL[b.retailer]}</b>
             </span>
           }
         />
       );
     },
-    [store, now, region],
+    [now, region],
   );
 
-  const storeOptions = [
-    { value: "all", label: "All", count: meta ? allCount : undefined },
-    ...stores.map((s) => ({
-      value: s.retailer,
-      label: RETAILER_LABEL[s.retailer],
-      // Ownership unknown (anonymous) or never synced: no count to show.
-      count: hasNoCount(s, blockerFor(s)) ? undefined : s.count,
-    })),
-  ];
-  if (store && !storeOptions.some((o) => o.value === store)) {
-    storeOptions.push({ value: store, label: RETAILER_LABEL[store], count: undefined });
-  }
-
-  // One polite announcement for both views, mounted all the time so a change of store doesn't drop it.
-  const syncing = store
-    ? laneOf(job, store)?.phase === "library"
-    : stores.some((s) => laneOf(job, s.retailer)?.phase === "library");
-  const syncingText = syncing ? (store ? `Syncing your ${RETAILER_LABEL[store]} library` : "Syncing your libraries") : "";
+  // One polite announcement, mounted all the time so it isn't dropped between renders.
+  const syncing = stores.some((s) => laneOf(job, s.retailer)?.phase === "library");
+  const syncingText = syncing ? "Syncing your libraries" : "";
 
   const empty = libraryEmpty({
-    store,
-    blocker: selected ? blockerFor(selected) : store ? blockerOf(readiness.get(store)) : null,
-    neverSynced: !!selected && !selected.sync.lastOkAt,
+    format,
+    readFrom: stores
+      .filter((s) => s.tracked && RETAILER_FORMAT[s.retailer] === format)
+      .map((s) => RETAILER_LABEL[s.retailer]),
     hasStores: stores.length > 0,
     q,
-    clearSearch: () => setFilters({ q: null }),
+    clearFilters: () => setFilters({ q: null, format: null }),
   });
 
   return (
@@ -221,20 +184,7 @@ export function LibraryScreen() {
       </span>
 
       {meta && stores.length > 0 && (
-        <div className={cx(styles.scrollRow, styles.storeTabs)} ref={setTabsRef}>
-          <Segmented
-            label="Store"
-            value={store ?? "all"}
-            onValueChange={(v) => setFilters({ store: v === "all" ? null : v })}
-            options={storeOptions}
-          />
-        </div>
-      )}
-
-      {meta && stores.length > 0 && (
         <Summary
-          store={store}
-          selected={selected}
           stores={stores}
           readiness={readiness}
           allCount={allCount}
@@ -263,18 +213,26 @@ export function LibraryScreen() {
           value={text}
           onValueChange={setText}
           placeholder={(() => {
-            const n = selected ? selected.count : meta ? allCount : 0;
+            const n = meta ? allCount : 0;
             return n > 0 ? `Search ${plural(n, "book")}` : "Search your library";
           })()}
           label="Search your library"
         />
         <div className={styles.filters}>
+          <FilterMenu
+            label="Format"
+            heading="Format"
+            options={FORMATS}
+            value={format ?? "any"}
+            defaultValue="any"
+            onValueChange={(v) => setFilters({ format: v === "any" ? null : v })}
+          />
           <div className={styles.sortSlot}>
             <FilterMenu
               label="Sort"
               heading="Sort by"
               icon={<ArrowUpDown aria-hidden="true" />}
-              options={store ? SORTS.filter((s) => s.value !== "store") : SORTS}
+              options={SORTS}
               value={sort}
               defaultValue="recent"
               onValueChange={(v) => setFilters({ sort: v === "recent" ? null : v })}
@@ -292,7 +250,7 @@ export function LibraryScreen() {
 
       <div className={isDesktop ? styles.collection : undefined}>
         <BookCollection<OwnedBook>
-          label={selected ? `Owned on ${RETAILER_LABEL[selected.retailer]}` : "Owned books"}
+          label="Owned books"
           fetchPage={query}
           getKey={ownedKey}
           renderItem={renderItem}
@@ -335,8 +293,6 @@ function hasNoCount(s: LibraryRetailerSummary, blocker: Blocker): boolean {
  * stays a quiet line.
  */
 function Summary({
-  store,
-  selected,
   stores,
   readiness,
   allCount,
@@ -345,8 +301,6 @@ function Summary({
   sync,
   now,
 }: {
-  store: RetailerCode | null;
-  selected: LibraryRetailerSummary | null;
   stores: LibraryRetailerSummary[];
   readiness: ReadonlyMap<RetailerCode, RetailerReadiness>;
   allCount: number;
@@ -364,97 +318,37 @@ function Summary({
       <SyncNowButton sync={sync} />
     );
 
-  if (!store) {
-    return (
-      <div className={styles.lcountWrap}>
-        <Card className={styles.lcount}>
-          <div className={styles.lcountN}>
-            <b>{plural(allCount, "book")}</b>
-            <span>
-              Owned across {stores.length} {stores.length === 1 ? "store" : "stores"}
-            </span>
-          </div>
-          {canSync && <div className={styles.lcountAction}>{syncAction()}</div>}
-        </Card>
-        <section aria-label="Last synced" className={styles.perStore}>
-          {stores.map((s) => {
-            const rd = readiness.get(s.retailer);
-            const blocker = blockerOf(rd, s.tracked);
-            // The section is all libraries: the store's name is enough ("Kobo audiobooks · 12").
-            const label = RETAILER_LABEL[s.retailer];
-            const status = sourceStatus("library", s.sync, rd, laneOf(job, s.retailer), now, s.tracked);
-            return (
-              <SourceCard
-                key={s.retailer}
-                icon={storeIcon(s.retailer)}
-                title={label}
-                titleNote={hasNoCount(s, blocker) ? undefined : `· ${formatCount(s.count)}`}
-                status={status}
-                note={blocker === "anonymous" ? UNKNOWN_NOTE : undefined}
-                action={blockerAction(blocker, `${label} library`, RETAILER_PROVIDER[s.retailer])}
-              />
-            );
-          })}
-        </section>
-      </div>
-    );
-  }
-
-  const r = store;
-  const rd = readiness.get(r);
-  const blocker = blockerOf(rd, selected?.tracked);
-  const label = RETAILER_LABEL[r];
-  const lane = laneOf(job, r);
-  const status: SourceStatus = sourceStatus("library", selected?.sync, rd, lane, now, selected?.tracked);
-  const count = selected?.count ?? 0;
-
-  let big: string;
-  let sub: string;
-  let word = true; // a state, not a count: set smaller
-  let showStatus = blocker !== "anonymous";
-  if (lane && lane.phase === "library") {
-    big = "Syncing…";
-    sub = `Reading your ${label} library`;
-  } else if (blocker === "anonymous") {
-    big = "Ownership unknown";
-    sub = `${UNKNOWN_NOTE}. Sign in and we'll skip deals on books you already have.`;
-  } else if (count === 0 && !selected?.sync.lastOkAt) {
-    big = "Not synced yet";
-    // "Never synced" under it would say it twice; a failed attempt or a sign-in problem still shows.
-    if (status.text === "Never synced") showStatus = false;
-    sub =
-      blocker === "expired" || blocker === "not_connected"
-        ? `Sign in to ${label} and we'll read your library on the next sync.`
-        : blocker === "untracked"
-          ? `${label} isn't one of your stores right now.`
-          : `Sync now to read your ${label} library. No price check, and no wait.`;
-  } else {
-    big = plural(count, "book");
-    sub = `Owned on ${label}`;
-    word = false;
-  }
-
   return (
     <div className={styles.lcountWrap}>
       <Card className={styles.lcount}>
-        <div className={cx(styles.lcountN, word && styles.lcountWord)}>
-          <b>{big}</b>
-          <span>{sub}</span>
-          {showStatus && (
-            <span className={cx(styles.srcStatus, styles[`tone_${status.tone}`])}>
-              {status.tone === "ok" && <i className={styles.dot} aria-hidden="true" />}
-              {status.tone === "busy" && <i className={styles.spin} aria-hidden="true" />}
-              <span className={styles.srcStatusText}>{status.text}</span>
-            </span>
-          )}
-          {status.progress !== undefined && (
-            <span className={cx(styles.prog, status.progress === null && styles.progIndet)} aria-hidden="true">
-              <i style={status.progress === null ? undefined : { width: `${Math.round(status.progress * 100)}%` }} />
-            </span>
-          )}
+        <div className={styles.lcountN}>
+          <b>{plural(allCount, "book")}</b>
+          <span>
+            Owned across {stores.length} {stores.length === 1 ? "store" : "stores"}
+          </span>
         </div>
-        <div className={styles.lcountAction}>{blocker ? blockerAction(blocker, `${label} library`, RETAILER_PROVIDER[r]) : syncAction()}</div>
+        {canSync && <div className={styles.lcountAction}>{syncAction()}</div>}
       </Card>
+      <section aria-label="Last synced" className={styles.perStore}>
+        {stores.map((s) => {
+          const rd = readiness.get(s.retailer);
+          const blocker = blockerOf(rd, s.tracked);
+          // The section is all libraries: the store's name is enough ("Kobo audiobooks · 12").
+          const label = RETAILER_LABEL[s.retailer];
+          const status = sourceStatus("library", s.sync, rd, laneOf(job, s.retailer), now, s.tracked);
+          return (
+            <SourceCard
+              key={s.retailer}
+              icon={storeIcon(s.retailer)}
+              title={label}
+              titleNote={hasNoCount(s, blocker) ? undefined : `· ${formatCount(s.count)}`}
+              status={status}
+              note={blocker === "anonymous" ? UNKNOWN_NOTE : undefined}
+              action={blockerAction(blocker, `${label} library`, RETAILER_PROVIDER[s.retailer])}
+            />
+          );
+        })}
+      </section>
     </div>
   );
 }
@@ -485,31 +379,35 @@ function blockerAction(blocker: Blocker, label: string, provider: ProviderCode):
  * quiet lines with no second button; only the no-stores and no-match cases (which have no card saying it) act.
  */
 function libraryEmpty({
-  store,
-  blocker,
-  neverSynced,
+  format,
+  readFrom,
   hasStores,
   q,
-  clearSearch,
+  clearFilters,
 }: {
-  store: RetailerCode | null;
-  blocker: Blocker;
-  neverSynced: boolean;
+  format: ConcreteFormat | null;
+  readFrom: string[];
   hasStores: boolean;
   q: string;
-  clearSearch: () => void;
+  clearFilters: () => void;
 }): ReactNode {
-  if (q) {
+  if (q || format) {
     return (
       <EmptyState
         title="No books match."
         actions={
-          <Button size="sm" onClick={clearSearch}>
+          <Button size="sm" onClick={clearFilters}>
             Show all books
           </Button>
         }
       >
-        Nothing you own matches “{q}”.
+        {q
+          ? `Nothing you own matches “${q}”.`
+          : `No ${format}s in your library yet.${
+              readFrom.length > 0
+                ? ` We read your ${readFrom.join(", ")} ${readFrom.length === 1 ? "library" : "libraries"}; books you buy there show up after the next sync.`
+                : " None of your stores sell them, or none are connected yet."
+            }`}
       </EmptyState>
     );
   }
@@ -524,13 +422,5 @@ function libraryEmpty({
       </EmptyState>
     );
   }
-  let line: string;
-  if (store && (blocker || neverSynced)) {
-    line = `Books you own on ${RETAILER_LABEL[store]} show up here once we can read your library.`;
-  } else if (store) {
-    line = `Nothing owned on ${RETAILER_LABEL[store]} yet. Books you buy there show up after the next sync.`;
-  } else {
-    line = "No owned books yet. Books you own show up here after a sync.";
-  }
-  return <p className={styles.quietEmpty}>{line}</p>;
+  return <p className={styles.quietEmpty}>No owned books yet. Books you own show up here after a sync.</p>;
 }

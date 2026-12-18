@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import type { ConnectionView, EngineApi, ExportView, RunGate, Settings } from "../../../engine/api";
 import { Button, cx, useToast, plural, listJoin } from "../../components";
 import styles from "./Checklist.module.css";
-import { PROVIDER_LABEL, STORE_LABEL, importQueue, storesOf, trackedProviders } from "./flow";
+import { PROVIDER_LABEL, STORE_LABEL, readingAppsPicked, storesOf, trackedProviders } from "./flow";
 import { currencySymbol, regionCurrency, regionName } from "./format";
 import { FLAG, readFlag, useEngineQuery, writeFlag } from "./hooks";
 
@@ -46,7 +46,7 @@ function rows(d: Data): Row[] {
   const amazonPending = byProvider.get("amazon")?.pending?.kind === "amazon";
   const koboPending = byProvider.get("kobo")?.pending?.kind === "kobo";
   const firstExport = d.exports[0];
-  const wantsImport = importQueue(s.onboarding.sourcesPicked).length > 0;
+  const wantsImport = readingAppsPicked(s.onboarding.sourcesPicked).length > 0;
 
   let tbrSub: string;
   if (d.exports.length === 1 && firstExport) tbrSub = `${plural(firstExport.onTbr, "book")} from ${firstExport.displayName}`;
@@ -67,7 +67,7 @@ function rows(d: Data): Row[] {
       title: "Where you shop",
       sub: `${regionName(s.region)} · prices in ${currencySymbol(regionCurrency(s.region), s.region)}`,
       done: started,
-      to: "/setup",
+      to: "/setup/stores",
     },
     {
       key: "tbr",
@@ -94,7 +94,7 @@ function rows(d: Data): Row[] {
     {
       key: "check",
       title: "Run your first check",
-      sub: "About 3 minutes",
+      sub: "See which books on your list are on sale",
       done: d.gate.lastSucceededAt !== null,
       to: "/setup/ready",
     },
@@ -134,8 +134,8 @@ export function SetupChecklistCard({ className }: { className?: string }) {
       },
     });
   };
-  // Leaves the onboarding status alone: someone who chose "Set up later" stays deferred even if this check is
-  // cancelled or fails. A successful check finishes setup by itself.
+  // Leaves the onboarding status alone: setup stays unfinished if this check is cancelled or fails. A successful check
+  // finishes setup by itself.
   const checkAnyway = () => navigate("/setup/check", { state: { start: true } });
   const continueSetup = () => navigate(next?.to ?? "/setup/ready");
 

@@ -1,127 +1,127 @@
-import { BookMarked, FileSpreadsheet, Heart } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { RETAILER_REGIONS } from "../../../core";
-import type { RegionCode, RetailerCode } from "../../../engine/api";
-import { CheckCard, Skeleton, cx, useIsDesktop, useToast } from "../../components";
-import { READING_APP_KINDS, WISHLIST_SOURCES, importQueue, storeOf, unavailableReason, type SourcePick } from "./flow";
+import type { LibraryExportKind } from "../../../engine/api";
+import { Skeleton, plural, useToast } from "../../components";
+import { READING_APPS } from "../../components/readingApps";
+import { AppMark } from "../lists/ListParts";
+import { STEP_NUMBER, pickReadingApp } from "./flow";
 import { Frame, Hl, SectionLabel } from "./Frame";
-import { useEngineQuery, useSetup } from "./hooks";
-import { Cta } from "./parts";
+import { useDevice, useEngineQuery, useSetup } from "./hooks";
+import { YourLists } from "./ImportStep";
+import { Cta, LinkAction } from "./parts";
 import styles from "./Sources.module.css";
 
-const APP_TEXT: Record<(typeof READING_APP_KINDS)[number], { title: string; desc: string }> = {
-  storygraph: { title: "StoryGraph", desc: "Export from Manage Account" },
-  goodreads: { title: "Goodreads", desc: "Export from My Books" },
-  hardcover: { title: "Hardcover", desc: "Export from Settings → Account" },
-  custom: { title: "Another spreadsheet", desc: "Any CSV with Title and Author columns" },
-};
-const WISHLIST_TEXT: Record<string, { title: string; desc: string; tile: string }> = {
-  audible: { title: "Audible", desc: "Wishlist · Amazon sign-in", tile: "Wishlist" },
-  librofm: { title: "Libro.fm", desc: "Wishlist · email sign-in", tile: "Wishlist" },
-  chirp: { title: "Chirp", desc: "Wishlist · only books on sale now", tile: "On-sale books only" },
-  kobo_ebook: { title: "Kobo", desc: "Wishlist · code sign-in", tile: "Wishlist" },
+/** What each app's row says under its name. */
+const APP_DESC: Record<LibraryExportKind, string> = {
+  storygraph: "Export from Manage Account",
+  goodreads: "Export from My Books",
+  hardcover: "Export from Settings → Account",
+  custom: "Any CSV with Title and Author columns",
 };
 
-function wishlistBlocked(r: RetailerCode, region: RegionCode): string | null {
-  return RETAILER_REGIONS[r].includes(region) ? null : unavailableReason(storeOf(r), region);
-}
-
-/** Step 2: where the want-to-read list lives. Several picks allowed; picking nothing skips ahead. */
+/**
+ * Step 2: where the want-to-read list lives. Picking a reading app goes straight to its import guide; once a list is
+ * in, the guide comes back here to add another (the lists added so far show above the apps) or carry on to stores.
+ * Someone without a reading app skips ahead. A connected store's wishlist is always synced, so stores aren't offered.
+ */
 export function SourcesStep() {
   const navigate = useNavigate();
   const toast = useToast();
-  const desktop = useIsDesktop();
+  const device = useDevice();
   const { save } = useSetup();
-  const device = desktop ? "device" : "phone";
   const settings = useEngineQuery((e) => e.getSettings(), ["settings"]);
-  const [picked, setPicked] = useState<SourcePick[] | null>(null);
+  const exports = useEngineQuery((e) => e.listExports(), ["exports", "tbr"]);
   const [busy, setBusy] = useState(false);
   const s = settings.data;
-  const region = s?.region ?? "us";
-  const current = (picked ?? s?.onboarding.sourcesPicked ?? []).filter(
-    (p) => READING_APP_KINDS.includes(p as never) || !wishlistBlocked(p as RetailerCode, region),
-  );
-  const toggle = (p: SourcePick, on: boolean) =>
-    setPicked(on ? [...current.filter((x) => x !== p), p] : current.filter((x) => x !== p));
+  // If the lists can't be read, carry on as if there are none: the picker and the skip still work.
+  const lists = exports.data ?? [];
+  const has = lists.length > 0;
+  const ready = !!s && (!!exports.data || !!exports.error);
 
-  const go = async () => {
-    if (!s || busy) return;
+  const run = async (work: () => Promise<unknown>, to: string) => {
+    if (busy) return;
     setBusy(true);
-    const queue = importQueue(current);
     try {
-      await save({ step: queue.length ? "import" : "stores", sourcesPicked: current });
-      navigate(queue.length ? `/setup/import/${queue[0]}` : "/setup/stores");
+      await work();
+      navigate(to);
     } catch {
       toast.show({ message: "That didn’t save. Try again.", tone: "warn" });
       setBusy(false);
     }
   };
+  const pick = (kind: LibraryExportKind) =>
+    void run(() => save({ step: "import", sourcesPicked: pickReadingApp(s?.onboarding.sourcesPicked ?? [], kind) }), `/setup/import/${kind}`);
+  const toStores = () => void run(() => save({ step: "stores" }), "/setup/stores");
 
-  const n = current.length;
   return (
     <Frame
-      step={2}
+      step={STEP_NUMBER.sources}
       back="/setup"
       title={
-        <>
-          Where do you keep your <Hl>want-to-read</Hl> list?
-        </>
+        has ? (
+          <>
+            Add <Hl>another</Hl> list?
+          </>
+        ) : (
+          <>
+            Where do you keep your <Hl>want-to-read</Hl> list?
+          </>
+        )
       }
-      lede={desktop ? "Pick all that apply. Imports come next; store sign-ins after that." : "Pick all that apply."}
+      lede={
+        has
+          ? "Pick the app it’s from, or carry on to choose your stores."
+          : "Pick the app you track books in. We’ll show you how to export your list from it."
+      }
       actions={
-        <Cta arrow={n > 0} onClick={() => void go()} disabled={!s || busy}>
-          {n > 0 ? `Continue · ${n} selected` : "Skip for now"}
-        </Cta>
+        !ready ? undefined : has ? (
+          <Cta arrow onClick={toStores} disabled={busy}>
+            Continue
+          </Cta>
+        ) : (
+          <LinkAction onClick={toStores} disabled={busy}>
+            I don’t use a reading app
+          </LinkAction>
+        )
       }
       note={`Everything stays on this ${device}. No account.`}
     >
-      {!s ? (
-        <Skeleton variant="block" count={4} height={58} label="Loading" />
+      {!ready ? (
+        <Skeleton variant="block" count={4} height={62} label="Loading" />
       ) : (
-        <div className={styles.cols}>
+        <>
+          {has && (
+            <section aria-labelledby="src-added">
+              <SectionLabel id="src-added" aside={plural(lists.length, "list")}>
+                Added so far
+              </SectionLabel>
+              <YourLists lists={lists} className={styles.added} />
+            </section>
+          )}
           <section aria-labelledby="src-apps">
             <SectionLabel id="src-apps" aside="Import a file">
               Reading apps
             </SectionLabel>
-            <div className={styles.list}>
-              {READING_APP_KINDS.map((k) => (
-                <CheckCard
-                  key={k}
-                  checked={current.includes(k)}
-                  onCheckedChange={(on) => toggle(k, on)}
-                  title={APP_TEXT[k].title}
-                  description={APP_TEXT[k].desc}
-                  icon={k === "custom" ? <FileSpreadsheet /> : <BookMarked />}
-                />
-              ))}
-            </div>
-          </section>
-          <section aria-labelledby="src-wishlists">
-            <SectionLabel id="src-wishlists" aside="Sign in later">
-              Store wishlists
-            </SectionLabel>
-            <div className={cx(styles.list, !desktop && styles.grid)}>
-              {WISHLIST_SOURCES.map((r) => {
-                const blocked = wishlistBlocked(r, region);
-                const t = WISHLIST_TEXT[r];
+            <ul className={styles.list}>
+              {READING_APPS.map((a) => {
+                const count = lists.filter((l) => l.kind === a.kind).length;
                 return (
-                  <CheckCard
-                    key={r}
-                    layout={desktop || blocked ? "row" : "tile"}
-                    checked={!blocked && current.includes(r)}
-                    disabled={!!blocked}
-                    onCheckedChange={(on) => toggle(r, on)}
-                    title={t.title}
-                    description={blocked ?? (desktop ? t.desc : t.tile)}
-                    icon={<Heart />}
-                    className={cx(blocked && styles.blocked)}
-                  />
+                  <li key={a.kind}>
+                    <button type="button" className={styles.app} onClick={() => pick(a.kind)} disabled={busy}>
+                      <AppMark kind={a.kind} />
+                      <span className={styles.text}>
+                        <b>{a.kind === "custom" ? "Another spreadsheet" : a.name}</b>
+                        <span>{count > 0 ? `${plural(count, "list")} added · add another` : APP_DESC[a.kind]}</span>
+                      </span>
+                      <ChevronRight className={styles.chev} aria-hidden="true" />
+                    </button>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </section>
-        </div>
+        </>
       )}
     </Frame>
   );

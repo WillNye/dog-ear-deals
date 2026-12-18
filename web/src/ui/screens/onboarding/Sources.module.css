@@ -1,30 +1,78 @@
-/* Step 2: reading apps and store wishlists. */
-.cols {
-  display: flex;
-  flex-direction: column;
-}
-
+/* Step 2: the reading-app picker. Each row opens that app's import guide. */
 .list {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+/* Matches CheckCard's row, with a chevron instead of a checkbox: tapping it moves on rather than selecting. */
+.app {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  padding: 11px 12px 11px 12px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  color: var(--text);
+  text-align: left;
+  transition: background-color 120ms ease-out, box-shadow 120ms ease-out;
 }
 
-.grid .blocked {
-  grid-column: 1 / -1;
+.app:hover {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px transparent;
 }
 
-@media (min-width: 900px) {
-  .cols {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 28px;
-    margin-top: 6px;
+.app:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.app:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.text b {
+  display: block;
+  font: 700 15px/1.2 var(--ui);
+}
+
+.text span {
+  display: block;
+  margin-top: 2px;
+  font: 500 12.5px/1.35 var(--ui);
+  color: var(--muted);
+}
+
+.chev {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--faint);
+  transition: transform 120ms ease-out, color 120ms ease-out;
+}
+
+.app:hover .chev {
+  color: var(--accent-text);
+  transform: translateX(2px);
+}
+
+/* "Added so far": the lists already imported, above the apps. */
+.added {
+  margin-top: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chev {
+    transition: none;
   }
 }

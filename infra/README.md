@@ -63,9 +63,14 @@ Each stack (and bootstrap) commits a `.terraform.lock.hcl` with hashes for `linu
 
 ### `stacks/turnstile`
 
-Cloudflare Turnstile widget `dog-ear-deals` (managed mode; domains `willnye.github.io` and `localhost`) plus two SSM
+Cloudflare Turnstile widget `dog-ear-deals` (invisible mode; domains `willnye.github.io` and `localhost`) plus two SSM
 parameters: `/dogear/prod/turnstile-sitekey` (String) and `/dogear/prod/turnstile-secret` (SecureString). Needs
 `-var cloudflare_account_id=...` and the Turnstile-scoped API token in `CLOUDFLARE_API_TOKEN`.
+
+Invisible mode means Cloudflare never asks a visitor to click: it verifies silently or not at all. The trade-off is that
+the widget can't fall back to a click, so a visitor Cloudflare can't verify silently (some content blockers, unusual
+networks) gets an error instead of a challenge. The app says so in plain words ("The quick browser check didn't
+finish...") and the person can retry.
 
 The widget secret is stored in this stack's state (the private, encrypted state bucket) as well as in SSM.
 
@@ -161,11 +166,14 @@ All AWS access is GitHub OIDC; there are no stored AWS keys.
 
 - **Pull requests** touching `infra/**` or `proxy/**` run `infra-plan.yml` (same-repo PRs only; fork PRs are
   skipped). It assumes `dogear-gha-plan` (repo variable `AWS_PLAN_ROLE_ARN`), builds the zips and runs a read-only
-  `terraform plan -lock=false` of `stacks/proxy`. The last 60 lines appear as a single PR comment (updated in
-  place on each push); a failed plan fails the check after the comment is posted.
+  `terraform plan -lock=false` of `stacks/proxy`. A value-free summary (`infra/scripts/plan-summary.sh`: each
+  changed resource's address and actions, plus totals) appears as a single PR comment, updated in place on each
+  push; a failed plan fails the check after the comment is posted. The repo is public, so its Actions logs and PR
+  comments are too: attribute values never reach either. For the full diff, run the plan locally.
 - **Pushes to `main`** (and manual runs) start `deploy.yml`. The `infra` job uses the `production` environment, so
-  it waits for a **manual approval** there. After approval it assumes `dogear-gha-deploy`
-  (`AWS_DEPLOY_ROLE_ARN`), applies `stacks/turnstile` then `stacks/proxy`, and passes `proxy_url` and `sitekey`
+  it can wait for a **manual approval** there (if the environment has required reviewers). It assumes
+  `dogear-gha-deploy` (`AWS_DEPLOY_ROLE_ARN`), plans and applies `stacks/turnstile` then `stacks/proxy` from saved
+  plans, logging only the same summary and the apply progress (no Outputs section), and passes `proxy_url` and `sitekey`
   to the `site` job, which builds `web/` and publishes it to GitHub Pages. The site job fails if either value is
   empty or the proxy URL is not `https://`. Deploys run only for changes under `infra/`, `proxy/`, `web/` or the deploy workflow (or manually).
   Deploys are serialised (`concurrency: deploy`, never cancelled); a newer push replaces an older *pending* run in

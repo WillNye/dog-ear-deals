@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { RETAILERS, RETAILER_LABEL, REGION_LABEL } from "../../../core";
 import type { Memberships, RegionCode, RetailerCode, Settings } from "../../../engine/api";
-import { MEMBERSHIP_LABEL, missingMemberships, sellsIn, type MembershipKey } from "./storeInfo";
+import { MEMBERSHIP_NAME, missingMemberships, sellsIn, type MembershipKey } from "./storeInfo";
 
 /**
  * Unsaved Stores and Region changes. Stores (tracking, memberships) and region wait for an explicit Save behind the
@@ -112,7 +112,7 @@ export function describeChanges(saved: Settings, d: Draft): string[] {
   }
   if (n.memberships) {
     for (const [k, v] of Object.entries(n.memberships) as [MembershipKey, boolean | null][]) {
-      lines.push(`${MEMBERSHIP_LABEL[k].replace(/ member\?$|\?$/, "")}: ${v ? "Yes" : "No"}`);
+      lines.push(`${MEMBERSHIP_NAME[k]}: ${v ? "Yes" : "No"}`);
     }
   }
   return lines;

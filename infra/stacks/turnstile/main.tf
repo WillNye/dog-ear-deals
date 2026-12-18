@@ -37,11 +37,12 @@ provider "aws" {
   }
 }
 
+# Invisible: Cloudflare never asks the person to click (see infra/README.md for the trade-off).
 resource "cloudflare_turnstile_widget" "site" {
   account_id = var.cloudflare_account_id
   name       = "dog-ear-deals"
   domains    = ["localhost", "willnye.github.io"] # sorted: the API may return them sorted
-  mode       = "managed"
+  mode       = "invisible"
 }
 
 resource "aws_ssm_parameter" "sitekey" {

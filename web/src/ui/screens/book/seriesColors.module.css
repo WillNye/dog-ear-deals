@@ -1,0 +1,32 @@
+/*
+ * Retailer line colours, fixed per retailer on every book ("Retailer lines" panel); dark mode lifts each one. Used by
+ * the book's price history card and the deal sheet's chart, through seriesColor() (`var(--s-<retailer>)`).
+ */
+.palette {
+  --s-librofm: #ff6a1a;
+  --s-audible: #c27f12;
+  --s-chirp: #1f8f55;
+  --s-kobo_ebook: #1b2440;
+  --s-kobo_audiobook: #1b2440;
+  --s-kindle: #3d5fc0;
+}
+
+:global([data-theme="dark"]) .palette {
+  --s-librofm: #ff8a45;
+  --s-audible: #f2b759;
+  --s-chirp: #5cd08f;
+  --s-kobo_ebook: #c9d0ea;
+  --s-kobo_audiobook: #c9d0ea;
+  --s-kindle: #8ea6ee;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .palette {
+    --s-librofm: #ff8a45;
+    --s-audible: #f2b759;
+    --s-chirp: #5cd08f;
+    --s-kobo_ebook: #c9d0ea;
+    --s-kobo_audiobook: #c9d0ea;
+    --s-kindle: #8ea6ee;
+  }
+}

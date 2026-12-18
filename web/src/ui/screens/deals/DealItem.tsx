@@ -1,7 +1,7 @@
 import { ArrowUpRight, BellOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { DealCard, RegionCode } from "../../../engine/api";
-import { Badge, BookCard, Button, LinkButton, offerPrice, type RenderMode, shortPrice, storeName } from "../../components";
+import { Badge, BookCard, Button, LinkButton, offerPrice, type RenderMode, safeRetailerUrl, shortPrice, storeName } from "../../components";
 import styles from "./DealsScreen.module.css";
 
 /** Deal ids that have already folded in once this session, so a re-render or remount doesn't replay it. */
@@ -16,14 +16,15 @@ export interface DealItemProps {
   isNew: boolean;
   /** Arrived during a check in the last few minutes: JUST NOW beside NEW (never instead of it), and it folds in. */
   justNow: boolean;
-  /** Desktop says "View deal", the phone card "View". */
-  desktop: boolean;
   onOpen: () => void;
   onMute: () => void;
 }
 
-/** One deal: the shared BookCard with the best price, where it is, the other retailers, Mute and View deal. */
-export function DealItem({ id, card, mode, region, isNew, justNow, desktop, onOpen, onMute }: DealItemProps) {
+/**
+ * One deal: the shared BookCard with the best price, the other retailers, Mute, and a link straight to the store's
+ * page for the book ("Kindle ↗", a new tab). The rest of the card opens the deal sheet.
+ */
+export function DealItem({ id, card, mode, region, isNew, justNow, onOpen, onMute }: DealItemProps) {
   const [animate] = useState(() => justNow && !foldedIn.has(id));
   useEffect(() => {
     if (justNow) foldedIn.add(id);
@@ -31,11 +32,28 @@ export function DealItem({ id, card, mode, region, isNew, justNow, desktop, onOp
 
   const best = card.best;
   const retailer = storeName(best.observation.retailer);
-  const url = best.observation.productUrl;
+  const url = safeRetailerUrl(best.observation.retailer, best.observation.productUrl);
   const also = card.others[0];
   const list = mode === "list";
 
-  const where = (
+  const alsoPrice = also && (
+    // The price never truncates; the store name gives way first.
+    <span className={styles.alsoPrice}>
+      {shortPrice(also.price, region)}
+      {card.others.length > 1 && ` +${card.others.length - 1}`}
+    </span>
+  );
+  // With a store link the link names the store ("Kindle ↗"), so the text only adds where else it's on sale.
+  const where = url ? (
+    <span className={styles.where}>
+      {also && !list && (
+        <>
+          <span className={styles.alsoName}>Also on {storeName(also.observation.retailer)}</span>
+          {alsoPrice}
+        </>
+      )}
+    </span>
+  ) : (
     <span className={styles.where}>
       <span className={styles.whereMain}>
         on <b>{retailer}</b>
@@ -43,11 +61,7 @@ export function DealItem({ id, card, mode, region, isNew, justNow, desktop, onOp
       {also && !list && (
         <>
           <span className={styles.alsoName}>· also: {storeName(also.observation.retailer)}</span>
-          {/* The price never truncates; the store name gives way first. */}
-          <span className={styles.alsoPrice}>
-            {shortPrice(also.price, region)}
-            {card.others.length > 1 && ` +${card.others.length - 1}`}
-          </span>
+          {alsoPrice}
         </>
       )}
     </span>
@@ -91,9 +105,11 @@ export function DealItem({ id, card, mode, region, isNew, justNow, desktop, onOp
               size="sm"
               href={url}
               iconAfter={<ArrowUpRight aria-hidden="true" />}
-              aria-label={`View deal on ${retailer}: ${card.title}`}
+              aria-label={`Open ${card.title} on ${retailer} (new tab)`}
+              title={`Open on ${retailer}`}
+              className={styles.storeLink}
             >
-              {desktop ? "View deal" : "View"}
+              {retailer}
             </LinkButton>
           )}
         </>

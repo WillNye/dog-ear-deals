@@ -8,8 +8,8 @@ const PROVIDERS = new Set(["amazon", "kobo", "librofm", "chirp"]);
 /**
  * /connect/:provider: where the Android share target lands (the service worker can't know where the sign-in began).
  * It sends the share on to where the sign-in began: setup's Connect step, or Settings › Stores. Without a remembered
- * start, a finished or deferred setup goes to Settings and anything else to setup. It changes nothing itself: only
- * setup ever writes the setup status.
+ * start, a finished setup goes to Settings and anything else to setup (including "deferred", the old "Set up later",
+ * which now resumes setup like any unfinished one). It changes nothing itself: only setup ever writes the setup status.
  */
 export function ShareLanding() {
   const engine = useEngine();
@@ -21,7 +21,7 @@ export function ShareLanding() {
     if (origin) return;
     let live = true;
     engine.getSettings().then(
-      (s) => live && setOrigin(s.onboarding.status === "finished" || s.onboarding.status === "deferred" ? "settings" : "setup"),
+      (s) => live && setOrigin(s.onboarding.status === "finished" ? "settings" : "setup"),
       () => live && setOrigin("settings"),
     );
     return () => {

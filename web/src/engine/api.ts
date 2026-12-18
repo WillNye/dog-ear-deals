@@ -72,7 +72,7 @@ export interface ConnectionView {
   label: string | null;
   pending: null | { kind: "amazon"; expiresAt: number } | { kind: "kobo"; code: string; activationUrl: string; expiresAt: number };
 }
-export type SignInError = "bad_credentials" | "wrong_url" | "expired" | "timeout" | "unavailable" | "disabled" | "cancelled";
+export type SignInError = "bad_credentials" | "wrong_url" | "expired" | "timeout" | "unavailable" | "disabled" | "verification_failed" | "cancelled";
 export type SignInResult = { ok: true; connection: ConnectionView } | { ok: false; error: SignInError; message: string };
 
 export type ExportPreview =

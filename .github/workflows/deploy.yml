@@ -55,18 +55,26 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          terraform -chdir=infra/stacks/turnstile init -input=false
-          terraform -chdir=infra/stacks/turnstile apply -input=false -auto-approve \
-            -var "cloudflare_account_id=$CLOUDFLARE_ACCOUNT_ID"
+          set -o pipefail
+          # Public repo, public logs: print a value-free plan summary, and apply the saved plan without the Outputs
+          # section. Errors still go to stderr.
+          terraform -chdir=infra/stacks/turnstile init -input=false -no-color
+          terraform -chdir=infra/stacks/turnstile plan -input=false -no-color -out=plan.tfplan \
+            -var "cloudflare_account_id=$CLOUDFLARE_ACCOUNT_ID" > /dev/null
+          infra/scripts/plan-summary.sh infra/stacks/turnstile plan.tfplan
+          terraform -chdir=infra/stacks/turnstile apply -input=false -no-color plan.tfplan | sed '/^Outputs:/,$d'
       - name: Apply stacks/proxy
         env:
           WORKSPACE: ${{ github.workspace }}
           TF_VAR_alert_email: ${{ vars.ALERT_EMAIL }}
         run: |
-          terraform -chdir=infra/stacks/proxy init -input=false
-          terraform -chdir=infra/stacks/proxy apply -input=false -auto-approve \
+          set -o pipefail
+          terraform -chdir=infra/stacks/proxy init -input=false -no-color
+          terraform -chdir=infra/stacks/proxy plan -input=false -no-color -out=plan.tfplan \
             -var "proxy_zip_path=$WORKSPACE/build/proxy.zip" \
-            -var "killswitch_zip_path=$WORKSPACE/build/killswitch.zip"
+            -var "killswitch_zip_path=$WORKSPACE/build/killswitch.zip" > /dev/null
+          infra/scripts/plan-summary.sh infra/stacks/proxy plan.tfplan
+          terraform -chdir=infra/stacks/proxy apply -input=false -no-color plan.tfplan | sed '/^Outputs:/,$d'
       - name: Read outputs
         id: out
         run: |

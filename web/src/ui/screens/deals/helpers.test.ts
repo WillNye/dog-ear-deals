@@ -4,8 +4,10 @@ import { decodeBookKey, encodeBookKey, formatMoney, listKnown, shownDiscount, st
 import { offerPrice, priceText } from "../../components";
 import { dealId, parseDealId } from "./format";
 import { isJustNow, JUST_NOW_MS, liveDealsFor } from "./liveDeals";
-import { filtersKey, maxPriceSteps, parseFilters, toDealsQuery } from "./params";
-import { lowestSteps, plottedCurrency } from "./Sparkline";
+import type { BookDetail, HistoryPoint } from "../../../engine/api";
+import { buildChart } from "../book/history";
+import { filtersKey, maxPriceLimit, maxPriceText, parseFilters, parseMaxPrice, toDealsQuery } from "./params";
+import { readoutAt, stepPath } from "./PriceLines";
 import { money, offer } from "./testing";
 
 describe("deals URL params", () => {
@@ -31,9 +33,33 @@ describe("deals URL params", () => {
     expect(toDealsQuery(g, { offset: 0, limit: 1 }, "all")).toMatchObject({ mode: "all", dealType: { exclude: true }, sort: "discount", dir: "desc" });
   });
 
-  it("offers max-price steps under the criteria's own max", () => {
-    expect(maxPriceSteps(1500, 2)).toEqual([300, 500, 700, 1000]);
-    expect(maxPriceSteps(1000, 0).every((v) => v < 1000 && v % 100 === 0)).toBe(true);
+  it("reads a typed max price in the currency's minor units", () => {
+    expect(parseMaxPrice("", "USD")).toBeNull();
+    expect(parseMaxPrice("   ", "USD")).toBeNull();
+    expect(parseMaxPrice("8", "USD")).toBe(800);
+    expect(parseMaxPrice("7.99", "USD")).toBe(799);
+    expect(parseMaxPrice("$7.5", "USD")).toBe(750);
+    expect(parseMaxPrice("7,99", "EUR")).toBe(799);
+    expect(parseMaxPrice("8.", "GBP")).toBe(800);
+    expect(parseMaxPrice("1500", "JPY")).toBe(1500);
+    expect(parseMaxPrice("¥1,500", "JPY")).toBe(1500);
+    expect(parseMaxPrice("20.000", "JPY")).toBe(20000);
+  });
+
+  it("refuses a max price that can't be one: negative, zero, too many decimals, too big, not a number", () => {
+    for (const bad of ["-3", "0", "0.00", "7.999", "abc", "7.9.9", "1e3", "500.01"]) expect(parseMaxPrice(bad, "USD")).toBe("invalid");
+    expect(parseMaxPrice("15.5", "JPY")).toBe("invalid");
+    expect(parseMaxPrice("20001", "JPY")).toBe("invalid");
+    expect(maxPriceLimit("USD")).toBe(50000);
+    expect(parseMaxPrice("500", "USD")).toBe(50000);
+  });
+
+  it("writes a max price back as the field's text", () => {
+    expect(maxPriceText(null, "USD")).toBe("");
+    expect(maxPriceText(1000, "USD")).toBe("10");
+    expect(maxPriceText(499, "USD")).toBe("4.99");
+    expect(maxPriceText(450, "USD")).toBe("4.50");
+    expect(maxPriceText(1500, "JPY")).toBe("1500");
   });
 });
 
@@ -82,32 +108,57 @@ describe("deals formatting", () => {
   });
 });
 
-describe("sparkline steps", () => {
-  it("labels amounts in the currency of the series it plots", () => {
-    const eur = { charged: { amount: 899, currency: "EUR" as const }, display: { amount: 899, currency: "EUR" as const }, converted: false, unconvertible: true, ratesDate: null };
-    const odd = { retailer: "kobo_ebook" as const, points: [{ at: 0, current: eur, list: eur, isHeartbeat: false }] };
-    const usd = { retailer: "kindle" as const, points: [{ at: 0, current: money(499), list: money(999), isHeartbeat: false }] };
-    expect(plottedCurrency([odd, usd])).toBe("USD");
-    expect(plottedCurrency([odd])).toBe("EUR");
-    expect(plottedCurrency([])).toBeNull();
-  });
+describe("the deal sheet's price lines", () => {
+  const p = (at: number, amount: number): HistoryPoint => ({ at, current: money(amount), list: money(1799), isHeartbeat: false });
+  function detail(history: BookDetail["history"], offered: BookDetail["offers"]): BookDetail {
+    return {
+      title: "T", authors: "A", imageUrl: null, format: "audiobook", formats: ["audiobook"], tbrFormats: ["any"], owned: [], origins: [],
+      muted: false, offers: offered, history, range: "90d", ratesDate: null,
+      summary: { lowestNow: null, lowestNowRetailer: null, retailerCount: 0, lowestEver: null, highestNow: null, bestDiscountPct: null },
+    };
+  }
 
-  it("follows the lowest price across retailers", () => {
-    const p = (at: number, amount: number) => ({ at, current: money(amount), list: money(1799), isHeartbeat: false });
-    const steps = lowestSteps(
-      [
-        { retailer: "librofm", points: [p(0, 1799), p(50, 499)] },
-        { retailer: "audible", points: [p(0, 1499), p(30, 749), p(40, 1499)] },
-      ],
-      0,
+  it("draws a line for every store with prices, and reads each store's price at a date, cheapest first", () => {
+    const model = buildChart(
+      detail(
+        [
+          { retailer: "audible", points: [p(0, 1499), p(30, 749), p(40, 1499)] },
+          { retailer: "librofm", points: [p(0, 1799), p(50, 499)] },
+        ],
+        [offer("audible", 1499, 1799), offer("librofm", 499, 1799)],
+      ),
+      "USD",
       100,
     );
-    expect(steps).toEqual([
-      { at: 0, amount: 1499 },
-      { at: 30, amount: 749 },
-      { at: 40, amount: 1499 },
-      { at: 50, amount: 499 },
-    ]);
+    expect(model.series).toEqual(["audible", "librofm"]);
+    const at30 = model.rows.find((r) => r.at === 30)!;
+    expect(readoutAt(model, at30).lines.map((l) => [l.retailer, l.price.display.amount])).toEqual([["audible", 749], ["librofm", 1799]]);
+    const today = readoutAt(model, model.rows[model.rows.length - 1]);
+    expect(today.isToday).toBe(true);
+    expect(today.lines.map((l) => l.retailer)).toEqual(["librofm", "audible"]);
+
+    const x = (t: number) => t;
+    const y = (v: number) => v;
+    // Audible: 14.99 until 30, 7.49 until 40, then 14.99 again through today.
+    expect(stepPath(model, "audible", x, y)).toBe("M0.0,15.0 H30.0 V7.5 H40.0 V15.0 H50.0 V15.0 H100.0 V15.0 H100.0");
+  });
+
+  it("breaks a store's line where it had no price, and stops it after its last price when it no longer sells the book", () => {
+    const model = buildChart(
+      detail(
+        [
+          { retailer: "audible", points: [p(0, 1499), p(60, 999)] },
+          { retailer: "chirp", points: [p(20, 1299)] },
+        ],
+        [offer("audible", 999, 1799)],
+      ),
+      "USD",
+      100,
+    );
+    const path = stepPath(model, "chirp", (t) => t, (v) => v);
+    // Chirp starts at its first price (20) and, with no offer today, ends at the next row instead of running on.
+    expect(path.startsWith("M20.0,")).toBe(true);
+    expect(path).not.toContain("H100.0");
   });
 });
 

@@ -8,6 +8,9 @@ import { DealsScreen } from "./DealsScreen";
 import { clearCollectionCache, encodeBookKey, NavTypeContext, ToastProvider } from "../../components";
 import { EngineProvider } from "../../engine/provider";
 import { dealId } from "./format";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { PRICE_LINES_BLOCK_H } from "./PriceLines";
 import { card, fakeEngine, lastUrl, money, offer, renderWith } from "./testing";
 
 // The screen loads settings, counts and the list in parallel; give the first paint a little longer than 1 s.
@@ -63,7 +66,7 @@ describe("DealsScreen with the sample engine", () => {
     engine.sample.dispose();
   });
 
-  it("opens the deal sheet: ticket, BEST row, sparkline, View deal and Mute; Esc closes it", async () => {
+  it("opens the deal sheet: ticket, BEST row, price history, View deal and Mute; Esc closes it", async () => {
     const engine = sample();
     renderWith(<DealsScreen />, engine, "/deals?mode=all");
     fireEvent.click(await screen.findByRole("button", { name: "The Lighthouse Cartographer" }));
@@ -76,6 +79,13 @@ describe("DealsScreen with the sample engine", () => {
     expect(best.textContent).toContain("Best");
     expect(within(rows).getAllByRole("listitem").length).toBeGreaterThan(1);
     expect(await within(dialog).findByRole("img", { name: /Price history, last 90 days/ })).toBeTruthy();
+    // A line for every store with prices for this book and format, not just the cheapest.
+    const lines = [...dialog.querySelectorAll("path[data-retailer]")].map((el) => el.getAttribute("data-retailer"));
+    expect(lines).toEqual(["audible", "chirp", "librofm", "kobo_audiobook"]);
+    const legend = within(dialog).getByRole("list", { name: "Stores on the chart" });
+    expect(within(legend).getAllByRole("listitem").map((li) => li.textContent)).toEqual(
+      expect.arrayContaining(["Audible", "Chirp", "Libro.fm", "Kobo"]),
+    );
     const view = within(dialog).getByRole("link", { name: /View deal on Libro\.fm/ });
     expect(view.getAttribute("href")).toMatch(/^https:/);
     expect(view.getAttribute("target")).toBe("_blank");
@@ -586,5 +596,156 @@ describe("DealsScreen on desktop", () => {
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Lowest price" }));
     await waitFor(() => expect(lastUrl()).toBe("/deals?mode=all&size=24&sort=price"));
     expect((await screen.findAllByText("Showing 1–24 of 60")).length).toBe(2);
+  });
+});
+
+describe("Deals: store links, max price, price history per store, a sheet that holds still", () => {
+  it("each deal links straight to the store's page in a new tab, without opening the sheet", async () => {
+    const engine = sample();
+    renderWith(<DealsScreen />, engine, "/deals?mode=all");
+    const link = await screen.findByRole("link", { name: "Open The Lighthouse Cartographer on Libro.fm (new tab)" });
+    expect(link.textContent).toBe("Libro.fm");
+    expect(link.getAttribute("href")).toMatch(/^https:\/\/libro\.fm\//);
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    // The link is its own element, outside the title's button that opens the sheet.
+    expect(link.closest("button")).toBeNull();
+    fireEvent.click(link);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(lastUrl()).toBe("/deals?mode=all");
+    // The rest of the card still opens the sheet.
+    fireEvent.click(screen.getByRole("button", { name: "The Lighthouse Cartographer" }));
+    expect(await screen.findByRole("dialog", { name: "The Lighthouse Cartographer" })).toBeTruthy();
+    engine.sample.dispose();
+  });
+
+  it("the card says where else the book is on sale; the link names the best store", async () => {
+    const engine = fakeEngine({ all: [card(1)], latest: [] });
+    renderWith(<DealsScreen />, engine, "/deals?mode=all");
+    const article = (await findCard("Book 001")).closest("article")!;
+    expect(article.textContent).toContain("Also on Kobo$3.00");
+    expect(within(article).getByRole("link", { name: "Open Book 001 on Kindle (new tab)" }).textContent).toBe("Kindle");
+    // No store page: no link, and the text names the store instead.
+    const noUrl = card(2, { best: offer("kindle", 201, 1499, { title: "Book 002", authors: "Author 2", url: null }), others: [] });
+    cleanup();
+    renderWith(<DealsScreen />, fakeEngine({ all: [noUrl], latest: [] }), "/deals?mode=all");
+    const bare = (await findCard("Book 002")).closest("article")!;
+    expect(within(bare).queryByRole("link")).toBeNull();
+    expect(bare.textContent).toContain("on Kindle");
+  });
+
+  it("takes a typed max price into the URL once typing pauses, in minor units, and filters the list", async () => {
+    const engine = sample();
+    renderWith(<DealsScreen />, engine, "/deals?mode=all");
+    await waitFor(() => expect(titles()).toHaveLength(8));
+    const field = screen.getByRole("textbox", { name: "Max price" }) as HTMLInputElement;
+    expect(field.value).toBe("");
+    fireEvent.change(field, { target: { value: "5" } });
+    expect(lastUrl()).toBe("/deals?mode=all");
+    await waitFor(() => expect(lastUrl()).toBe("/deals?mode=all&max=500"));
+    await waitFor(() => expect(titles()).toHaveLength(5));
+    // Enter applies at once.
+    fireEvent.change(field, { target: { value: "2.5" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(lastUrl()).toBe("/deals?mode=all&max=250");
+    // Empty means any price.
+    fireEvent.click(screen.getByRole("button", { name: "Clear max price" }));
+    await waitFor(() => expect(lastUrl()).toBe("/deals?mode=all"));
+    await waitFor(() => expect(titles()).toHaveLength(8));
+    engine.sample.dispose();
+  });
+
+  it("says what's wrong with a max price that can't be one, and keeps the last good one", async () => {
+    const engine = fakeEngine({ all: [card(1)], latest: [] });
+    renderWith(<DealsScreen />, engine, "/deals?mode=all&max=599");
+    await findCard("Book 001");
+    const field = screen.getByRole("textbox", { name: "Max price" }) as HTMLInputElement;
+    expect(field.value).toBe("5.99");
+    fireEvent.change(field, { target: { value: "-3" } });
+    expect((await screen.findByRole("alert")).textContent).toBe("Enter an amount up to $500.");
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    fireEvent.keyDown(field, { key: "Enter" });
+    await new Promise((r) => setTimeout(r, 650));
+    expect(lastUrl()).toBe("/deals?mode=all&max=599");
+    fireEvent.change(field, { target: { value: "9000" } });
+    expect(screen.getByRole("alert")).toBeTruthy();
+    fireEvent.change(field, { target: { value: "8" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("the field follows the URL: Clear filters empties it", async () => {
+    const engine = fakeEngine({ all: [card(1)], latest: [] });
+    renderWith(<DealsScreen />, engine, "/deals?mode=all&q=zzz&max=1000");
+    expect(await screen.findByRole("heading", { name: "No deals match." })).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Max price" }) as HTMLInputElement).value).toBe("10");
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect((screen.getByRole("textbox", { name: "Max price" }) as HTMLInputElement).value).toBe(""));
+    expect(lastUrl()).toBe("/deals?mode=all");
+  });
+
+  it("the price history reads every store's price on a date, by arrow keys as well as pointer", async () => {
+    const engine = sample();
+    renderWith(<DealsScreen />, engine, "/deals?mode=all");
+    fireEvent.click(await screen.findByRole("button", { name: "The Lighthouse Cartographer" }));
+    const dialog = await screen.findByRole("dialog", { name: "The Lighthouse Cartographer" });
+    const chart = await within(dialog).findByRole("group", { name: /Price history chart/ });
+    const live = document.getElementById(chart.getAttribute("aria-describedby")!)!;
+    fireEvent.focus(chart);
+    await waitFor(() => expect(live.textContent).toMatch(/^Today: /));
+    // Today: every store with an offer, cheapest first.
+    expect(live.textContent).toMatch(/^Today: Libro\.fm \$4\.99, Audible \$7\.49, Chirp \$8\.99, Kobo /);
+    fireEvent.keyDown(chart, { key: "Home" });
+    expect(live.textContent).not.toMatch(/^Today/);
+    expect(live.textContent!.split(": ")[1].split(", ")).toHaveLength(4);
+    fireEvent.blur(chart);
+    expect(live.textContent).toBe("");
+    engine.sample.dispose();
+  });
+
+  it("keeps the sheet's layout while the book's details load: the chart's place is held at its full height", async () => {
+    let release: (d: BookDetail | null) => void = () => {};
+    const c = card(1);
+    const engine = fakeEngine({ all: [c], latest: [], book: () => new Promise((r) => (release = r)) });
+    renderWith(<DealsScreen />, engine, "/deals?mode=all");
+    fireEvent.click(await screen.findByRole("button", { name: "Book 001" }));
+    const dialog = await screen.findByRole("dialog", { name: "Book 001" });
+    const placeholder = within(dialog).getByRole("status", { name: "Loading price history" });
+    expect(placeholder.style.height).toBe(`${PRICE_LINES_BLOCK_H}px`);
+    await act(async () => release(null));
+  });
+
+  // jsdom has no layout, so these guard the two CSS causes of the jitter measured in a browser (see the L5 report):
+  // a sheet sized to its content (it moved when details arrived) and a notch sticking 7px out of the scroll area.
+  it("layout guards: the deal sheet has a fixed height and a stable scrollbar gutter; perforation notches stay inside", () => {
+    const dealSheetCss = readFileSync(resolve(process.cwd(), "src/ui/screens/deals/DealSheet.module.css"), "utf8");
+    const perforationCss = readFileSync(resolve(process.cwd(), "src/ui/components/Perforation/Perforation.module.css"), "utf8");
+    const rule = (css: string, sel: string) => css.match(new RegExp(`(?:^|\\n)${sel.replace(".", "\\.")} \\{([^}]*)\\}`))?.[1] ?? "";
+    expect(rule(dealSheetCss, ".sheet")).toMatch(/height: calc\(100dvh/);
+    expect(dealSheetCss).toMatch(/\.sheet \{\s*height: min\(820px, calc\(100dvh - 96px\)\);/);
+    expect(rule(dealSheetCss, ".body")).toContain("scrollbar-gutter: stable");
+    expect(perforationCss).toMatch(/\.ticket::before \{\s*left: 0;/);
+    expect(perforationCss).toMatch(/\.ticket::after \{\s*right: 0;/);
+    expect(perforationCss).not.toMatch(/(left|right): -\d/);
+  });
+});
+
+describe("Deals: only real store pages become links", () => {
+  it("a deal whose product URL isn't the store's own https page gets no link, on the card or in the sheet", async () => {
+    const bad = (url: string, i: number) =>
+      card(i, { best: offer("kindle", 199 + i, 1499, { title: `Book 00${i}`, authors: `Author ${i}`, url }), others: [] });
+    const engine = fakeEngine({
+      all: [bad("javascript:alert(1)", 1), bad("http://www.amazon.com/dp/X", 2), bad("https://amazon.com.evil.example/dp/X", 3)],
+      latest: [],
+    });
+    renderWith(<DealsScreen />, engine, "/deals?mode=all");
+    for (const i of [1, 2, 3]) {
+      const article = (await findCard(`Book 00${i}`)).closest("article")!;
+      expect(within(article).queryByRole("link")).toBeNull();
+      expect(article.textContent).toContain("on Kindle");
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Book 001" }));
+    const dialog = await screen.findByRole("dialog", { name: "Book 001" });
+    expect(within(dialog).queryByRole("link")).toBeNull();
+    expect(within(dialog).getByRole("button", { name: "View deal" })).toBeTruthy();
   });
 });

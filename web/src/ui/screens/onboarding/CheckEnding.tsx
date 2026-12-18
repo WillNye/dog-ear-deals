@@ -32,10 +32,10 @@ export type CheckEndingProps =
 
 /** Every way the first check can end: deals, none today, a store failing, paused, stopped, or not started. */
 export function CheckEnding(props: CheckEndingProps) {
-  const { later } = useSetup();
+  const { goToApp } = useSetup();
   const now = useNow(30_000);
   const device = useDevice();
-  const toApp = () => void later();
+  const toApp = goToApp;
   useAnnounce(
     props.kind === "error" || props.kind === "needsConnection"
       ? "That check didn’t start."
@@ -135,9 +135,9 @@ function Paused({ onApp }: { onApp: () => void }) {
 function JobEnding({ job, settings, onRetry }: Extract<CheckEndingProps, { kind: "job" }>) {
   const engine = useEngine();
   const navigate = useNavigate();
-  const { later } = useSetup();
+  const { goToApp } = useSetup();
   const now = useNow(30_000);
-  const toApp = () => void later();
+  const toApp = goToApp;
   const succeeded = job.status === "succeeded";
   const paused = job.warnings.some((w) => w.code === "paused");
 

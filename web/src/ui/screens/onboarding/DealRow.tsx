@@ -2,13 +2,14 @@ import { ArrowUpRight } from "lucide-react";
 import { RETAILER_LABEL } from "../../../core";
 import type { DealCard, RegionCode } from "../../../engine/api";
 import { Badge, BookCard, LinkButton, offerPrice, shortPrice } from "../../components";
+import { safeRetailerUrl } from "../../components/storeUrl";
 import styles from "./Check.module.css";
 
 /** A deal as it lands during the first check: folded new, "on Kindle · also: Kobo $2.99", and View. */
 export function DealRow({ deal, region, fresh }: { deal: DealCard; region: RegionCode; fresh?: boolean }) {
   const best = deal.best;
   const also = deal.others.slice(0, 2).map((o) => `${RETAILER_LABEL[o.observation.retailer]} ${shortPrice(o.price, region)}`);
-  const url = best.observation.productUrl;
+  const url = safeRetailerUrl(best.observation.retailer, best.observation.productUrl);
   return (
     <BookCard
       title={deal.title}

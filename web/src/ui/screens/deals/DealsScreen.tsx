@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NavigationType, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { CURRENCY_DIGITS, REGION_CURRENCY, RETAILER_LABEL } from "../../../core";
+import { REGION_CURRENCY, RETAILER_LABEL } from "../../../core";
 import type { BookKey, ConcreteFormat, DealCard, DealsPage, RegionCode, RunGate, Settings, TbrTotals } from "../../../engine/api";
 import {
   BookCollection,
@@ -9,7 +9,6 @@ import {
   ErrorCard,
   FilterMenu,
   formatCount,
-  formatMoney,
   SearchField,
   Segmented,
   Skeleton,
@@ -42,11 +41,11 @@ import {
   CLEAR_FILTERS,
   DEAL_PARAM,
   filtersKey,
-  maxPriceSteps,
   parseFilters,
   toDealsQuery,
   type DealMode,
 } from "./params";
+import { MaxPriceError, MaxPriceField, useMaxPrice } from "./MaxPriceField";
 import { RunWarnings } from "./RunWarnings";
 import { SortMenu } from "./SortMenu";
 import { useAsync } from "./useAsync";
@@ -250,7 +249,6 @@ export function DealsScreen() {
         region={region}
         isNew={isNewCard(card)}
         justNow={isJustNow(justNow, id, now)}
-        desktop={isDesktop}
         onOpen={() => openDeal(card)}
         onMute={() => mute(card)}
       />
@@ -274,14 +272,10 @@ export function DealsScreen() {
     { value: "regular", label: "Price drops" },
     ...customTypes.map((t) => ({ value: `custom:${t}`, label: t })),
   ];
-  const criteriaMax = ctx.data?.settings.criteria.maxPrice;
   const currency = REGION_CURRENCY[region];
-  const maxSteps = criteriaMax ? maxPriceSteps(criteriaMax.amount, CURRENCY_DIGITS[criteriaMax.currency] ?? 2) : [];
-  if (filters.max !== null && !maxSteps.includes(filters.max)) maxSteps.push(filters.max);
-  const maxOptions = [
-    { value: "", label: "Any price" },
-    ...maxSteps.sort((a, b) => a - b).map((v) => ({ value: String(v), label: `Under ${formatMoney({ amount: v, currency }, region)}` })),
-  ];
+  const maxPrice = useMaxPrice(filters.max, currency, region, (max) =>
+    setFilters({ max: max === null ? null : String(max) }, { replace: true }),
+  );
   const filterMenus = (
     <>
       <FilterMenu
@@ -298,12 +292,7 @@ export function DealsScreen() {
         onValueChange={(v) => setFilters({ retailer: v })}
       />
       <FilterMenu label="Deal type" options={typeOptions} value={filters.type} onValueChange={(v) => setFilters({ type: v || null })} />
-      <FilterMenu
-        label="Max price"
-        options={maxOptions}
-        value={filters.max === null ? "" : String(filters.max)}
-        onValueChange={(v) => setFilters({ max: v || null })}
-      />
+      <MaxPriceField state={maxPrice} currency={currency} region={region} />
     </>
   );
 
@@ -405,6 +394,7 @@ export function DealsScreen() {
           <SearchField value={query} onValueChange={setQuery} placeholder="Search title or author" className={styles.search} />
           {filterMenus}
           <SortMenu variant="chip" value={filters.sort} onValueChange={(v) => setFilters({ sort: v === "discount" ? null : v })} className={styles.sort} />
+          <MaxPriceError state={maxPrice} className={styles.toolbarError} />
         </div>
       ) : (
         <>
@@ -415,6 +405,7 @@ export function DealsScreen() {
           <div className={styles.chips} role="group" aria-label="Filters">
             {filterMenus}
           </div>
+          <MaxPriceError state={maxPrice} />
         </>
       )}
 
