@@ -2,8 +2,9 @@
  * Deals URL state. Everything a reader can change (mode, search, filters, sort) lives in the search params, so Back,
  * reload and shared links keep the place. BookCollection owns page / size / view; `deal` is the open deal sheet.
  */
-import { RETAILERS } from "../../../core";
-import type { ConcreteFormat, DealSort, DealsQuery, RetailerCode, SortDir, Window } from "../../../engine/api";
+import { CURRENCY_DIGITS, RETAILERS } from "../../../core";
+import type { ConcreteFormat, CurrencyCode, DealSort, DealsQuery, Minor, RetailerCode, SortDir, Window } from "../../../engine/api";
+import { PRICE_CAP_BOUNDS, fromMajor } from "../../components";
 
 export type DealMode = "latest" | "all";
 
@@ -88,14 +89,37 @@ export function isFiltered(f: DealFilters): boolean {
 /** The setFilters update that clears search and every filter (keeps mode and sort). */
 export const CLEAR_FILTERS = { q: null, format: null, retailer: null, type: null, max: null } as const;
 
+// ---- the max-price field ---------------------------------------------------------------------------------------------
+
+/** The highest max price the field takes, in minor units: the criteria editors' own top price for the currency. */
+export function maxPriceLimit(currency: CurrencyCode): Minor {
+  return fromMajor(PRICE_CAP_BOUNDS[currency].max, currency).amount;
+}
+
 /**
- * Max-price choices under the criteria's own max ("Under $10"), in the region currency's minor units: the four
- * round amounts closest below it.
+ * The max-price field's text: "" (any price), or minor units, or "invalid". Takes "8", "8.5", "8,50", "$7.99" and
+ * grouped thousands ("1,500" yen); decimals only up to the currency's own (none for yen). Zero and anything above
+ * maxPriceLimit are invalid.
  */
-export function maxPriceSteps(criteriaMax: number, digits: 0 | 2): number[] {
-  const scale = 10 ** digits;
-  const unit = digits === 0 ? 100 : 1; // yen-like currencies: round hundreds
-  const nice = [1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 250, 300, 500, 750, 1000];
-  const steps = nice.map((n) => n * unit * scale).filter((v) => v < criteriaMax);
-  return steps.slice(-4);
+export function parseMaxPrice(text: string, currency: CurrencyCode): Minor | null | "invalid" {
+  const raw = text.replace(/[\s\u00a0$€£¥₹]|R\$/g, "");
+  if (!raw) return null;
+  const digits = CURRENCY_DIGITS[currency];
+  // Yen-like currencies have no decimals, so a separator there groups thousands ("1,500", "20.000").
+  const plain = digits === 0 && /^\d{1,3}([.,])\d{3}(\1\d{3})*$/.test(raw) ? raw.replace(/[.,]/g, "") : raw;
+  const m = /^(\d{1,7})(?:[.,](\d*))?$/.exec(plain);
+  if (!m || (m[2] ?? "").length > digits) return "invalid";
+  const whole = m[1];
+  const frac = m[2] ?? "";
+  const minor = Number(whole) * 10 ** digits + (frac ? Number(frac.padEnd(digits, "0")) : 0);
+  if (!Number.isSafeInteger(minor) || minor <= 0 || minor > maxPriceLimit(currency)) return "invalid";
+  return minor;
+}
+
+/** The field's text for a max price from the URL: "10" for 1000 cents, "4.99", "1500" yen. */
+export function maxPriceText(minor: Minor | null, currency: CurrencyCode): string {
+  if (minor === null) return "";
+  const digits = CURRENCY_DIGITS[currency];
+  if (digits === 0 || minor % 100 === 0) return String(minor / 10 ** digits);
+  return (minor / 100).toFixed(2);
 }

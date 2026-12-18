@@ -7,23 +7,26 @@
   opacity: 0.55;
 }
 
+/* Half notches, drawn inside the line's box: a whole circle centred on the edge would stick out past it and make the
+   sheet's scroll area 7px wider than the sheet (a sideways wobble, and a horizontal scrollbar where scrollbars show). */
 .ticket::before,
 .ticket::after {
   content: "";
   position: absolute;
   top: -6px;
-  width: 14px;
+  width: 7px;
   height: 14px;
-  border-radius: 50%;
   background: var(--notch, var(--scrim));
 }
 
 .ticket::before {
-  left: -7px;
+  left: 0;
+  border-radius: 0 7px 7px 0;
 }
 
 .ticket::after {
-  right: -7px;
+  right: 0;
+  border-radius: 7px 0 0 7px;
 }
 
 /* Deal-card stub divider: a dashed hairline above the actions. */

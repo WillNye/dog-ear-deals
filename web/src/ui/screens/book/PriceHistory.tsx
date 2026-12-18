@@ -7,7 +7,7 @@ import {
 import { REGION_CURRENCY, RETAILER_LABEL } from "../../../core/codes";
 import type { BookDetail, CurrencyCode, DisplayPrice, HistoryRange, RegionCode, RetailerCode } from "../../../engine/api";
 import { Segmented, cx, formatMoney, fromMajor, majorUnits, listJoin, storeName } from "../../components";
-import { buildChart, isSameDay, longDate, shortDate, xTicks, yTicks, type ChartModel, type ChartRow } from "./history";
+import { buildChart, isSameDay, longDate, seriesColor, shortDate, xTicks, yTicks, type ChartModel, type ChartRow } from "./history";
 import { formatDisplayPrice } from "./money";
 import { RANGE_LABEL, listPrice, pointDiscount } from "./prices";
 import styles from "./PriceHistory.module.css";
@@ -28,9 +28,6 @@ const RANGES: { value: HistoryRange; label: string }[] = [
   { value: "1y", label: "1 year" },
   { value: "all", label: "All" },
 ];
-
-/** Fixed per retailer on every book (the mockup's retailer lines); defined in PriceHistory.module.css per theme. */
-export const seriesColor = (r: RetailerCode) => `var(--s-${r})`;
 
 /** Price history: a step chart, one line per retailer, the list price dashed, with a 90d / 1y / All range. */
 export function PriceHistory({ detail, region, now, range, onRangeChange, headingLevel, busy }: PriceHistoryProps) {

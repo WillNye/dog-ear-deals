@@ -1,14 +1,8 @@
 /*
- * Price history card (board 00 desktop, board 05 phone/dark). Retailer line colours are fixed per retailer on every
- * book ("Retailer lines" panel); dark mode lifts each one.
+ * Price history card (board 00 desktop, board 05 phone/dark). Retailer line colours come from seriesColors.module.css.
  */
 .card {
-  --s-librofm: #ff6a1a;
-  --s-audible: #c27f12;
-  --s-chirp: #1f8f55;
-  --s-kobo_ebook: #1b2440;
-  --s-kobo_audiobook: #1b2440;
-  --s-kindle: #3d5fc0;
+  composes: palette from "./seriesColors.module.css";
   min-width: 0;
   padding: 14px 12px 8px;
   border-radius: 16px;
@@ -18,26 +12,6 @@
     0 1px 2px var(--lift),
     0 10px 24px -10px var(--lift);
   container: history / inline-size;
-}
-
-:global([data-theme="dark"]) .card {
-  --s-librofm: #ff8a45;
-  --s-audible: #f2b759;
-  --s-chirp: #5cd08f;
-  --s-kobo_ebook: #c9d0ea;
-  --s-kobo_audiobook: #c9d0ea;
-  --s-kindle: #8ea6ee;
-}
-
-@media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme="light"])) .card {
-    --s-librofm: #ff8a45;
-    --s-audible: #f2b759;
-    --s-chirp: #5cd08f;
-    --s-kobo_ebook: #c9d0ea;
-    --s-kobo_audiobook: #c9d0ea;
-    --s-kindle: #8ea6ee;
-  }
 }
 
 .busy {
