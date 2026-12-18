@@ -77,3 +77,14 @@ resource "aws_pricingplanmanager_subscription" "free" {
     aws_wafv2_web_acl.proxy.arn,
   ]
 }
+
+# The old /v1/fx cache policy (not allowed on the Free plan). Terraform deleted it in parallel with removing it from
+# the distribution, and CloudFront refuses to delete a policy still in use, so forget it instead of destroying it.
+# The unused policy costs nothing; delete it by hand (`dogear-fx`) whenever convenient, then drop this block.
+removed {
+  from = aws_cloudfront_cache_policy.fx
+
+  lifecycle {
+    destroy = false
+  }
+}
