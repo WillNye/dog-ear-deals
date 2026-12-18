@@ -17,44 +17,12 @@ resource "aws_cloudfront_origin_access_control" "proxy" {
   signing_protocol                  = "sigv4"
 }
 
-# /v1/fx is cacheable, but CORS headers depend on the viewer's Origin. The managed CachingOptimized policy neither
-# forwards Origin nor keys on it, so the app would never add Access-Control-Allow-Origin (and a response cached for
-# one Origin would be served to another). This keys the cache on Origin, which also forwards it; TTLs follow the
-# app's Cache-Control (max-age=43200), and responses without one (errors) are not cached.
-resource "aws_cloudfront_cache_policy" "fx" {
-  name        = "dogear-fx"
-  comment     = "Dog-Ear Deals /v1/fx: cache keyed on Origin, TTL from origin Cache-Control"
-  min_ttl     = 0
-  default_ttl = 0
-  max_ttl     = 86400
-
-  parameters_in_cache_key_and_forwarded_to_origin {
-    enable_accept_encoding_brotli = true
-    enable_accept_encoding_gzip   = true
-
-    cookies_config {
-      cookie_behavior = "none"
-    }
-
-    headers_config {
-      header_behavior = "whitelist"
-
-      headers {
-        items = ["Origin"]
-      }
-    }
-
-    query_strings_config {
-      query_string_behavior = "none"
-    }
-  }
-}
-
+# The Free plan allows only managed cache policies: everything uses CachingDisabled. /v1/fx answers with
+# Cache-Control max-age=43200, so browsers cache the rates themselves.
 resource "aws_cloudfront_distribution" "proxy" {
   enabled         = true
   comment         = "Dog-Ear Deals proxy"
   is_ipv6_enabled = true
-  price_class     = "PriceClass_100"
   web_acl_id      = aws_wafv2_web_acl.proxy.arn
 
   origin {
@@ -84,15 +52,6 @@ resource "aws_cloudfront_distribution" "proxy" {
   }
 
   # Simple cross-origin GETs need no preflight, so OPTIONS is not routed here.
-  ordered_cache_behavior {
-    path_pattern           = "/v1/fx"
-    target_origin_id       = local.proxy_origin_id
-    allowed_methods        = ["GET", "HEAD"]
-    cached_methods         = ["GET", "HEAD"]
-    viewer_protocol_policy = "https-only"
-    cache_policy_id        = aws_cloudfront_cache_policy.fx.id
-  }
-
   restrictions {
     geo_restriction {
       restriction_type = "none"

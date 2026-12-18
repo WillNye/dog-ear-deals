@@ -74,18 +74,14 @@ The widget secret is stored in this stack's state (the private, encrypted state 
 - Proxy Lambda `dogear-proxy` (Python 3.13, arm64, 256 MB, 360 s, unreserved by default) with the Lambda Web
   Adapter layer, a `RESPONSE_STREAM` Function URL (`AWS_IAM`), and a 3-day log group. Production CORS and Turnstile
   hostnames are `https://willnye.github.io` / `willnye.github.io` only; local development uses a local proxy.
-- CloudFront distribution (HTTPS-only, OAC to the Function URL, `PriceClass_100`, no logging) and a CloudFront-scope
-  WAF web ACL `dogear-proxy` in us-east-1 with four rules, in priority order: `kill-switch` (IP sets), `rate-per-ip`,
-  `shape`, `rate-fx-per-ip`. The Free plan includes five rules; the ACL also avoids the features that need Pro or
-  above: every action is a plain `block {}` (no custom response, status or body) and no rule reads a request header
-  (`shape` looks only at the URI path and method; there is no per-session rate limit, and the app already rejects
-  `/v1/op` without a valid session with a 401). Allowed shapes: POST/OPTIONS `/v1/op`, POST/OPTIONS `/v1/session`,
-  GET/HEAD/OPTIONS `/v1/fx`. A plain WAF block is a 403 without CORS headers, so the browser sees a network failure.
-  The web client therefore cannot tell "paused by the kill switch" from "unavailable" until Plan 2 adds an
-  out-of-band status signal. The only status the app still sends is 503 `disabled` (the SSM flag, via
-  `_DisabledGate`). A WAF block reaches the browser as a 403 or a network failure, never as a 429. `rate_limited`
-  stays reserved in the web transport (its 429 mapping is currently dead code). A `check` block in `waf.tf` warns if
-  the ACL is declared with more than five rules.
+- CloudFront distribution (HTTPS-only, OAC to the Function URL, all edge locations, managed `CachingDisabled` and
+  `AllViewerExceptHostHeader` policies, no logging) and a CloudFront-scope WAF web ACL `dogear-proxy` in us-east-1 with
+  two rules, in priority order: `kill-switch` (IP sets) and `rate-per-ip` (300 requests per 5 minutes per IP). Both
+  are on the CloudFront Free plan, checked against it on 2026-12-18. The Free plan refuses price classes, custom cache
+  policies, and WAF byte-match or size rules, so the request-shape filter, the `/v1/fx` rate limit and the `/v1/fx`
+  edge cache were dropped. The app rejects other paths and methods (404/405), oversized bodies (64 KiB) and `/v1/op`
+  without a valid session (401), and browsers cache `/v1/fx` for 12 hours. A plain WAF block is a 403 without CORS
+  headers; the web client tells it apart from a network failure with a no-cors probe and shows "Checks are paused".
 - Kill switch `dogear-killswitch`: triggered by the `dogear-burst-cost` alarm and the `dogear-monthly` budget (via
   SNS `dogear-alerts`) and by an hourly month-to-date check. It fills the WAF kill IP sets, sets the proxy's
   concurrency to 0, sets `/dogear/prod/proxy-disabled` to `true`, and emails via `dogear-notices`. Terraform ignores
@@ -146,11 +142,10 @@ CloudFront refuses to replace the distribution's web ACL or delete the distribut
   concurrency for the proxy (`proxy_reserved_concurrency`) and keep at least 1 unreserved unit free for the kill
   switch, so the kill path cannot be starved.
 
-- **Free-plan eligibility.** Confirm that the account can subscribe to CloudFront flat-rate plans, and that the Free
-  tier accepts this web ACL (four rules, including IP-set rules; AWS's Free-plan page does not mention IP sets),
-  `PriceClass_100`, and the custom `dogear-fx` cache policy. If it does not accept the IP-set rules, drop the
-  `kill-switch` rule: the kill then relies on Lambda reserved concurrency 0 plus the SSM disabled flag. For any other
-  rejection, use the fallback above.
+- **Free-plan eligibility.** Confirmed 2026-12-18: the account can subscribe, and the Free tier accepts IP set rules,
+  rate-based rules without a scope-down, geo match, IPv6, a Lambda Function URL origin with OAC and managed policies.
+  It refuses `PriceClass_100`, custom cache policies, and WAF byte-match or size-constraint rules. Once subscribed,
+  CloudFront and WAF reject any update that adds a refused feature, so a mistake fails the apply instead of billing.
 - The Lambda Web Adapter layer `arn:aws:lambda:us-east-2:753240598075:layer:LambdaAdapterLayerArm64:30` (the
   `lwa_layer_arn` default) has been verified to exist for arm64.
 
