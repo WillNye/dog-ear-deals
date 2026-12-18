@@ -302,6 +302,31 @@ describe("connect", () => {
     expect(document.body.textContent).not.toMatch(/proxy/);
   });
 
+  it("says the browser check didn't finish when Kobo can't be reached for that reason", async () => {
+    const engine = fakeEngine({
+      listConnections: async () => [conn("kobo")],
+      koboBegin: async () => ({ ok: false as const, error: "verification_failed", message: "x" }),
+      getSettings: async () => settings({ trackedRetailers: ["kobo_ebook"] }),
+    });
+    renderAt("/setup/connect?connect=kobo", { engine });
+    expect(await screen.findByText("Kobo didn’t connect")).toBeTruthy();
+    expect(await screen.findByText(/quick browser check didn’t finish/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/isn’t answering/);
+  });
+
+  it("says the browser check didn't finish when Amazon sign-in fails for that reason", async () => {
+    await track("audible");
+    renderAt("/setup/connect?connect=amazon");
+    vi.spyOn(sample!, "amazonComplete").mockResolvedValue({ ok: false, error: "verification_failed", message: "x" });
+    const dialog = await screen.findByRole("dialog");
+    vi.spyOn(window, "open").mockReturnValue(null);
+    fireEvent.click(within(dialog).getByRole("button", { name: /Open Amazon sign-in/ }));
+    const field = await screen.findByLabelText(/Page not found/, {}, SLOW);
+    fireEvent.change(field, { target: { value: "https://www.amazon.com/ap/maplanding?x=1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Use" }));
+    expect(await screen.findByText(/quick browser check didn’t finish/, {}, SLOW)).toBeTruthy();
+  });
+
   it("lets Chirp be used without signing in", async () => {
     await track("chirp");
     renderAt("/setup/connect?connect=chirp");

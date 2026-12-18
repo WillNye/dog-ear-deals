@@ -69,7 +69,7 @@ def random_hex(length: int) -> str:
 POLL_PATH = "/ActivateOnWeb/CheckStatus"
 """The legacy activation status endpoint (its query comes from the page)."""
 
-_LOCALE_POLL_PATH = re.compile(r"/[a-z]{2}/[a-z]{2}(-[a-z]{2})?/activateonweb/poll", re.IGNORECASE)
+_LOCALE_POLL_PATH = re.compile(r"/[a-z]{2}/[a-z]{2}(-[a-z]{2})?/activateonweb/poll", re.IGNORECASE | re.ASCII)
 """The current one: `/<country>/<language>/activateonweb/poll`, queried with the page's `workflowId`."""
 
 _WORKFLOW_ID_QUERY = re.compile(r"workflowId=[0-9A-Za-z-]{1,64}")

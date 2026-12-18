@@ -82,7 +82,7 @@ ALLOWED: tuple[Allowed, ...] = (
     Allowed("Kobo activation page", "GET", r"auth\.kobobooks\.com", "/ActivateOnWeb",
             frozenset({"kobo.activateStart"})),
     Allowed("Kobo activation status poll", "POST", r"auth\.kobobooks\.com",
-            r"/ActivateOnWeb/CheckStatus|(?i:/[a-z]{2}/[a-z]{2}(-[a-z]{2})?/activateonweb/poll)",
+            r"/ActivateOnWeb/CheckStatus|(?ai:/[a-z]{2}/[a-z]{2}(-[a-z]{2})?/activateonweb/poll)",
             frozenset({"kobo.activatePoll"})),
     Allowed("Kobo device sign-in", "POST", r"storeapi\.kobo\.com", "/v1/auth/device", frozenset({"kobo.activatePoll"})),
     Allowed("Kobo access-token refresh", "POST", r"storeapi\.kobo\.com", "/v1/auth/refresh", KOBO_STORE_OPS),
