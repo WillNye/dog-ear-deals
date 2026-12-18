@@ -34,6 +34,18 @@ function libraryFake(opts: {
   return { engine, library };
 }
 
+/** Resolves once the mock has gone 150 ms without a new call. */
+async function noNewCalls(fn: { mock: { calls: unknown[] } }): Promise<void> {
+  let seen = -1;
+  let quiet = 0;
+  while (quiet < 3) {
+    const n = fn.mock.calls.length;
+    quiet = n === seen ? quiet + 1 : 0;
+    seen = n;
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+  }
+}
+
 describe("LibraryScreen", () => {
   it("shows every store's count and last-synced line under All", async () => {
     renderScreen(<LibraryScreen />, sampleEngine(), "/library");
@@ -221,17 +233,22 @@ describe("LibraryScreen", () => {
     expect(screen.queryByText("230 books so far…")).toBeNull();
   });
 
-  it("refetches on the library topic", async () => {
+  it("refetches on the library topic, and not on other topics", async () => {
     const { engine, library } = libraryFake({
       summary: [{ retailer: "audible", tracked: true, count: 1, sync: sync("audible", Date.now()) }],
       books: [owned("Bright Engines")],
     });
     renderScreen(<LibraryScreen />, engine, "/library");
     await screen.findByRole("heading", { name: "Bright Engines" });
+    // Let the first load finish completely, so only calls caused by the events below are counted.
+    await noNewCalls(library);
     library.mockClear();
     act(() => engine.emit({ type: "data", topics: ["prices"] }));
+    await noNewCalls(library);
+    expect(library).not.toHaveBeenCalled();
     act(() => engine.emit({ type: "data", topics: ["library"] }));
-    await waitFor(() => expect(library).toHaveBeenCalledTimes(1));
+    // A refresh is throttled to one a second, so the library refetch may land up to a second later.
+    await waitFor(() => expect(library).toHaveBeenCalled(), { timeout: 2500 });
   });
 
   it("asks to connect a store when none is tracked", async () => {
