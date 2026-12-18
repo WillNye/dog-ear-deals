@@ -1,0 +1,268 @@
+{
+  "name": "unidecode",
+  "version": 1,
+  "source": {
+    "repo": "tbr-deal-finder",
+    "commit": "9cedd96",
+    "function": "unidecode.unidecode",
+    "libs": {
+      "Unidecode": "1.4.0",
+      "Levenshtein": "0.27.1",
+      "rapidfuzz": "3.13.0"
+    }
+  },
+  "cases": [
+    {
+      "id": "empty",
+      "args": [
+        ""
+      ],
+      "expected": ""
+    },
+    {
+      "id": "ascii",
+      "args": [
+        "Plain ASCII text 123"
+      ],
+      "expected": "Plain ASCII text 123"
+    },
+    {
+      "id": "acute",
+      "args": [
+        "é"
+      ],
+      "expected": "e"
+    },
+    {
+      "id": "accented-word",
+      "args": [
+        "Renée Ørsted"
+      ],
+      "expected": "Renee Orsted"
+    },
+    {
+      "id": "eszett",
+      "args": [
+        "Straße"
+      ],
+      "expected": "Strasse"
+    },
+    {
+      "id": "l-stroke",
+      "args": [
+        "Łódź"
+      ],
+      "expected": "Lodz"
+    },
+    {
+      "id": "o-slash",
+      "args": [
+        "Søren"
+      ],
+      "expected": "Soren"
+    },
+    {
+      "id": "cedilla",
+      "args": [
+        "Façade"
+      ],
+      "expected": "Facade"
+    },
+    {
+      "id": "tilde",
+      "args": [
+        "São Paulo"
+      ],
+      "expected": "Sao Paulo"
+    },
+    {
+      "id": "cyrillic",
+      "args": [
+        "Фёдор Плотников"
+      ],
+      "expected": "Fiodor Plotnikov"
+    },
+    {
+      "id": "greek",
+      "args": [
+        "Νίκος Αλεξίου"
+      ],
+      "expected": "Nikos Alexiou"
+    },
+    {
+      "id": "japanese-kanji",
+      "args": [
+        "山田 花子"
+      ],
+      "expected": "Shan Tian  Hua Zi "
+    },
+    {
+      "id": "japanese-kana",
+      "args": [
+        "カフェ"
+      ],
+      "expected": "kahue"
+    },
+    {
+      "id": "chinese",
+      "args": [
+        "三つの星"
+      ],
+      "expected": "San tsunoXing "
+    },
+    {
+      "id": "korean",
+      "args": [
+        "한국어"
+      ],
+      "expected": "hangugeo"
+    },
+    {
+      "id": "arabic",
+      "args": [
+        "ليلى حداد"
+      ],
+      "expected": "lyl~ Hdd"
+    },
+    {
+      "id": "hebrew",
+      "args": [
+        "שלום"
+      ],
+      "expected": "SHlvm"
+    },
+    {
+      "id": "devanagari",
+      "args": [
+        "नमस्ते"
+      ],
+      "expected": "nmste"
+    },
+    {
+      "id": "thai",
+      "args": [
+        "สวัสดี"
+      ],
+      "expected": "swasdii"
+    },
+    {
+      "id": "emoji",
+      "args": [
+        "🐈🌟"
+      ],
+      "expected": ""
+    },
+    {
+      "id": "ligature-ae",
+      "args": [
+        "Æther æon"
+      ],
+      "expected": "AEther aeon"
+    },
+    {
+      "id": "ligature-fi",
+      "args": [
+        "ﬁ ﬂ ﬃ"
+      ],
+      "expected": "fi fl ffi"
+    },
+    {
+      "id": "ligature-oe",
+      "args": [
+        "Œuvre"
+      ],
+      "expected": "OEuvre"
+    },
+    {
+      "id": "curly-quotes",
+      "args": [
+        "“Last” Wizard’s"
+      ],
+      "expected": "\"Last\" Wizard's"
+    },
+    {
+      "id": "dashes",
+      "args": [
+        "a–b—c"
+      ],
+      "expected": "a-b--c"
+    },
+    {
+      "id": "ellipsis",
+      "args": [
+        "Wait…"
+      ],
+      "expected": "Wait..."
+    },
+    {
+      "id": "nbsp",
+      "args": [
+        "a b"
+      ],
+      "expected": "a b"
+    },
+    {
+      "id": "fullwidth",
+      "args": [
+        "ＡＢＣ１２３"
+      ],
+      "expected": "ABC123"
+    },
+    {
+      "id": "fullwidth-colon",
+      "args": [
+        "："
+      ],
+      "expected": ":"
+    },
+    {
+      "id": "roman-numeral",
+      "args": [
+        "Ⅻ"
+      ],
+      "expected": "XII"
+    },
+    {
+      "id": "superscript",
+      "args": [
+        "x²"
+      ],
+      "expected": "x2"
+    },
+    {
+      "id": "vulgar-half",
+      "args": [
+        "½"
+      ],
+      "expected": " 1/2"
+    },
+    {
+      "id": "currency",
+      "args": [
+        "€£¥₹"
+      ],
+      "expected": "EURPSY=Rs"
+    },
+    {
+      "id": "combining-mark",
+      "args": [
+        "é"
+      ],
+      "expected": "e"
+    },
+    {
+      "id": "vietnamese",
+      "args": [
+        "Tiếng Việt"
+      ],
+      "expected": "Tieng Viet"
+    },
+    {
+      "id": "icelandic",
+      "args": [
+        "Þór Ðuríð"
+      ],
+      "expected": "Thor Durid"
+    }
+  ]
+}

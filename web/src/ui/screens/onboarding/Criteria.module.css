@@ -1,0 +1,144 @@
+/* "Show me deals at least [30%] off and under [$8]." */
+.wrap {
+  min-width: 0;
+}
+
+.sent {
+  font: 700 19px/1.6 var(--disp);
+  letter-spacing: -0.015em;
+}
+
+.sm .sent {
+  font-size: 16px;
+}
+
+.val {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 0 6px 0 10px;
+  margin: 0 2px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  box-shadow: inset 0 -2px 0 rgba(194, 65, 12, 0.22);
+  font: 800 16px/1 var(--ui);
+  color: var(--accent-text);
+  vertical-align: 1px;
+  position: relative;
+}
+
+/* 44px hit area */
+.val::before {
+  content: "";
+  position: absolute;
+  inset: -6px -2px;
+}
+
+.val svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.6;
+  color: var(--text);
+  transition: transform 160ms ease-out;
+}
+
+.valOn {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
+}
+
+.valOn svg {
+  color: var(--on-accent);
+  transform: rotate(180deg);
+}
+
+.editorWrap {
+  /* Clears the sticky "Run my first check" footer when scrolled into view on phones. */
+  scroll-margin-bottom: 150px;
+}
+
+.editor {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--sunk);
+}
+
+.erow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.erow b {
+  display: block;
+  font: 700 14px/1.2 var(--ui);
+}
+
+.erow span {
+  display: block;
+  margin-top: 2px;
+  font: 500 12px/1.2 var(--ui);
+  color: var(--muted);
+}
+
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.chip {
+  position: relative;
+  min-width: 52px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--r-chip);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  font: 700 13.5px/1 var(--ui);
+}
+
+.chip::before {
+  content: "";
+  position: absolute;
+  inset: -4px -1px;
+}
+
+.chipOn {
+  background: var(--text);
+  color: var(--paper);
+  box-shadow: none;
+}
+
+.err {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font: 600 13px/1.3 var(--ui);
+  color: var(--accent-text);
+}
+
+.err svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+@media (min-width: 900px) {
+  .editorWrap {
+    scroll-margin-bottom: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .val svg {
+    transition: none;
+  }
+}

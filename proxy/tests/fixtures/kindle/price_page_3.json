@@ -1,0 +1,91 @@
+{
+  "resources": [
+    {
+      "asin": "B0TEST0004",
+      "personalizedActionOutput": {
+        "personalizedActions": [
+          {
+            "actionType": "Borrow",
+            "actionProgram": {
+              "programCode": "KINDLE_UNLIMITED"
+            },
+            "offer": {}
+          },
+          {
+            "actionType": "Buy",
+            "offer": {
+              "digitalPrice": {
+                "value": 0.99,
+                "currency": "USD"
+              },
+              "fullPrice": {
+                "value": 8.95,
+                "currency": "USD"
+              }
+            }
+          },
+          {
+            "actionType": "Sample",
+            "offer": {}
+          }
+        ]
+      }
+    },
+    {
+      "asin": "B0TEST0005",
+      "personalizedActionOutput": {
+        "personalizedActions": [
+          {
+            "actionType": "Buy",
+            "offer": {
+              "digitalPrice": {
+                "value": 10.99,
+                "currency": "USD"
+              },
+              "fullPrice": {
+                "value": 10.99,
+                "currency": "USD"
+              }
+            }
+          },
+          {
+            "actionType": "Sample",
+            "offer": {}
+          },
+          {
+            "actionType": "Gift",
+            "offer": {}
+          }
+        ]
+      }
+    },
+    {
+      "asin": "B0TEST0006",
+      "personalizedActionOutput": {
+        "personalizedActions": [
+          {
+            "actionType": "Buy",
+            "offer": {
+              "digitalPrice": {
+                "value": 0.99,
+                "currency": "USD"
+              },
+              "fullPrice": {
+                "value": 7.94,
+                "currency": "USD"
+              }
+            }
+          },
+          {
+            "actionType": "Sample",
+            "offer": {}
+          },
+          {
+            "actionType": "Gift",
+            "offer": {}
+          }
+        ]
+      }
+    }
+  ]
+}

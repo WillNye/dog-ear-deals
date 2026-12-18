@@ -1,0 +1,189 @@
+/* Typographic 2:3 covers with a soft two-layer shadow and a spine highlight. Palettes c1–c8 are the mockup's. */
+.cover {
+  position: relative;
+  flex: none;
+  width: var(--cover-w, 64px);
+  aspect-ratio: 2 / 3;
+  border-radius: var(--r-cover);
+  overflow: hidden;
+  container-type: inline-size;
+  box-shadow:
+    0 1px 1.5px rgba(16, 22, 40, 0.22),
+    0 8px 16px -6px rgba(16, 22, 40, 0.35);
+  background: var(--sunk);
+}
+
+.cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.22) 0, rgba(255, 255, 255, 0.18) 2.5%, rgba(0, 0, 0, 0.06) 6%, transparent 10%);
+  pointer-events: none;
+}
+
+.img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.art {
+  position: absolute;
+  inset: 0;
+  padding: 10cqw 9cqw 9cqw 12cqw;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.cover .ct {
+  font: 800 15cqw/0.94 var(--disp);
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.025em;
+  position: relative;
+  z-index: 1;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cover .ca {
+  font: 700 6.8cqw/1 var(--ui);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  position: relative;
+  z-index: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.c1 {
+  background:
+    radial-gradient(circle at 70% 66%, #f7d98e 0 8%, transparent 8.6%),
+    conic-gradient(from 238deg at 70% 66%, rgba(247, 217, 142, 0.38) 0 34deg, transparent 34deg),
+    linear-gradient(#17414f, #0f2f3a);
+  color: #f6ebd6;
+}
+
+.c1 .art::before {
+  content: "";
+  position: absolute;
+  left: 62%;
+  top: 70%;
+  width: 16%;
+  height: 30%;
+  background: #f6ebd6;
+  clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%);
+}
+
+.c2 {
+  background:
+    radial-gradient(circle at 66% 58%, #d2462e 0 5%, transparent 5.6%),
+    repeating-linear-gradient(0deg, rgba(26, 27, 58, 0.2) 0 1px, transparent 1px 11%),
+    repeating-linear-gradient(90deg, rgba(26, 27, 58, 0.2) 0 1px, transparent 1px 16.6%),
+    #edb843;
+  color: #1a1b3a;
+}
+
+.c3 {
+  background:
+    linear-gradient(transparent 52%, #e8523f 52% 60%, transparent 60%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.09) 0 1px, transparent 1px 4px),
+    #23232c;
+  color: #f2eee6;
+}
+
+.c4 {
+  background:
+    radial-gradient(circle at 28% 74%, #c9573f 0 7%, transparent 7.5%),
+    radial-gradient(circle at 56% 84%, #c9573f 0 6%, transparent 6.5%),
+    radial-gradient(circle at 78% 70%, #e07a4f 0 5.5%, transparent 6%),
+    radial-gradient(ellipse at 50% 120%, #5e7f55 0 45%, transparent 45.5%),
+    #a4bc95;
+  color: #1e2c21;
+}
+
+.c5 {
+  background:
+    radial-gradient(circle at 74% 52%, #f08a5d 0 12%, transparent 12.6%),
+    repeating-linear-gradient(176deg, transparent 0 9px, rgba(241, 230, 210, 0.35) 9px 11px) 0 62% / 100% 40% no-repeat,
+    #24345e;
+  color: #f1e6d2;
+}
+
+.c6 {
+  background: #e2e8ee;
+  color: #2a3552;
+}
+
+.c6 .art::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 46%;
+  height: 18%;
+  background:
+    linear-gradient(135deg, #3b4a6b 25%, transparent 25%) 0 0 / 20% 100%,
+    linear-gradient(225deg, #3b4a6b 25%, transparent 25%) 0 0 / 20% 100%;
+}
+
+.c6 .art::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 64%;
+  bottom: 0;
+  background: #3b4a6b;
+}
+
+.c6 .ca {
+  color: #e2e8ee;
+}
+
+.c7 {
+  background: linear-gradient(#dc9a8e 0 40%, #f3e2d0 40% 50%, #7a3b3b 50% 57%, #e6b27a 57% 70%, #f3e2d0 70% 76%, #b95e58 76%);
+  color: #3a1e1e;
+}
+
+.c7 .ca {
+  color: #3a1e1e;
+  background: #f3e2d0;
+  align-self: flex-start;
+  padding: 2cqw 3cqw;
+}
+
+.c8 {
+  background:
+    repeating-linear-gradient(103deg, rgba(238, 242, 245, 0.2) 0 1px, transparent 1px 7px),
+    linear-gradient(#5b6d80, #43515f);
+  color: #eef2f5;
+}
+
+/* Muted books (the mockup's .cv.mute): desaturated and faded. Dark mode fades less, so the cover still reads
+   against the dark page. */
+.muted {
+  filter: grayscale(0.85);
+  opacity: 0.5;
+}
+
+:global([data-theme="dark"]) .muted {
+  opacity: 0.62;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .muted {
+    opacity: 0.62;
+  }
+}
+
+:global([data-theme="light"]) .muted {
+  opacity: 0.5;
+}

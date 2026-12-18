@@ -1,0 +1,668 @@
+{
+  "name": "book_match_index",
+  "version": 1,
+  "source": {
+    "repo": "tbr-deal-finder",
+    "commit": "9cedd96",
+    "function": "tbr_deal_finder.book_match.BookMatchIndex.matches",
+    "libs": {
+      "Unidecode": "1.4.0",
+      "Levenshtein": "0.27.1",
+      "rapidfuzz": "3.13.0"
+    }
+  },
+  "cases": [
+    {
+      "id": "exact",
+      "args": [
+        [
+          {
+            "title": "Glass Rivers",
+            "authors": "Avery Quill"
+          }
+        ],
+        {
+          "title": "Glass Rivers",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "empty-index",
+      "args": [
+        [],
+        {
+          "title": "Glass Rivers",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "subtitle-dropped",
+      "args": [
+        [
+          {
+            "title": "Glass Rivers: A Novel",
+            "authors": "Avery Quill"
+          }
+        ],
+        {
+          "title": "Glass Rivers",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "series-paren-dropped",
+      "args": [
+        [
+          {
+            "title": "Glass Rivers (Ember Cycle, #1)",
+            "authors": "Avery Quill"
+          }
+        ],
+        {
+          "title": "Glass Rivers",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "case-differs",
+      "args": [
+        [
+          {
+            "title": "glass rivers",
+            "authors": "Avery Quill"
+          }
+        ],
+        {
+          "title": "Glass Rivers",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "leading-article",
+      "args": [
+        [
+          {
+            "title": "The Glass Rivers",
+            "authors": "Avery Quill"
+          }
+        ],
+        {
+          "title": "Glass Rivers",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "digit-vs-word",
+      "args": [
+        [
+          {
+            "title": "One Hundred Years of Rain",
+            "authors": "Ada Finch"
+          }
+        ],
+        {
+          "title": "100 Years of Rain",
+          "authors": "Ada Finch"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "accents",
+      "args": [
+        [
+          {
+            "title": "Les Misérables d'Été",
+            "authors": "Renée Ørsted"
+          }
+        ],
+        {
+          "title": "Les Miserables d'Ete",
+          "authors": "Renee Orsted"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "punctuation",
+      "args": [
+        [
+          {
+            "title": "What?! Really... Yes!",
+            "authors": "Avery Quill"
+          }
+        ],
+        {
+          "title": "What Really Yes",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "author-typo",
+      "args": [
+        [
+          {
+            "title": "Glass Rivers",
+            "authors": "Avery Quil"
+          }
+        ],
+        {
+          "title": "Glass Rivers",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "author-different",
+      "args": [
+        [
+          {
+            "title": "Glass Rivers",
+            "authors": "Borin Tash"
+          }
+        ],
+        {
+          "title": "Glass Rivers",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "title-different",
+      "args": [
+        [
+          {
+            "title": "Iron Rivers",
+            "authors": "Avery Quill"
+          }
+        ],
+        {
+          "title": "Glass Rivers",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "translator-credit",
+      "args": [
+        [
+          {
+            "title": "Glass Rivers",
+            "authors": "Avery Quill, Ilse Borne - translator"
+          }
+        ],
+        {
+          "title": "Glass Rivers",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "narrator-credit",
+      "args": [
+        [
+          {
+            "title": "Glass Rivers",
+            "authors": "Avery Quill, Kit Sorrel (Narrator)"
+          }
+        ],
+        {
+          "title": "Glass Rivers",
+          "authors": "Kit Sorrel"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "imprint-credit",
+      "args": [
+        [
+          {
+            "title": "Glass Rivers",
+            "authors": "Northlight Audio, Avery Quill"
+          }
+        ],
+        {
+          "title": "Glass Rivers",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "imprint-only",
+      "args": [
+        [
+          {
+            "title": "Glass Rivers",
+            "authors": "Bramble Studios"
+          }
+        ],
+        {
+          "title": "Glass Rivers",
+          "authors": "Bramble Studios"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "initials-spacing",
+      "args": [
+        [
+          {
+            "title": "Lantern Song",
+            "authors": "J.R.R. Tallow"
+          }
+        ],
+        {
+          "title": "Lantern Song",
+          "authors": "J. R. R. Tallow"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "jr-suffix",
+      "args": [
+        [
+          {
+            "title": "Lantern Song",
+            "authors": "Marcus Vane Jr."
+          }
+        ],
+        {
+          "title": "Lantern Song",
+          "authors": "Marcus Vane"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "co-author-order",
+      "args": [
+        [
+          {
+            "title": "Lantern Song",
+            "authors": "Zed Marlow, Ada Finch"
+          }
+        ],
+        {
+          "title": "Lantern Song",
+          "authors": "Ada Finch, Zed Marlow"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "one-co-author",
+      "args": [
+        [
+          {
+            "title": "Lantern Song",
+            "authors": "Zed Marlow, Ada Finch"
+          }
+        ],
+        {
+          "title": "Lantern Song",
+          "authors": "Ada Finch"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "several-matches-ascending",
+      "args": [
+        [
+          {
+            "title": "Glass Rivers",
+            "authors": "Avery Quill"
+          },
+          {
+            "title": "Iron Rivers",
+            "authors": "Avery Quill"
+          },
+          {
+            "title": "Glass Rivers: Deluxe",
+            "authors": "Avery Quill"
+          }
+        ],
+        {
+          "title": "Glass Rivers",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": [
+        0,
+        2
+      ]
+    },
+    {
+      "id": "duplicates-in-index",
+      "args": [
+        [
+          {
+            "title": "Glass Rivers",
+            "authors": "Avery Quill"
+          },
+          {
+            "title": "Glass Rivers",
+            "authors": "Avery Quill"
+          }
+        ],
+        {
+          "title": "Glass Rivers",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "exact-then-loose-order",
+      "args": [
+        [
+          {
+            "title": "The Glass Rivers",
+            "authors": "Avery Quill"
+          },
+          {
+            "title": "Glass Rivers",
+            "authors": "Avery Quill"
+          }
+        ],
+        {
+          "title": "Glass Rivers",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "empty-query-authors",
+      "args": [
+        [
+          {
+            "title": "Glass Rivers",
+            "authors": ""
+          }
+        ],
+        {
+          "title": "Glass Rivers",
+          "authors": ""
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "empty-index-authors",
+      "args": [
+        [
+          {
+            "title": "Glass Rivers",
+            "authors": ""
+          }
+        ],
+        {
+          "title": "Glass Rivers",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "empty-title",
+      "args": [
+        [
+          {
+            "title": "",
+            "authors": "Avery Quill"
+          }
+        ],
+        {
+          "title": "",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "paren-only-title",
+      "args": [
+        [
+          {
+            "title": "(Untitled)",
+            "authors": "Avery Quill"
+          }
+        ],
+        {
+          "title": ": A Novel",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "cjk",
+      "args": [
+        [
+          {
+            "title": "海辺の図書館",
+            "authors": "山田 花子"
+          }
+        ],
+        {
+          "title": "海辺の図書館",
+          "authors": "山田 花子"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "cjk-different",
+      "args": [
+        [
+          {
+            "title": "海辺の図書館",
+            "authors": "山田 花子"
+          }
+        ],
+        {
+          "title": "山の図書館",
+          "authors": "山田 花子"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "cyrillic",
+      "args": [
+        [
+          {
+            "title": "Тихий сад",
+            "authors": "Фёдор Плотников"
+          }
+        ],
+        {
+          "title": "Tikhii sad",
+          "authors": "Fedor Plotnikov"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "seven-digit-number",
+      "args": [
+        [
+          {
+            "title": "Room 1234567",
+            "authors": "Avery Quill"
+          }
+        ],
+        {
+          "title": "Room 1234567",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "leading-zeros",
+      "args": [
+        [
+          {
+            "title": "Agent 007 Returns",
+            "authors": "Avery Quill"
+          }
+        ],
+        {
+          "title": "Agent 7 Returns",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "eight-digit-number",
+      "args": [
+        [
+          {
+            "title": "The 12345678 Problem",
+            "authors": "Avery Quill"
+          }
+        ],
+        {
+          "title": "12345678 Problem",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "stop-words",
+      "args": [
+        [
+          {
+            "title": "The Cat and a Hat",
+            "authors": "Avery Quill"
+          }
+        ],
+        {
+          "title": "Cat Hat",
+          "authors": "Avery Quill"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "ligature",
+      "args": [
+        [
+          {
+            "title": "Encyclopædia of Æther",
+            "authors": "Æsa Fjörd"
+          }
+        ],
+        {
+          "title": "Encyclopaedia of AEther",
+          "authors": "AEsa Fjord"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": "curly-quotes",
+      "args": [
+        [
+          {
+            "title": "The Tinker’s Lantern",
+            "authors": "Liam O’Rourke"
+          }
+        ],
+        {
+          "title": "The Tinker's Lantern",
+          "authors": "Liam O'Rourke"
+        }
+      ],
+      "expected": [
+        0
+      ]
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+/* A faint ruled catalog card with a red header rule. (No punch hole: under the content it read as a stray dot.) */
+.catalog {
+  position: relative;
+  border-radius: 16px;
+  padding: 18px 18px 30px;
+  background:
+    repeating-linear-gradient(transparent 0 23px, var(--rule) 23px 24px) 0 40px / 100% 100% no-repeat,
+    linear-gradient(rgba(194, 65, 12, 0.4), rgba(194, 65, 12, 0.4)) 0 35px / 100% 1px no-repeat,
+    var(--paper);
+}
+
+.onSurface {
+  background:
+    repeating-linear-gradient(transparent 0 23px, var(--rule) 23px 24px) 0 40px / 100% 100% no-repeat,
+    linear-gradient(rgba(194, 65, 12, 0.4), rgba(194, 65, 12, 0.4)) 0 35px / 100% 1px no-repeat,
+    var(--surface);
+}
+
+.kicker {
+  display: block;
+  height: 17px;
+  font: 700 11.5px/1 var(--ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+
+.empty {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.empty > div {
+  min-width: 0;
+}
+
+.art {
+  width: 84px;
+  height: 74px;
+  flex: none;
+  margin-top: 2px;
+}
+
+.title {
+  display: block;
+  font: 800 20px/1.1 var(--disp);
+  letter-spacing: -0.03em;
+}
+
+.body {
+  font: 500 13.5px/1.45 var(--ui);
+  color: var(--muted);
+  margin: 6px 0 12px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 374px) {
+  .art {
+    width: 64px;
+    height: 56px;
+  }
+}

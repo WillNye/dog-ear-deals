@@ -1,0 +1,73 @@
+.seg {
+  display: flex;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 14px;
+  background: var(--sunk);
+  min-width: 0;
+}
+
+.item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: 600 14px/1 var(--ui);
+  white-space: nowrap;
+  cursor: pointer;
+  position: relative;
+}
+
+.item:hover {
+  color: var(--text);
+}
+
+.item[data-state="on"] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow:
+    0 1px 2px var(--lift),
+    0 2px 8px var(--lift);
+}
+
+.text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.count {
+  font: 700 11.5px/1 var(--ui);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: var(--hair);
+  color: var(--text);
+}
+
+.item[data-state="on"] .count {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.sm .item {
+  height: 30px;
+  font-size: 13px;
+}
+
+@media (pointer: coarse) {
+  .item::before {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
+}

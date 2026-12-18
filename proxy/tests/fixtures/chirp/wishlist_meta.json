@@ -1,0 +1,25 @@
+{
+  "retailer": "chirp",
+  "kind": "wishlist",
+  "method": "POST",
+  "endpoint": "https://api.chirpbooks.com/api/graphql",
+  "params": {
+    "operationName": "FetchWishlistDealAudiobooks",
+    "pageSize": 15
+  },
+  "notes": "GraphQL; page starts at 1; stop at the first empty page; only books currently on sale (no full-wishlist query found)",
+  "recorded_at": "2026-12-12T00:32:47Z",
+  "max_list_items": 3,
+  "pages": [
+    {
+      "file": "wishlist_page_1.json",
+      "items_in_response": 1,
+      "items_recorded": 1
+    },
+    {
+      "file": "wishlist_page_2.json",
+      "items_in_response": 0,
+      "items_recorded": 0
+    }
+  ]
+}

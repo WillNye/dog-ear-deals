@@ -1,0 +1,76 @@
+/*
+ * THE FOLD: the one shape used everywhere. The top-right corner is cut with a clip-path and a ::after flap sits in
+ * the cut, with a soft crease highlight, a 2px blurred shadow and a slightly rounded tip.
+ *
+ * Use it from any CSS Module:
+ *   .myThing { composes: fold from "<relative path>/components/Fold/Fold.module.css"; --fold-size: 18px; --fc: var(--accent); }
+ *
+ * Set --fold-size (not --f) for the resting size: --f is derived from it so it can animate (hover lift, fold-in).
+ * --fc is the flap colour (default the bone flap). The clip-path also clips box-shadows, so an outer shadow needs
+ * a wrapper with `filter: var(--card-shadow)` (see .shadow below).
+ */
+.fold {
+  --f: var(--fold-size, 24px);
+  position: relative;
+  clip-path: polygon(0 0, calc(100% - var(--f)) 0, 100% var(--f), 100% 100%, 0 100%);
+  transition: --f var(--t-lift) ease-out;
+}
+
+.fold::after,
+.flap {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 3;
+  width: var(--f);
+  height: var(--f);
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom left, transparent 50%, rgba(255, 255, 255, 0.34) calc(50% + 0.5px), rgba(255, 255, 255, 0) 78%),
+    linear-gradient(to bottom left, transparent 50%, var(--fc, var(--flap)) calc(50% + 0.5px));
+  border-bottom-left-radius: calc(var(--f) * 0.22);
+  filter: var(--flap-shadow);
+}
+
+/* .flap: the same flap as a real element, for surfaces whose clip-path sits on a child (a folded cover inside a
+   shadow wrapper). Put it inside a positioned wrapper that sets --f and --fc. */
+
+/* Hover/focus lift: the flap turns up a little further (rest → lift, 120ms). */
+.lift:hover,
+.lift:focus-visible,
+.lift:focus-within {
+  --f: calc(var(--fold-size, 24px) + 6px);
+}
+
+/* A new item folds in to its full size over 280ms with a small spring. */
+.animateIn {
+  animation: fold-in var(--t-fold-in) var(--ease-spring) both;
+}
+
+@keyframes fold-in {
+  from {
+    --f: 0px;
+  }
+}
+
+/* Outer soft shadow: put it on a wrapper, because the clip-path would cut it off the folded element itself. */
+.shadow {
+  filter: var(--card-shadow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold {
+    transition: none;
+  }
+
+  .animateIn {
+    animation: fold-fade 200ms ease-out both;
+  }
+}
+
+@keyframes fold-fade {
+  from {
+    opacity: 0;
+  }
+}

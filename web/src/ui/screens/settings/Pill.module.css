@@ -1,0 +1,81 @@
+/* Connection status pill: the folded pill, with the flap colour showing the state (mockup .pill.sm.st-*). */
+.pill {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: 9px;
+  --fc: var(--flap);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 13px 0 9px;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  font: 600 12px/1 var(--ui);
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: var(--text);
+  flex: none;
+}
+
+.sd {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.ok {
+  --fc: var(--ok);
+}
+
+.ok .sd {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px rgba(31, 143, 85, 0.16);
+}
+
+.warn {
+  --fc: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+.warn .sd {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 106, 26, 0.2);
+}
+
+.off .sd {
+  box-shadow: inset 0 0 0 1.5px var(--faint);
+}
+
+.na {
+  --fold-size: 0px;
+  background: var(--sunk);
+  box-shadow: none;
+  color: var(--muted);
+  padding-right: 12px;
+}
+
+.na .sd {
+  box-shadow: inset 0 0 0 1.5px var(--faint);
+  background: linear-gradient(135deg, transparent 42%, var(--faint) 42% 58%, transparent 58%);
+}
+
+.chg {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: 7px;
+  --fc: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 10px 0 7px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-text-strong);
+  font: 800 10px/1 var(--ui);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex: none;
+}

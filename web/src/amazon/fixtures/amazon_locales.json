@@ -1,0 +1,52 @@
+{
+  "us": {
+    "countryCode": "us",
+    "domain": "com",
+    "marketplaceId": "AF2M0KC94RCEA"
+  },
+  "ca": {
+    "countryCode": "ca",
+    "domain": "ca",
+    "marketplaceId": "A2CQZ5RBY40XE"
+  },
+  "uk": {
+    "countryCode": "uk",
+    "domain": "co.uk",
+    "marketplaceId": "A2I9A3Q2GNFNGQ"
+  },
+  "au": {
+    "countryCode": "au",
+    "domain": "com.au",
+    "marketplaceId": "AN7EY7DTAW63G"
+  },
+  "fr": {
+    "countryCode": "fr",
+    "domain": "fr",
+    "marketplaceId": "A2728XDNODOQ8T"
+  },
+  "de": {
+    "countryCode": "de",
+    "domain": "de",
+    "marketplaceId": "AN7V1F1VY261K"
+  },
+  "it": {
+    "countryCode": "it",
+    "domain": "it",
+    "marketplaceId": "A2N7FU2W2BU2ZC"
+  },
+  "es": {
+    "countryCode": "es",
+    "domain": "es",
+    "marketplaceId": "ALMIKO4SZCSAR"
+  },
+  "in": {
+    "countryCode": "in",
+    "domain": "in",
+    "marketplaceId": "AJO3FBRUE6J4S"
+  },
+  "jp": {
+    "countryCode": "jp",
+    "domain": "co.jp",
+    "marketplaceId": "A1QAP3MOU4173J"
+  }
+}

@@ -1,0 +1,87 @@
+.lab {
+  box-sizing: border-box;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 0.75rem;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.lab *,
+.lab *::before,
+.lab *::after {
+  box-sizing: inherit;
+}
+
+.lab h1 {
+  font-size: 1.4rem;
+  margin: 0.25rem 0 0.5rem;
+}
+
+.lab h2 {
+  font-size: 1.1rem;
+  margin: 0 0 0.5rem;
+}
+
+.lab section,
+.lab fieldset {
+  border: 1px solid #c8c8c8;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  margin: 0 0 0.75rem;
+  min-width: 0;
+}
+
+.lab .warning {
+  background: #fff3cd;
+  border: 1px solid #c9a227;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  margin: 0 0 0.75rem;
+  font-weight: 600;
+}
+
+.lab label {
+  display: block;
+  margin: 0.25rem 0;
+}
+
+.lab input,
+.lab select,
+.lab textarea {
+  display: block;
+  width: 100%;
+  font: inherit;
+  padding: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.lab textarea {
+  min-height: 5rem;
+}
+
+.lab .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.5rem 0;
+}
+
+.lab button {
+  font: inherit;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.9rem;
+}
+
+.lab .muted {
+  color: #555;
+  font-size: 0.9rem;
+}
+
+.lab .code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.4rem;
+  letter-spacing: 0.1em;
+}

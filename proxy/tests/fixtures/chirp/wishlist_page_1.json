@@ -1,0 +1,41 @@
+{
+  "data": {
+    "currentUserWishlist": {
+      "paginatedItems": {
+        "totalCount": 1,
+        "objects": [
+          {
+            "id": "SAMPLE-ID-1",
+            "audiobook": {
+              "id": "SAMPLE-ID-2",
+              "averageRating": 100.0,
+              "coverUrl": "https://example.invalid/cover.jpg",
+              "displayAuthors": "Sample DisplayAuthors 1",
+              "displayTitle": "Sample DisplayTitle 1",
+              "ratingsCount": 200,
+              "url": "/redacted",
+              "allAuthors": [
+                {
+                  "name": "Sample Name 1",
+                  "slug": "Sample Slug 1",
+                  "url": "/redacted"
+                }
+              ],
+              "currentProduct": {
+                "discountPrice": "$2.99",
+                "id": "SAMPLE-ID-3",
+                "isFreeListing": false,
+                "listingPrice": "$11.95",
+                "purchaseUrl": "/redacted",
+                "savingsPercent": "75",
+                "showListingPrice": true,
+                "timeLeft": "Sample Text 1",
+                "bannerType": null
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

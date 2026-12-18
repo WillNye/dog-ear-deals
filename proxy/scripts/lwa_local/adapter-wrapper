@@ -1,0 +1,5 @@
+#!/bin/sh
+# Starts the tap, then the real adapter with its Runtime API traffic routed through the tap.
+/var/lang/bin/python3.13 /opt/tcp_tap.py 127.0.0.1:9002 "$AWS_LAMBDA_RUNTIME_API" &
+sleep 0.5
+AWS_LAMBDA_RUNTIME_API=127.0.0.1:9002 exec /opt/lambda-adapter-real

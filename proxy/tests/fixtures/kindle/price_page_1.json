@@ -1,0 +1,88 @@
+{
+  "resources": [
+    {
+      "asin": "B0TEST0001",
+      "personalizedActionOutput": {
+        "personalizedActions": [
+          {
+            "actionType": "Buy",
+            "offer": {
+              "digitalPrice": {
+                "value": 54.99,
+                "currency": "USD"
+              },
+              "fullPrice": {
+                "value": 112.0,
+                "currency": "USD"
+              }
+            }
+          },
+          {
+            "actionType": "Sample",
+            "offer": {}
+          },
+          {
+            "actionType": "Gift",
+            "offer": {}
+          }
+        ]
+      }
+    },
+    {
+      "asin": "B0TEST0002",
+      "personalizedActionOutput": {
+        "personalizedActions": [
+          {
+            "actionType": "Buy",
+            "offer": {
+              "digitalPrice": {
+                "value": 26.99,
+                "currency": "USD"
+              },
+              "fullPrice": {
+                "value": 30.97,
+                "currency": "USD"
+              }
+            }
+          },
+          {
+            "actionType": "Sample",
+            "offer": {}
+          },
+          {
+            "actionType": "Gift",
+            "offer": {}
+          }
+        ]
+      }
+    },
+    {
+      "asin": "B0TEST0003",
+      "personalizedActionOutput": {
+        "personalizedActions": [
+          {
+            "actionType": "Buy",
+            "offer": {
+              "digitalPrice": {
+                "value": 9.99,
+                "currency": "USD"
+              },
+              "fullPrice": {
+                "value": 10.99,
+                "currency": "USD"
+              }
+            }
+          },
+          {
+            "actionType": "Sample",
+            "offer": {}
+          },
+          {
+            "actionType": "Gift",
+            "offer": {}
+          }
+        ]
+      }
+    }
+  ]
+}

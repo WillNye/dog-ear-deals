@@ -1,0 +1,19 @@
+{
+  "retailer": "kobo",
+  "kind": "wishlist",
+  "method": "GET",
+  "endpoint": "https://storeapi.kobo.com/v1/user/wishlist",
+  "params": {
+    "PageSize": 100
+  },
+  "notes": "PageIndex from 0; more while Items is non-empty and PageIndex + 1 < TotalPageCount (missing → 1); each Items[].ProductMetadata holds a Book and/or an Audiobook",
+  "recorded_at": "2026-12-12T03:01:10Z",
+  "max_list_items": 3,
+  "pages": [
+    {
+      "file": "wishlist_page_1.json",
+      "items_in_response": 3,
+      "items_recorded": 3
+    }
+  ]
+}

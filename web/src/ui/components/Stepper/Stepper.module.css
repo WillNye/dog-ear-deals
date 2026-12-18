@@ -1,0 +1,18 @@
+.step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.value {
+  flex: 1;
+  min-width: 64px;
+  height: 44px;
+  border-radius: var(--r-btn);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--paper);
+  font: 800 24px/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+}

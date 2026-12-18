@@ -1,0 +1,20 @@
+const H = 3_600_000, D = 24 * H;
+export const RUN_COOLDOWN_MS = 8 * H;          // since the last succeeded run
+export const HEARTBEAT_MS = 7 * D;
+export const RETENTION_MS = 7 * D;             // retailer-origin wishlist items and owned books, after last_seen
+export const RETENTION_ON_SALE_ONLY_MS = 90 * D; // retailer-origin wishlist items whose source lists only on-sale books (Chirp)
+export const UNKNOWN_TTL_MS = 7 * D;
+export const LIBRARY_REUSE_MS = 8 * H;         // outside runs; during a run, libraries are always refreshed
+export const WISHLIST_REUSE_MS = 8 * H;
+export const FULL_LIBRARY_RESYNC_MS = 7 * D;
+export const FX_REFRESH_MS = 24 * H;
+export const RESUME_WINDOW_MS = 30 * 60_000;   // since run.updatedAt
+export const AMAZON_PENDING_TTL_MS = 15 * 60_000;
+export const KOBO_POLL_MS = 5_000;
+export const KOBO_POLL_TIMEOUT_MS = 10 * 60_000;
+export const MAX_OPS_PER_RETAILER = 2;
+export const MAX_OPS_IN_FLIGHT = 4;
+export const KINDLE_PACING = { startMs: 500, maxMs: 16_000, successFactor: 0.9, attempts: 4 } as const;
+export const DEFAULT_MIN_DISCOUNT_PCT = 30;
+export const MIN_DISCOUNT_BOUNDS = { min: 5, max: 95 } as const;
+export const BOOKS_PER_OP = 50;                // books[] / asins[] / isbns[] batch size sent per op call

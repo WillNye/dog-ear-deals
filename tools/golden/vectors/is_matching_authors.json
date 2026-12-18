@@ -1,0 +1,388 @@
+{
+  "name": "is_matching_authors",
+  "version": 1,
+  "source": {
+    "repo": "tbr-deal-finder",
+    "commit": "9cedd96",
+    "function": "tbr_deal_finder.book.is_matching_authors",
+    "libs": {
+      "Unidecode": "1.4.0",
+      "Levenshtein": "0.27.1",
+      "rapidfuzz": "3.13.0"
+    }
+  },
+  "cases": [
+    {
+      "id": "exact",
+      "args": [
+        [
+          "averyquill"
+        ],
+        [
+          "averyquill"
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": "both-empty",
+      "args": [
+        [],
+        []
+      ],
+      "expected": false
+    },
+    {
+      "id": "first-empty",
+      "args": [
+        [],
+        [
+          "averyquill"
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "id": "second-empty",
+      "args": [
+        [
+          "averyquill"
+        ],
+        []
+      ],
+      "expected": false
+    },
+    {
+      "id": "empty-strings",
+      "args": [
+        [
+          ""
+        ],
+        [
+          ""
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": "empty-vs-name",
+      "args": [
+        [
+          ""
+        ],
+        [
+          "averyquill"
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "id": "exact-threshold",
+      "args": [
+        [
+          "abcde"
+        ],
+        [
+          "abcdf"
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "id": "just-below-threshold",
+      "args": [
+        [
+          "abcdefghi"
+        ],
+        [
+          "abcdefgxy"
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "id": "just-above-threshold",
+      "args": [
+        [
+          "abcdefghijk"
+        ],
+        [
+          "abcdefghixy"
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": "one-letter-off",
+      "args": [
+        [
+          "averyquill"
+        ],
+        [
+          "averyquil"
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": "different",
+      "args": [
+        [
+          "averyquill"
+        ],
+        [
+          "borintash"
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "id": "any-of-many",
+      "args": [
+        [
+          "borintash",
+          "averyquill"
+        ],
+        [
+          "zedmarlow",
+          "averyquill"
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": "second-matches-first",
+      "args": [
+        [
+          "zedmarlow",
+          "adafinch"
+        ],
+        [
+          "adafinch"
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": "none-of-many",
+      "args": [
+        [
+          "zedmarlow",
+          "adafinch"
+        ],
+        [
+          "borintash",
+          "kitsorrel"
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "id": "initials-vs-full",
+      "args": [
+        [
+          "jrrtallow"
+        ],
+        [
+          "jtallow"
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": "spaced-initials",
+      "args": [
+        [
+          "jrrtallow"
+        ],
+        [
+          "jrrtallow"
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": "jr-suffix",
+      "args": [
+        [
+          "marcusvanejr"
+        ],
+        [
+          "marcusvane"
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": "reversed-names",
+      "args": [
+        [
+          "quillavery"
+        ],
+        [
+          "averyquill"
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "id": "narrator-added",
+      "args": [
+        [
+          "averyquill",
+          "kitsorrelnarrator"
+        ],
+        [
+          "averyquill"
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": "translator-role",
+      "args": [
+        [
+          "ilsebornetranslator"
+        ],
+        [
+          "ilseborne"
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "id": "imprint-vs-person",
+      "args": [
+        [
+          "crystalfernpublishing"
+        ],
+        [
+          "crystalfern"
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "id": "case-sensitive",
+      "args": [
+        [
+          "AveryQuill"
+        ],
+        [
+          "averyquill"
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "id": "digits",
+      "args": [
+        [
+          "agent47"
+        ],
+        [
+          "agent48"
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": "short-names",
+      "args": [
+        [
+          "al"
+        ],
+        [
+          "ai"
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "id": "annmarie",
+      "args": [
+        [
+          "annemarielark"
+        ],
+        [
+          "annmarielark"
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": "symmetric-a",
+      "args": [
+        [
+          "abcdefgh"
+        ],
+        [
+          "abcdefghij"
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": "symmetric-b",
+      "args": [
+        [
+          "abcdefghij"
+        ],
+        [
+          "abcdefgh"
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": "seven-vs-ten",
+      "args": [
+        [
+          "abcdefg"
+        ],
+        [
+          "abcdefghij"
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": "three-authors-one-match",
+      "args": [
+        [
+          "cydorn",
+          "beaash",
+          "alruse"
+        ],
+        [
+          "alruse"
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": "unicode-left-as-is",
+      "args": [
+        [
+          "renée"
+        ],
+        [
+          "renee"
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "id": "cjk-unchanged",
+      "args": [
+        [
+          "山田花子"
+        ],
+        [
+          "山田花子"
+        ]
+      ],
+      "expected": true
+    }
+  ]
+}

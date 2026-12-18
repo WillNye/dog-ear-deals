@@ -1,0 +1,105 @@
+{
+  "data": {
+    "audiobooks": {
+      "totalCount": 210,
+      "objects": [
+        {
+          "id": "SAMPLE-ID-7",
+          "averageRating": 700.0,
+          "coverUrl": "https://example.invalid/cover.jpg",
+          "displayAuthors": "Sample DisplayAuthors 3",
+          "displayTitle": "Sample DisplayTitle 4",
+          "ratingsCount": 800,
+          "url": "/redacted",
+          "allAuthors": [
+            {
+              "name": "Sample Name 4",
+              "slug": "Sample Slug 4",
+              "url": "/redacted"
+            }
+          ],
+          "currentUserShoppingCartItem": null,
+          "currentUserWishlistItem": null,
+          "currentUserUserAudiobook": null,
+          "currentUserHasAuthorFollow": null,
+          "futureSaleDate": null,
+          "currentProduct": {
+            "discountPrice": "$7.99",
+            "id": "SAMPLE-ID-8",
+            "isFreeListing": false,
+            "listingPrice": "$7.99",
+            "purchaseUrl": "/redacted",
+            "savingsPercent": "0",
+            "showListingPrice": false,
+            "timeLeft": null,
+            "bannerType": null
+          }
+        },
+        {
+          "id": "SAMPLE-ID-9",
+          "averageRating": 900.0,
+          "coverUrl": "https://example.invalid/cover.jpg",
+          "displayAuthors": "Sample DisplayAuthors 4",
+          "displayTitle": "Sample DisplayTitle 5",
+          "ratingsCount": 1000,
+          "url": "/redacted",
+          "allAuthors": [
+            {
+              "name": "Sample Name 5",
+              "slug": "Sample Slug 5",
+              "url": "/redacted"
+            }
+          ],
+          "currentUserShoppingCartItem": null,
+          "currentUserWishlistItem": null,
+          "currentUserUserAudiobook": null,
+          "currentUserHasAuthorFollow": null,
+          "futureSaleDate": null,
+          "currentProduct": {
+            "discountPrice": "$33.99",
+            "id": "SAMPLE-ID-10",
+            "isFreeListing": false,
+            "listingPrice": "$35.99",
+            "purchaseUrl": "/redacted",
+            "savingsPercent": "6",
+            "showListingPrice": true,
+            "timeLeft": null,
+            "bannerType": null
+          }
+        },
+        {
+          "id": "SAMPLE-ID-11",
+          "averageRating": 1100.0,
+          "coverUrl": "https://example.invalid/cover.jpg",
+          "displayAuthors": "Sample DisplayAuthors 3",
+          "displayTitle": "Sample DisplayTitle 4",
+          "ratingsCount": 1200,
+          "url": "/redacted",
+          "allAuthors": [
+            {
+              "name": "Sample Name 4",
+              "slug": "Sample Slug 4",
+              "url": "/redacted"
+            }
+          ],
+          "currentUserShoppingCartItem": null,
+          "currentUserWishlistItem": null,
+          "currentUserUserAudiobook": null,
+          "currentUserHasAuthorFollow": null,
+          "futureSaleDate": null,
+          "currentProduct": {
+            "discountPrice": "$3.99",
+            "id": "SAMPLE-ID-12",
+            "isFreeListing": false,
+            "listingPrice": "$24.87",
+            "purchaseUrl": "/redacted",
+            "savingsPercent": "84",
+            "showListingPrice": true,
+            "timeLeft": "",
+            "bannerType": null
+          }
+        }
+      ]
+    }
+  }
+}

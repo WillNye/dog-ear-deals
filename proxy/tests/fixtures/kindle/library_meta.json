@@ -1,0 +1,28 @@
+{
+  "retailer": "kindle",
+  "kind": "library",
+  "method": "GET",
+  "endpoint": "https://read.amazon.com/kindle-library/search",
+  "params": {
+    "query": "",
+    "libraryType": "BOOKS",
+    "sortType": "acquisition_desc",
+    "resourceType": "EBOOK",
+    "querySize": 50
+  },
+  "notes": "RSA-signed plus Kindle UA and Cookie (website cookies + x-access-token); paginationToken from the body, continue while present. originType and percentageRead are fixed samples",
+  "recorded_at": "2026-12-12T13:04:06Z",
+  "max_list_items": 3,
+  "pages": [
+    {
+      "file": "library_page_1.json",
+      "items_in_response": 3,
+      "items_recorded": 3
+    },
+    {
+      "file": "library_page_2.json",
+      "items_in_response": 3,
+      "items_recorded": 3
+    }
+  ]
+}

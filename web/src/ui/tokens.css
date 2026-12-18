@@ -1,0 +1,233 @@
+/*
+ * B · Folded design tokens, ported from .superpowers/brainstorm/staging/direction-b-folded.{html,md}.
+ *
+ * The short names (--paper, --surface, --accent, --f, --fc …) match the mockup CSS on purpose, so mockup rules port
+ * across unchanged. Theme order: light on :root; dark on [data-theme=dark]; with no manual override
+ * (no data-theme, or data-theme=system), prefers-color-scheme picks dark. A [data-theme=light|dark] wrapper anywhere
+ * in the tree re-themes its subtree (the gallery uses this to show both themes side by side).
+ */
+
+/* The fold size animates (hover lift, fold-in), so it is a registered length. */
+@property --f {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --board: #e9e6de;
+  --paper: #f7f5f0; /* bone, the app background */
+  --surface: #ffffff;
+  --sunk: #edeae3;
+  --hair: #e3dfd6;
+  --edge: rgba(27, 36, 64, 0.1); /* the only "outline": a 1px inset hairline */
+  --text: #1b2440; /* ink blue */
+  --line: #1b2440;
+  --muted: #596079;
+  --faint: #8c91a3;
+  --accent: #ff6a1a; /* tangerine, always with ink-blue text */
+  --ember: #c2410c; /* flap on tangerine; deal and stamp text */
+  --accent-text: #c2410c;
+  --accent-text-strong: #9a3412; /* ember text on peach */
+  --on-accent: #1b2440;
+  --accent-soft: #ffe7d8; /* peach */
+  --flap: #e2dccf;
+  --ink-soft: #e6e9f2;
+  --butter: #ffe59e;
+  --butter-text: #5a4300;
+  --mint: #cbebd6;
+  --mint-text: #14532d;
+  --ok: #1f8f55;
+  --ok-stamp: #17703f;
+  --ok-wash: rgba(31, 143, 85, 0.07);
+  --lift: rgba(27, 36, 64, 0.08);
+  --stamp-wash: rgba(194, 65, 12, 0.06);
+  --ink-stamp: #2d3a66;
+  --ink-stamp-wash: rgba(27, 36, 64, 0.035);
+  --toggle-off: #dad5ca;
+  --check-off: #b9b3a6;
+  --shimmer: #f6f4ef;
+  --due-bg: #ffffff;
+  --punch: #ffffff;
+  --toast-bg: #1b2440;
+  --rule: rgba(27, 36, 64, 0.055); /* catalog-card ruling */
+  --rule-strong: rgba(27, 36, 64, 0.09); /* due-date card ruling */
+  --scrim: rgba(17, 23, 39, 0.5);
+  --flap-shadow: drop-shadow(-2px 2px 2px rgba(16, 22, 40, 0.2));
+  --card-shadow: drop-shadow(0 1px 1px var(--lift)) drop-shadow(0 8px 14px var(--lift));
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --board: #0b0f1c;
+  --paper: #111727; /* night */
+  --surface: #1a2135;
+  --sunk: #242c44;
+  --hair: #2a3350;
+  --edge: rgba(255, 255, 255, 0.07);
+  --text: #f2f0ea;
+  --line: #f2f0ea;
+  --muted: #a6acc2;
+  --faint: #767d97;
+  --accent: #ff7a2e;
+  --ember: #c24a0c;
+  --accent-text: #ff9f66;
+  --accent-text-strong: #ffb58a;
+  --on-accent: #1b2440;
+  --accent-soft: rgba(255, 122, 46, 0.15);
+  --flap: #323c5c; /* lighter than the card, so it still reads as the back of the page */
+  --ink-soft: #28304a;
+  --butter: rgba(255, 229, 158, 0.15);
+  --butter-text: #ffe39a;
+  --mint: rgba(203, 235, 214, 0.13);
+  --mint-text: #c6ebd2;
+  --ok: #5cd08f;
+  --ok-stamp: #5cd08f;
+  --ok-wash: rgba(92, 208, 143, 0.08);
+  --lift: rgba(0, 0, 0, 0.35);
+  --stamp-wash: rgba(255, 159, 102, 0.08);
+  --ink-stamp: #b9c2e6;
+  --ink-stamp-wash: rgba(255, 255, 255, 0.04);
+  --toggle-off: #3a4360;
+  --check-off: #4a5373;
+  --shimmer: #2c3550;
+  --due-bg: #242c44;
+  --punch: #0b0f1c;
+  --toast-bg: #2e3858;
+  --rule: rgba(255, 255, 255, 0.05);
+  --rule-strong: rgba(255, 255, 255, 0.07);
+  --scrim: rgba(5, 8, 16, 0.6);
+  --flap-shadow: drop-shadow(-1.5px 1.5px 1.5px rgba(0, 0, 0, 0.45));
+  --card-shadow: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --board: #0b0f1c;
+    --paper: #111727;
+    --surface: #1a2135;
+    --sunk: #242c44;
+    --hair: #2a3350;
+    --edge: rgba(255, 255, 255, 0.07);
+    --text: #f2f0ea;
+    --line: #f2f0ea;
+    --muted: #a6acc2;
+    --faint: #767d97;
+    --accent: #ff7a2e;
+    --ember: #c24a0c;
+    --accent-text: #ff9f66;
+    --accent-text-strong: #ffb58a;
+    --on-accent: #1b2440;
+    --accent-soft: rgba(255, 122, 46, 0.15);
+    --flap: #323c5c;
+    --ink-soft: #28304a;
+    --butter: rgba(255, 229, 158, 0.15);
+    --butter-text: #ffe39a;
+    --mint: rgba(203, 235, 214, 0.13);
+    --mint-text: #c6ebd2;
+    --ok: #5cd08f;
+    --ok-stamp: #5cd08f;
+    --ok-wash: rgba(92, 208, 143, 0.08);
+    --lift: rgba(0, 0, 0, 0.35);
+    --stamp-wash: rgba(255, 159, 102, 0.08);
+    --ink-stamp: #b9c2e6;
+    --ink-stamp-wash: rgba(255, 255, 255, 0.04);
+    --toggle-off: #3a4360;
+    --check-off: #4a5373;
+    --shimmer: #2c3550;
+    --due-bg: #242c44;
+    --punch: #0b0f1c;
+    --toast-bg: #2e3858;
+    --rule: rgba(255, 255, 255, 0.05);
+    --rule-strong: rgba(255, 255, 255, 0.07);
+    --scrim: rgba(5, 8, 16, 0.6);
+    --flap-shadow: drop-shadow(-1.5px 1.5px 1.5px rgba(0, 0, 0, 0.45));
+    --card-shadow: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
+  }
+}
+
+/* Theme-independent tokens, and tokens derived from themed ones (re-declared per theme scope so var() resolves
+   against that scope's colours). */
+:root,
+[data-theme] {
+  /* Fonts (self-hosted through @fontsource; see global.css). */
+  --disp: "Bricolage Grotesque Variable", "Bricolage Grotesque", "Inter Variable", system-ui, sans-serif;
+  --ui: "Inter Variable", "Inter", system-ui, sans-serif;
+  --type: "Courier Prime", "Courier New", ui-monospace, monospace;
+
+  /* Rubber-stamp ink texture: feTurbulence noise used as a mask. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.75'/%3E%3C/filter%3E%3Crect width='90' height='90' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* Dotted perforation. */
+  --perf: radial-gradient(circle, var(--faint) 1px, transparent 1.6px) 0 50% / 7px 3px repeat-x;
+  /* Focus ring: tangerine everywhere; ink on tangerine fills. */
+  --focus: var(--accent);
+
+  /* Spacing: 4 / 8 / 12 / 16 / 24 / 32 / 48. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --gutter-phone: 16px;
+  --gutter-desktop: 48px;
+  --card-gap: 14px;
+  --card-pad-phone: 12px;
+  --card-pad-desktop: 16px;
+  --tap: 44px;
+
+  /* Radii. The fold always replaces the top-right radius. */
+  --r-card: 14px;
+  --r-panel: 22px;
+  --r-btn: 12px;
+  --r-btn-sm: 10px;
+  --r-cta: 16px;
+  --r-chip: 10px;
+  --r-pill: 9px;
+  --r-badge: 6px;
+  --r-stamp: 4px;
+  --r-sheet: 28px;
+  --r-dialog: 18px;
+  --r-cover: 2px 5px 5px 2px;
+
+  /* Fold sizes. */
+  --f-card-desktop: 30px;
+  --f-card-phone: 26px;
+  --f-panel: 44px;
+  --f-best: 22px;
+  --f-btn-lg: 16px;
+  --f-cta: 18px;
+  --f-btn: 14px;
+  --f-btn-sm: 10px;
+  --f-pill: 12px;
+  --f-tab: 9px;
+  --f-count: 9px;
+
+  /* Type scale (px). */
+  --fs-title-phone: 36px;
+  --fs-title-desktop: 58px;
+  --fs-card-title-phone: 17px;
+  --fs-card-title-desktop: 18.5px;
+  --fs-sheet-title: 23px;
+  --fs-price-phone: 22px;
+  --fs-price-desktop: 25px;
+  --fs-price-detail: 36px;
+  --fs-body: 15px;
+  --fs-small: 13px;
+  --fs-meta: 12.5px;
+
+  /* Motion. */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --t-lift: 120ms;
+  --t-fold-in: 280ms;
+
+  /* Layout. */
+  --bp-desktop: 900px; /* documentation only: media queries cannot read custom properties */
+  --page-max: 1280px;
+  --topnav-h: 68px;
+  --tabbar-h: 60px;
+}

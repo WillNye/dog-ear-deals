@@ -1,0 +1,66 @@
+.wrap {
+  filter: var(--card-shadow);
+  min-width: 0;
+}
+
+.card {
+  composes: fold from "../Fold/Fold.module.css";
+  --fold-size: var(--f-card-phone);
+  background: var(--surface);
+  border-radius: var(--r-card);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  padding: var(--card-pad-phone);
+  min-width: 0;
+}
+
+/* Flap colour carries meaning: tangerine = new since the last check, bone = still active. */
+.new {
+  --fc: var(--accent);
+}
+
+.active {
+  --fc: var(--flap);
+}
+
+.none {
+  --fold-size: 0px;
+}
+
+.panel {
+  --fold-size: var(--f-panel);
+  border-radius: var(--r-panel);
+  padding: 30px 30px 26px;
+}
+
+.flush {
+  padding: 0;
+}
+
+.interactive {
+  cursor: pointer;
+}
+
+.interactive:hover {
+  --f: calc(var(--fold-size) + 6px);
+}
+
+.interactive:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+@media (min-width: 900px) {
+  .card {
+    --fold-size: var(--f-card-desktop);
+    padding: var(--card-pad-desktop);
+  }
+
+  .panel {
+    --fold-size: var(--f-panel);
+    padding: 30px 30px 26px;
+  }
+
+  .none {
+    --fold-size: 0px;
+  }
+}

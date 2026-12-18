@@ -1,0 +1,341 @@
+/* Deal detail sheet, ported from the Deals board (.sheet, .sh-top, .best, .perf, .sec, .rtab, .rrow, .spark). */
+
+/* The close button floats over the top-right corner (Sheet does that when the title is hidden), so the text keeps
+   clear of it. */
+.top {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.cover {
+  flex: none;
+}
+
+.topText {
+  flex: 1;
+  min-width: 0;
+  padding-right: 44px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.title {
+  font: 800 var(--fs-sheet-title) / 1.08 var(--disp);
+  letter-spacing: -0.03em;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+.by {
+  font: 500 14px/1.35 var(--ui);
+  color: var(--muted);
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- the price ticket ---------- */
+.best {
+  composes: fold from "../../components/Fold/Fold.module.css";
+  --fold-size: var(--f-best);
+  --fc: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: var(--r-card);
+  background: var(--accent-soft);
+  min-width: 0;
+}
+
+.bestMain {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* A converted price's "(US$7.99)" drops to its own line when the due-date card leaves no room beside it. */
+.big {
+  font: 800 var(--fs-price-detail) / 1 var(--ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+}
+
+.big small {
+  display: inline-block;
+  font: 600 14px/1 var(--ui);
+  color: var(--muted);
+  margin-left: 4px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.bestMeta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.listPrice {
+  font: 500 13px/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+}
+
+.flag {
+  margin-top: 10px;
+  font: 500 12.5px/1.4 var(--ui);
+  color: var(--muted);
+  max-width: 34ch;
+}
+
+.due {
+  flex: none;
+  margin: 6px 18px 0 0;
+}
+
+.bestSkeleton {
+  margin-top: 16px;
+  border-radius: var(--r-card);
+}
+
+.perf {
+  margin-top: 18px;
+}
+
+@media (min-width: 900px) {
+  .top {
+    margin-top: 12px;
+  }
+
+  .perf {
+    --perf-bleed: 28px;
+  }
+}
+
+/* ---------- sections ---------- */
+.sec {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin: 18px 0 8px;
+  font: 700 11.5px/1 var(--ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sec em {
+  font: 700 12px/1 var(--type);
+  font-style: normal;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---------- retailer table ---------- */
+.rtab {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--r-card);
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.rrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 4px 0 14px;
+  border-top: 1px solid var(--hair);
+  font: 600 14.5px/1 var(--ui);
+}
+
+.rrow:first-child {
+  border-top: none;
+}
+
+.bestRow {
+  background: var(--accent-soft);
+}
+
+.nm {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+
+.bestStamp {
+  flex: none;
+}
+
+.pp {
+  flex: none;
+  min-width: 44px;
+  text-align: right;
+  font: 600 12px/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.bestRow .pp {
+  color: var(--accent-text);
+  font-weight: 800;
+}
+
+.pc {
+  flex: none;
+  min-width: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  font: 800 15px/1 var(--ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pc small {
+  font: 600 11px/1 var(--ui);
+  color: var(--muted);
+}
+
+.pc .noRate {
+  color: var(--accent-text);
+}
+
+.go {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-btn-sm);
+  color: var(--muted);
+}
+
+.go svg {
+  width: 18px;
+  height: 18px;
+}
+
+a.go:hover {
+  background: var(--sunk);
+  color: var(--text);
+}
+
+a.go:focus-visible {
+  outline-offset: -4px;
+}
+
+.bestRow .go {
+  color: var(--text);
+}
+
+/* ---------- sparkline ---------- */
+.spark {
+  border-radius: var(--r-card);
+  padding: 10px 12px 8px;
+  background: var(--paper);
+}
+
+.sparkTop {
+  font: 600 10.5px var(--ui);
+  font-variant-numeric: tabular-nums;
+  fill: var(--muted);
+}
+
+.sparkLow {
+  font: 700 10.5px var(--ui);
+  font-variant-numeric: tabular-nums;
+  fill: var(--accent-text);
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font: 500 11px/1 var(--ui);
+  color: var(--faint);
+}
+
+.sparkEmpty {
+  border-radius: var(--r-card);
+  padding: 16px;
+  background: var(--paper);
+  font: 500 13px/1.4 var(--ui);
+  color: var(--muted);
+}
+
+.more {
+  margin-top: 12px;
+}
+
+.gone {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: var(--r-card);
+  background: var(--paper);
+  font: 500 14px/1.45 var(--ui);
+  color: var(--muted);
+}
+
+/* ---------- actions ---------- */
+.actions {
+  display: flex;
+  gap: 10px;
+}
+
+.view {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 380px) {
+  .big {
+    font-size: 30px;
+  }
+
+  .due {
+    margin-right: 10px;
+  }
+}
+
+/* "{title} is muted. Its deals won't show here." above the ticket. */
+.muted {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 12px 14px;
+  border-radius: var(--r-card);
+  background: var(--paper);
+  font: 500 14px/1.45 var(--ui);
+  color: var(--muted);
+}
+
+.muted svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+
+.muted b {
+  color: var(--text);
+}

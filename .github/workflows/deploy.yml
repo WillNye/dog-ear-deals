@@ -1,0 +1,118 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/**"
+      - "proxy/**"
+      - "web/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  infra:
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    outputs:
+      proxy_url: ${{ steps.out.outputs.proxy_url }}
+      sitekey: ${{ steps.out.outputs.sitekey }}
+    steps:
+      - name: Check ALERT_EMAIL
+        env:
+          ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+        run: |
+          if [ -z "$ALERT_EMAIL" ]; then
+            echo "::error::Repository variable ALERT_EMAIL is empty (kill-switch alerts need an address)"
+            exit 1
+          fi
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        with:
+          version: 0.13.14
+          enable-cache: true
+      - name: Build Lambda zips
+        run: proxy/scripts/build_lambda_zip.sh
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-2
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - name: Apply stacks/turnstile
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          terraform -chdir=infra/stacks/turnstile init -input=false
+          terraform -chdir=infra/stacks/turnstile apply -input=false -auto-approve \
+            -var "cloudflare_account_id=$CLOUDFLARE_ACCOUNT_ID"
+      - name: Apply stacks/proxy
+        env:
+          WORKSPACE: ${{ github.workspace }}
+          TF_VAR_alert_email: ${{ vars.ALERT_EMAIL }}
+        run: |
+          terraform -chdir=infra/stacks/proxy init -input=false
+          terraform -chdir=infra/stacks/proxy apply -input=false -auto-approve \
+            -var "proxy_zip_path=$WORKSPACE/build/proxy.zip" \
+            -var "killswitch_zip_path=$WORKSPACE/build/killswitch.zip"
+      - name: Read outputs
+        id: out
+        run: |
+          echo "proxy_url=$(terraform -chdir=infra/stacks/proxy output -raw proxy_url)" >> "$GITHUB_OUTPUT"
+          echo "sitekey=$(terraform -chdir=infra/stacks/turnstile output -raw sitekey)" >> "$GITHUB_OUTPUT"
+
+  site:
+    needs: infra
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      # id-token is required by deploy-pages (Pages OIDC), not for AWS.
+      id-token: write
+      contents: read
+    env:
+      VITE_PROXY_URL: ${{ needs.infra.outputs.proxy_url }}
+      VITE_TURNSTILE_SITEKEY: ${{ needs.infra.outputs.sitekey }}
+    steps:
+      - name: Check build inputs
+        run: |
+          if [ -z "$VITE_PROXY_URL" ] || [ -z "$VITE_TURNSTILE_SITEKEY" ]; then
+            echo "::error::VITE_PROXY_URL or VITE_TURNSTILE_SITEKEY is empty"
+            exit 1
+          fi
+          case "$VITE_PROXY_URL" in
+            https://*) ;;
+            *) echo "::error::VITE_PROXY_URL must start with https://"; exit 1 ;;
+          esac
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: web
+      - run: pnpm build
+        working-directory: web
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: web/dist
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

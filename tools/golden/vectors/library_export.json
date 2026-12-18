@@ -1,0 +1,694 @@
+{
+  "name": "library_export",
+  "version": 1,
+  "source": {
+    "repo": "tbr-deal-finder",
+    "commit": "9cedd96",
+    "function": "tbr_deal_finder.tracked_books._library_export_tbr_books",
+    "libs": {
+      "Unidecode": "1.4.0"
+    }
+  },
+  "cases": [
+    {
+      "id": "storygraph-read-statuses",
+      "args": [
+        {
+          "kind": "storygraph",
+          "csv": "Title,Authors,Contributors,ISBN/UID,Format,Read Status,Date Added,Last Date Read,Star Rating\nThe Salt Archive,Odile Marrow,,9780000000017,paperback,to-read,2025/01/04,,\nBrass Meridian,Tobias Venn,,9780000000024,hardcover,read,2025/01/05,2025/02/01,4.0\nHollow Signal,Priya Castellane,,9780000000031,ebook,currently-reading,2025/01/06,,\nThe Copper Gate,Ines Valtorre,,9780000000048,audio,did-not-finish,2025/01/07,,\nNight Ferries,Hamid Osterberg,,9780000000055,paperback,paused,2025/01/08,,\nLantern Weather,Corwin Ashdale,,9780000000062,paperback,To-Read,2025/01/09,,\nLantern Weather Two,Corwin Ashdale,,9780000000079,paperback, to-read,2025/01/10,,\nPaper Orchards,Mireille Faulk,,9780000000086,ebook,to-read,2025/01/11,,\nQuiet Engines,Basil Thorne,,9780000000093,ebook,,2025/01/12,,\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "The Salt Archive",
+          "authors": "Odile Marrow"
+        },
+        {
+          "title": "Paper Orchards",
+          "authors": "Mireille Faulk"
+        }
+      ]
+    },
+    {
+      "id": "storygraph-titles-and-authors",
+      "args": [
+        {
+          "kind": "storygraph",
+          "csv": "Title,Authors,Contributors,ISBN/UID,Format,Read Status,Date Added,Last Date Read,Star Rating\n\"The Way of Lanterns (The Ember Cycle, #1)\",Avery Quill,,9780000000109,ebook,to-read,2025/02/01,,\nGlass Rivers: A Novel,Borin Tash,,9780000000116,ebook,to-read,2025/02/02,,\n\"Glass Rivers: Book Two (The Glass Cycle, #2)\",Borin Tash,,9780000000123,ebook,to-read,2025/02/03,,\n\"Moonwell, Again\",Zed Marlow,,9780000000130,ebook,to-read,2025/02/04,,\n\"Sixty Lighthouses\",\"Ada Finch, Zed Marlow\",\"Rhea Lune (Translator), Pell Ostrow (Narrator)\",9780000000147,audio,to-read,2025/02/05,,\nLes Nuits d'Été,Renée Duval,,9780000000154,paperback,to-read,2025/02/06,,\nSøren's Ørchard,Åsa Lindqvär,,9780000000161,paperback,to-read,2025/02/07,,\nŁódź Nights,Zbigniew Wróblak,,9780000000178,paperback,to-read,2025/02/08,,\n海辺の図書館,山田 花子,,9780000000185,ebook,to-read,2025/02/09,,\n(Untitled),Mara Quell,,9780000000192,ebook,to-read,2025/02/10,,\n(…),Mara Quell,,9780000000208,ebook,to-read,2025/02/11,,\n: A Novel,Ivo Strand,,9780000000215,ebook,to-read,2025/02/12,,\n  Spaced Out Title  ,  Lior Bensal  ,,9780000000222,ebook,to-read,2025/02/13,,\n1984 Harbors,Marcus Vane Jr.,,9780000000239,ebook,to-read,2025/02/14,,\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "The Way of Lanterns",
+          "authors": "Avery Quill"
+        },
+        {
+          "title": "Glass Rivers",
+          "authors": "Borin Tash"
+        },
+        {
+          "title": "Moonwell, Again",
+          "authors": "Zed Marlow"
+        },
+        {
+          "title": "Sixty Lighthouses",
+          "authors": "Ada Finch, Zed Marlow"
+        },
+        {
+          "title": "Les Nuits d'Été",
+          "authors": "Renée Duval"
+        },
+        {
+          "title": "Søren's Ørchard",
+          "authors": "Åsa Lindqvär"
+        },
+        {
+          "title": "Łódź Nights",
+          "authors": "Zbigniew Wróblak"
+        },
+        {
+          "title": "海辺の図書館",
+          "authors": "山田 花子"
+        },
+        {
+          "title": "",
+          "authors": "Mara Quell"
+        },
+        {
+          "title": "",
+          "authors": "Ivo Strand"
+        },
+        {
+          "title": "Spaced Out Title",
+          "authors": "  Lior Bensal  "
+        },
+        {
+          "title": "1984 Harbors",
+          "authors": "Marcus Vane Jr."
+        }
+      ]
+    },
+    {
+      "id": "storygraph-crlf-quoted-multiline",
+      "args": [
+        {
+          "kind": "storygraph",
+          "csv": "Title,Authors,Contributors,ISBN/UID,Format,Read Status,Date Added,Last Date Read,Star Rating\r\n\"The Long\r\nWay: A Novel\",Nadia Ferrow,,9780000000246,ebook,to-read,2025/03/01,,\r\n\"Thistle, Ash, and Rain\",Oren Saltash,,9780000000253,ebook,to-read,2025/03/02,,\r\n\"A \"\"Quoted\"\" Harbor\",Cass Wendt,,9780000000260,ebook,to-read,2025/03/03,,\r\n\"Two\nLines (Book 1)\",Cass Wendt,,9780000000277,ebook,to-read,2025/03/04,,\r\nBrass Meridian,Tobias Venn,,9780000000284,hardcover,read,2025/03/05,2025/03/09,3.5\r\n\"Ferns\r\n\",Pell Ostrow,,9780000000291,ebook,to-read,2025/03/06,,\r\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "The Long\r\nWay",
+          "authors": "Nadia Ferrow"
+        },
+        {
+          "title": "Thistle, Ash, and Rain",
+          "authors": "Oren Saltash"
+        },
+        {
+          "title": "A \"Quoted\" Harbor",
+          "authors": "Cass Wendt"
+        },
+        {
+          "title": "Two\nLines",
+          "authors": "Cass Wendt"
+        },
+        {
+          "title": "Ferns",
+          "authors": "Pell Ostrow"
+        }
+      ]
+    },
+    {
+      "id": "storygraph-dedupe",
+      "args": [
+        {
+          "kind": "storygraph",
+          "csv": "Title,Authors,Contributors,ISBN/UID,Format,Read Status,Date Added,Last Date Read,Star Rating\nDune Harvest,Avery Quill,,9780000000307,ebook,read,2025/04/01,2025/04/02,5.0\nDune Harvest,Avery Quill,,9780000000307,ebook,to-read,2025/04/03,,\nDune Harvest: Messiah,Avery  Quill,,9780000000314,ebook,to-read,2025/04/04,,\n\"Dune Harvest (Sands, #1)\",avery quill,,9780000000321,audio,to-read,2025/04/05,,\n\"Twin Keys\",\"Bo Lark, Ann Lee\",,9780000000338,ebook,to-read,2025/04/06,,\n\"Twin Keys\",\"Ann Lee, Bo Lark\",,9780000000345,ebook,to-read,2025/04/07,,\nLes Nuits,Renée Duval,,9780000000352,ebook,to-read,2025/04/08,,\nLes Nuits,Renee Duval,,9780000000369,ebook,to-read,2025/04/09,,\nLes Nuits,R. Duval,,9780000000376,ebook,to-read,2025/04/10,,\nDune Harvest,Brin Quill,,9780000000383,ebook,to-read,2025/04/11,,\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "Dune Harvest",
+          "authors": "Avery Quill"
+        },
+        {
+          "title": "Twin Keys",
+          "authors": "Bo Lark, Ann Lee"
+        },
+        {
+          "title": "Les Nuits",
+          "authors": "Renée Duval"
+        },
+        {
+          "title": "Les Nuits",
+          "authors": "R. Duval"
+        },
+        {
+          "title": "Dune Harvest",
+          "authors": "Brin Quill"
+        }
+      ]
+    },
+    {
+      "id": "storygraph-nothing-to-read",
+      "args": [
+        {
+          "kind": "storygraph",
+          "csv": "Title,Authors,Contributors,ISBN/UID,Format,Read Status,Date Added,Last Date Read,Star Rating\nBrass Meridian,Tobias Venn,,9780000000390,hardcover,read,2025/05/01,2025/05/02,4.0\nHollow Signal,Priya Castellane,,9780000000406,ebook,currently-reading,2025/05/03,,\n"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "goodreads-shelves",
+      "args": [
+        {
+          "kind": "goodreads",
+          "csv": "Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Number of Pages,Date Read,Date Added,Bookshelves,Exclusive Shelf,My Review,Read Count\n1001,The Salt Archive,Odile Marrow,\"Marrow, Odile\",,\"=\"\"0000000011\"\"\",\"=\"\"9780000000413\"\"\",0,3.91,Fennick House,320,,2025/01/04,to-read,to-read,,0\n1002,Brass Meridian,Tobias Venn,\"Venn, Tobias\",,\"=\"\"\"\"\",\"=\"\"\"\"\",4,4.02,Fennick House,288,2025/02/01,2025/01/05,read,read,,1\n1003,\"The Way of Lanterns (The Ember Cycle, #1)\",Avery Quill,\"Quill, Avery\",,\"=\"\"\"\"\",\"=\"\"\"\"\",0,4.10,Orrin Press,410,,2025/01/06,\"favorites, to-read\",to-read,,0\n1004,Hollow Signal,Priya Castellane,\"Castellane, Priya\",,,,0,3.75,Orrin Press,250,,2025/01/07,currently-reading,currently-reading,,0\n1005,Night Ferries,Hamid Osterberg,\"Osterberg, Hamid\",,,,0,3.60,Orrin Press,199,,2025/01/08,,to-read,,0\n1006,Paper Orchards,Mireille Faulk,\"Faulk, Mireille\",,,,0,3.88,Orrin Press,301,,2025/01/09,maybe-to-read-later,maybe-to-read-later,,0\n1007,Quiet Engines,Basil Thorne,\"Thorne, Basil\",,,,0,3.10,Orrin Press,180,,2025/01/10,To-Read,to-read,,0\n1008,Lantern Weather,Corwin Ashdale,\"Ashdale, Corwin\",\"Ada Finch, Zed Marlow\",,,0,3.95,Orrin Press,222,,2025/01/11,\"to-read, owned\",to-read,,0\n1009,Sixty Lighthouses,Rhea Lune,\"Lune, Rhea\",Pell Ostrow,,,5,4.40,Orrin Press,333,2025/03/01,2025/01/12,\"read, to-read\",read,,2\n1010,Les Nuits d'Été,Renée Duval,\"Duval, Renée\",Zoë Brontëe,,,0,3.70,Maison Lisière,150,,2025/01/13,to-read,to-read,,0\n1011,The Salt Archive: Deluxe,Odile  Marrow,\"Marrow, Odile\",,,,0,3.91,Fennick House,320,,2025/01/14,to-read,to-read,,0\n1012,(Untitled),Mara Quell,\"Quell, Mara\",,,,0,0.00,Orrin Press,10,,2025/01/15,to-read,to-read,,0\n1013,Glass Rivers: A Novel,,,,,,0,3.00,Orrin Press,99,,2025/01/16,to-read,to-read,,0\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "The Salt Archive",
+          "authors": "Odile Marrow"
+        },
+        {
+          "title": "The Way of Lanterns",
+          "authors": "Avery Quill"
+        },
+        {
+          "title": "Paper Orchards",
+          "authors": "Mireille Faulk"
+        },
+        {
+          "title": "Lantern Weather",
+          "authors": "Corwin Ashdale, Ada Finch, Zed Marlow"
+        },
+        {
+          "title": "Sixty Lighthouses",
+          "authors": "Rhea Lune, Pell Ostrow"
+        },
+        {
+          "title": "Les Nuits d'Été",
+          "authors": "Renée Duval, Zoë Brontëe"
+        },
+        {
+          "title": "",
+          "authors": "Mara Quell"
+        },
+        {
+          "title": "Glass Rivers",
+          "authors": ""
+        }
+      ]
+    },
+    {
+      "id": "goodreads-resaved-bom-crlf",
+      "args": [
+        {
+          "kind": "goodreads",
+          "csv": "﻿Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Number of Pages,Date Read,Date Added,Bookshelves,Exclusive Shelf,My Review,Read Count\r\n2001,\"Dune Harvest: Messiah\r\n(Book 2)\",Avery Quill,\"Quill, Avery\",,,,0,3.90,Orrin Press,300,,2025/06/01,to-read,to-read,,0\r\n\r\n2002,\"Kestrel, on \"\"the\"\" Shore\",Haruki Tamsen,\"Tamsen, Haruki\",\"Lior Bensal, translator\",,,0,4.00,Orrin Press,500,,2025/06/02,\"favorites, to-read\",to-read,,0\r\n\r\n2003,Brass Meridian,Tobias Venn,\"Venn, Tobias\",,,,3,4.02,Fennick House,288,2025/06/09,2025/06/03,read,read,,1\r\n2004,Ember Tide,Ines Valtorre,\"Valtorre, Ines\",,,,0,3.50,Orrin Press,210,,2025/06/04,to-read,to-read,,0\r\n\r\n\r\n2005,Open Quote Harbor,Cass Wendt,\"Wendt, Cass\",,,,0,3.20,Orrin Press,120,,2025/06/05,to-read,\"to-read"
+        }
+      ],
+      "expected": [
+        {
+          "title": "Dune Harvest",
+          "authors": "Avery Quill"
+        },
+        {
+          "title": "Kestrel, on \"the\" Shore",
+          "authors": "Haruki Tamsen, Lior Bensal, translator"
+        },
+        {
+          "title": "Ember Tide",
+          "authors": "Ines Valtorre"
+        },
+        {
+          "title": "Open Quote Harbor",
+          "authors": "Cass Wendt"
+        }
+      ]
+    },
+    {
+      "id": "goodreads-lf-same-books",
+      "args": [
+        {
+          "kind": "goodreads",
+          "csv": "Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Number of Pages,Date Read,Date Added,Bookshelves,Exclusive Shelf,My Review,Read Count\n2001,\"Dune Harvest: Messiah\n(Book 2)\",Avery Quill,\"Quill, Avery\",,,,0,3.90,Orrin Press,300,,2025/06/01,to-read,to-read,,0\n2002,\"Kestrel, on \"\"the\"\" Shore\",Haruki Tamsen,\"Tamsen, Haruki\",\"Lior Bensal, translator\",,,0,4.00,Orrin Press,500,,2025/06/02,\"favorites, to-read\",to-read,,0\n2003,Brass Meridian,Tobias Venn,\"Venn, Tobias\",,,,3,4.02,Fennick House,288,2025/06/09,2025/06/03,read,read,,1\n2004,Ember Tide,Ines Valtorre,\"Valtorre, Ines\",,,,0,3.50,Orrin Press,210,,2025/06/04,to-read,to-read,,0\n2005,Open Quote Harbor,Cass Wendt,\"Wendt, Cass\",,,,0,3.20,Orrin Press,120,,2025/06/05,to-read,to-read,,0\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "Dune Harvest",
+          "authors": "Avery Quill"
+        },
+        {
+          "title": "Kestrel, on \"the\" Shore",
+          "authors": "Haruki Tamsen, Lior Bensal, translator"
+        },
+        {
+          "title": "Ember Tide",
+          "authors": "Ines Valtorre"
+        },
+        {
+          "title": "Open Quote Harbor",
+          "authors": "Cass Wendt"
+        }
+      ]
+    },
+    {
+      "id": "goodreads-multiline-cells",
+      "args": [
+        {
+          "kind": "goodreads",
+          "csv": "Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Number of Pages,Date Read,Date Added,Bookshelves,Exclusive Shelf,My Review,Read Count\n3001,\"The Long\nWay: A Novel\",Nadia Ferrow,\"Ferrow, Nadia\",,,,0,3.80,Orrin Press,280,,2025/07/01,to-read,to-read,,0\n3002,Moth Song,\"Mira Okafor\n\",\"Okafor, Mira\",,,,0,3.70,Orrin Press,190,,2025/07/02,to-read,to-read,,0\n3003,\"\nLeading Break\",Oren Saltash,\"Saltash, Oren\",\"Pell Ostrow,\nRhea Lune\",,,0,3.60,Orrin Press,200,,2025/07/03,to-read,to-read,,0\n3004,Shelf Breaks,Cass Wendt,\"Wendt, Cass\",,,,0,3.10,Orrin Press,140,,2025/07/04,\"read,\nto-read\",read,,1\n3005,Unshelved,Basil Thorne,\"Thorne, Basil\",,,,0,3.10,Orrin Press,140,,2025/07/05,\"currently-\nreading\",currently-reading,,0\n3006,\"A Review Row\",Ivo Strand,\"Strand, Ivo\",,,,4,3.90,Orrin Press,140,2025/07/09,2025/07/06,to-read,to-read,\"Liked it.\nWould reread, maybe.\",0\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "The Long\nWay",
+          "authors": "Nadia Ferrow"
+        },
+        {
+          "title": "Moth Song",
+          "authors": "Mira Okafor\n"
+        },
+        {
+          "title": "Leading Break",
+          "authors": "Oren Saltash, Pell Ostrow,\nRhea Lune"
+        },
+        {
+          "title": "Shelf Breaks",
+          "authors": "Cass Wendt"
+        },
+        {
+          "title": "A Review Row",
+          "authors": "Ivo Strand"
+        }
+      ]
+    },
+    {
+      "id": "goodreads-additional-authors",
+      "args": [
+        {
+          "kind": "goodreads",
+          "csv": "Book Id,Title,Author,Author l-f,Additional Authors,ISBN,ISBN13,My Rating,Average Rating,Publisher,Number of Pages,Date Read,Date Added,Bookshelves,Exclusive Shelf,My Review,Read Count\n4001,Twin Keys,Ann Lee,\"Lee, Ann\",Bo Li,,,0,3.50,Orrin Press,100,,2025/08/01,to-read,to-read,,0\n4002,Triple Locks,Ann Lee,\"Lee, Ann\",\"Bo Li, Cy Moss\",,,0,3.50,Orrin Press,100,,2025/08/02,to-read,to-read,,0\n4003,Single Door,Ann Lee,\"Lee, Ann\",,,,0,3.50,Orrin Press,100,,2025/08/03,to-read,to-read,,0\n4004,Spaced Additional,Ann Lee,\"Lee, Ann\",  ,,,0,3.50,Orrin Press,100,,2025/08/04,to-read,to-read,,0\n4005,Twin Keys,Bo Li,\"Li, Bo\",Ann Lee,,,0,3.50,Orrin Press,100,,2025/08/05,to-read,to-read,,0\n4006,Accent Pair,Zoë Brontëe,\"Brontëe, Zoë\",Renée Duval,,,0,3.50,Maison Lisière,100,,2025/08/06,to-read,to-read,,0\n4007,Read Pair,Ann Lee,\"Lee, Ann\",Bo Li,,,5,3.50,Orrin Press,100,2025/08/09,2025/08/07,read,read,,1\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "Twin Keys",
+          "authors": "Ann Lee, Bo Li"
+        },
+        {
+          "title": "Triple Locks",
+          "authors": "Ann Lee, Bo Li, Cy Moss"
+        },
+        {
+          "title": "Single Door",
+          "authors": "Ann Lee"
+        },
+        {
+          "title": "Spaced Additional",
+          "authors": "Ann Lee,   "
+        },
+        {
+          "title": "Accent Pair",
+          "authors": "Zoë Brontëe, Renée Duval"
+        }
+      ]
+    },
+    {
+      "id": "goodreads-authors-column-wins",
+      "args": [
+        {
+          "kind": "goodreads",
+          "csv": "Book Id,Title,Author,Authors,Additional Authors,Bookshelves,Exclusive Shelf\n5001,Twin Keys,Ann Lee,Ann Lee,Bo Li,to-read,to-read\n5002,Spare Keys,Ann Lee,\"Ann Lee, Cy Moss\",Bo Li,to-read,to-read\n5003,Lost Keys,Ann Lee,,Bo Li,to-read,to-read\n5004,Found Keys,Ann Lee,,,to-read,to-read\n5005,Odd Keys,,Dara Venn,Bo Li,to-read,to-read\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "Twin Keys",
+          "authors": "Ann Lee"
+        },
+        {
+          "title": "Spare Keys",
+          "authors": "Ann Lee, Cy Moss"
+        },
+        {
+          "title": "Lost Keys",
+          "authors": "Ann Lee, Bo Li"
+        },
+        {
+          "title": "Found Keys",
+          "authors": "Ann Lee"
+        },
+        {
+          "title": "Odd Keys",
+          "authors": "Dara Venn"
+        }
+      ]
+    },
+    {
+      "id": "goodreads-read-status-wins",
+      "args": [
+        {
+          "kind": "goodreads",
+          "csv": "Book Id,Title,Author,Additional Authors,Bookshelves,Read Status\n6001,Shelved Only,Ann Lee,,to-read,read\n6002,Status Only,Ann Lee,,read,to-read\n6003,Both,Ann Lee,,to-read,to-read\n6004,Short Row,Ann Lee,,to-read\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "Status Only",
+          "authors": "Ann Lee"
+        },
+        {
+          "title": "Both",
+          "authors": "Ann Lee"
+        }
+      ]
+    },
+    {
+      "id": "hardcover-statuses",
+      "args": [
+        {
+          "kind": "hardcover",
+          "csv": "Title,Author,ISBN,Status,Date Added,Rating\nThe Salt Archive,Odile Marrow,9780000000420,Want to Read,2025/01/01,\nBrass Meridian,Tobias Venn,9780000000437,Read,2025/01/02,4\nHollow Signal,Priya Castellane,9780000000444,Currently Reading,2025/01/03,\nThe Copper Gate,Ines Valtorre,9780000000451,Did Not Finish,2025/01/04,\nNight Ferries,Hamid Osterberg,9780000000468,None,2025/01/05,\nPaper Orchards,Mireille Faulk,9780000000475,,2025/01/06,\nQuiet Engines,Basil Thorne,9780000000482,want to read,2025/01/07,\nLantern Weather,Corwin Ashdale,9780000000499,none,2025/01/08,\nShort Row Book,Ada Finch,9780000000505\n\"Glass Rivers (Glass, #1)\",Borin Tash,9780000000512,Want to Read,2025/01/09,\nGlass Rivers: Two,Borin Tash,9780000000529,Want to Read,2025/01/10,\n\"Sixty Lighthouses\",\"Ada Finch, Zed Marlow\",9780000000536,Want to Read,2025/01/11,\nLes Nuits d'Été,Renée Duval,9780000000543,Want to Read,2025/01/12,\nLes Nuits d'Été,Renee Duval,9780000000550,Want to Read,2025/01/13,\nUnknown Author,,9780000000567,Want to Read,2025/01/14,\nLong Row,Ada Finch,9780000000574,Want to Read,2025/01/15,5,extra,cells\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "The Salt Archive",
+          "authors": "Odile Marrow"
+        },
+        {
+          "title": "Night Ferries",
+          "authors": "Hamid Osterberg"
+        },
+        {
+          "title": "Short Row Book",
+          "authors": "Ada Finch"
+        },
+        {
+          "title": "Glass Rivers",
+          "authors": "Borin Tash"
+        },
+        {
+          "title": "Sixty Lighthouses",
+          "authors": "Ada Finch, Zed Marlow"
+        },
+        {
+          "title": "Les Nuits d'Été",
+          "authors": "Renée Duval"
+        },
+        {
+          "title": "Unknown Author",
+          "authors": ""
+        },
+        {
+          "title": "Long Row",
+          "authors": "Ada Finch"
+        }
+      ]
+    },
+    {
+      "id": "hardcover-crlf-quoted",
+      "args": [
+        {
+          "kind": "hardcover",
+          "csv": "Title,Author,ISBN,Status,Date Added,Rating\r\n\"Thistle, Ash, and Rain\",Oren Saltash,9780000000581,Want to Read,2025/02/01,\r\n\"The Long\r\nWay: A Novel\",Nadia Ferrow,9780000000598,\"Want to Read\",2025/02/02,\r\nBrass Meridian,Tobias Venn,9780000000604,Read,2025/02/03,4\r\n\r\n\"A \"\"Quoted\"\" Harbor\",\"Cass Wendt\",9780000000611,None,2025/02/04,\r\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "Thistle, Ash, and Rain",
+          "authors": "Oren Saltash"
+        },
+        {
+          "title": "The Long\r\nWay",
+          "authors": "Nadia Ferrow"
+        },
+        {
+          "title": "A \"Quoted\" Harbor",
+          "authors": "Cass Wendt"
+        }
+      ]
+    },
+    {
+      "id": "custom-read-status",
+      "args": [
+        {
+          "kind": "custom",
+          "csv": "Title,Authors,Read Status\nThe Salt Archive,Odile Marrow,to-read\nBrass Meridian,Tobias Venn,read\nHollow Signal,Priya Castellane,\nPaper Orchards,Mireille Faulk,TO-READ\n\"Glass Rivers: A Novel (Glass, #1)\",Borin Tash,to-read\nShort Row,Ada Finch\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "The Salt Archive",
+          "authors": "Odile Marrow"
+        },
+        {
+          "title": "Glass Rivers",
+          "authors": "Borin Tash"
+        }
+      ]
+    },
+    {
+      "id": "custom-no-status",
+      "args": [
+        {
+          "kind": "custom",
+          "csv": "Title,Authors\nThe Salt Archive,Odile Marrow\nBrass Meridian,Tobias Venn\n\"The Way of Lanterns (The Ember Cycle, #1)\",Avery Quill\nGlass Rivers: A Novel,Borin Tash\n\"Sixty Lighthouses\",\"Ada Finch, Zed Marlow\"\nLes Nuits d'Été,Renée Duval\nThe Salt Archive,Odile Marrow\nThe Salt Archive,Odile Marrow-Finch\n(Untitled),Mara Quell\n\nTrailing Blank Lines,Ivo Strand\n\n\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "The Salt Archive",
+          "authors": "Odile Marrow"
+        },
+        {
+          "title": "Brass Meridian",
+          "authors": "Tobias Venn"
+        },
+        {
+          "title": "The Way of Lanterns",
+          "authors": "Avery Quill"
+        },
+        {
+          "title": "Glass Rivers",
+          "authors": "Borin Tash"
+        },
+        {
+          "title": "Sixty Lighthouses",
+          "authors": "Ada Finch, Zed Marlow"
+        },
+        {
+          "title": "Les Nuits d'Été",
+          "authors": "Renée Duval"
+        },
+        {
+          "title": "The Salt Archive",
+          "authors": "Odile Marrow-Finch"
+        },
+        {
+          "title": "",
+          "authors": "Mara Quell"
+        },
+        {
+          "title": "Trailing Blank Lines",
+          "authors": "Ivo Strand"
+        }
+      ]
+    },
+    {
+      "id": "custom-author-and-additional",
+      "args": [
+        {
+          "kind": "custom",
+          "csv": "Title,Author,Additional Authors\nTwin Keys,Ann Lee,Bo Li\nSingle Door,Ann Lee,\n\"Triple Locks\",\"Ann Lee\",\"Bo Li, Cy Moss\"\nShort Row,Ann Lee\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "Twin Keys",
+          "authors": "Ann Lee, Bo Li"
+        },
+        {
+          "title": "Single Door",
+          "authors": "Ann Lee"
+        },
+        {
+          "title": "Triple Locks",
+          "authors": "Ann Lee, Bo Li, Cy Moss"
+        },
+        {
+          "title": "Short Row",
+          "authors": "Ann Lee"
+        }
+      ]
+    },
+    {
+      "id": "custom-authors-beat-additional",
+      "args": [
+        {
+          "kind": "custom",
+          "csv": "Title,Authors,Author,Additional Authors\nTwin Keys,Ann Lee,Ann Lee,Bo Li\n\"Spare Keys\",\"Ann Lee, Cy Moss\",Ann Lee,Bo Li\nLost Keys,,Ann Lee,Bo Li\nFound Keys,,Ann Lee,\nOdd Keys,Dara Venn,,Bo Li\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "Twin Keys",
+          "authors": "Ann Lee"
+        },
+        {
+          "title": "Spare Keys",
+          "authors": "Ann Lee, Cy Moss"
+        },
+        {
+          "title": "Lost Keys",
+          "authors": "Ann Lee, Bo Li"
+        },
+        {
+          "title": "Found Keys",
+          "authors": "Ann Lee"
+        },
+        {
+          "title": "Odd Keys",
+          "authors": "Dara Venn"
+        }
+      ]
+    },
+    {
+      "id": "custom-status-column",
+      "args": [
+        {
+          "kind": "custom",
+          "csv": "Title,Authors,Status\nThe Salt Archive,Odile Marrow,Want to Read\nBrass Meridian,Tobias Venn,Read\nNight Ferries,Hamid Osterberg,None\nPaper Orchards,Mireille Faulk,\nShort Row Book,Ada Finch\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "The Salt Archive",
+          "authors": "Odile Marrow"
+        },
+        {
+          "title": "Night Ferries",
+          "authors": "Hamid Osterberg"
+        },
+        {
+          "title": "Short Row Book",
+          "authors": "Ada Finch"
+        }
+      ]
+    },
+    {
+      "id": "custom-bom-first-column",
+      "args": [
+        {
+          "kind": "custom",
+          "csv": "﻿Notes,Title,Authors\r\ngift idea,The Salt Archive,Odile Marrow\r\n,Brass Meridian,Tobias Venn\r\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "The Salt Archive",
+          "authors": "Odile Marrow"
+        },
+        {
+          "title": "Brass Meridian",
+          "authors": "Tobias Venn"
+        }
+      ]
+    },
+    {
+      "id": "custom-cr-line-endings",
+      "args": [
+        {
+          "kind": "custom",
+          "csv": "Title,Authors\rThe Salt Archive,Odile Marrow\r\"Two\rLines: Here\",Cass Wendt\rBrass Meridian,Tobias Venn\r"
+        }
+      ],
+      "expected": [
+        {
+          "title": "The Salt Archive",
+          "authors": "Odile Marrow"
+        },
+        {
+          "title": "Two\rLines",
+          "authors": "Cass Wendt"
+        },
+        {
+          "title": "Brass Meridian",
+          "authors": "Tobias Venn"
+        }
+      ]
+    },
+    {
+      "id": "custom-unicode-whitespace",
+      "args": [
+        {
+          "kind": "custom",
+          "csv": "Title,Authors\n　Paper Boats　,Mireille Faulk\nTidewater\u001f,Hamid Osterberg\n Lindenfall ,Corwin Ashdale\nEmber﻿,Ines Valtorre\nTab\tTitle\t,Basil Thorne\nLine Sep ,Oren Saltash\nGlass　: Rivers,Borin Tash\nMoth Song,　Mira Okafor　\nBlank Author,　\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "Paper Boats",
+          "authors": "Mireille Faulk"
+        },
+        {
+          "title": "Tidewater",
+          "authors": "Hamid Osterberg"
+        },
+        {
+          "title": "Lindenfall",
+          "authors": "Corwin Ashdale"
+        },
+        {
+          "title": "Ember﻿",
+          "authors": "Ines Valtorre"
+        },
+        {
+          "title": "Tab\tTitle",
+          "authors": "Basil Thorne"
+        },
+        {
+          "title": "Line Sep",
+          "authors": "Oren Saltash"
+        },
+        {
+          "title": "Glass",
+          "authors": "Borin Tash"
+        },
+        {
+          "title": "Moth Song",
+          "authors": "　Mira Okafor　"
+        },
+        {
+          "title": "Blank Author",
+          "authors": "　"
+        }
+      ]
+    },
+    {
+      "id": "custom-duplicate-header",
+      "args": [
+        {
+          "kind": "custom",
+          "csv": "Title,Authors,Title\nIgnored First,Ann Lee,Kept Second\nIgnored Again,Bo Li,\n"
+        }
+      ],
+      "expected": [
+        {
+          "title": "Kept Second",
+          "authors": "Ann Lee"
+        },
+        {
+          "title": "",
+          "authors": "Bo Li"
+        }
+      ]
+    }
+  ]
+}

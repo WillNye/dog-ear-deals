@@ -1,0 +1,354 @@
+[
+  {
+    "NewEntitlement": {
+      "BookEntitlement": {
+        "ActivePeriod": {
+          "From": "2000-01-01T00:00:01.0000000Z"
+        },
+        "IsRemoved": false,
+        "Status": "Active",
+        "Accessibility": "Full",
+        "CrossRevisionId": "00000000-0000-4000-8000-000000000001",
+        "RevisionId": "00000000-0000-4000-8000-000000000002",
+        "IsHiddenFromArchive": false,
+        "Id": "00000000-0000-4000-8000-000000000003",
+        "Created": "2000-01-01T00:00:01.0000000Z",
+        "LastModified": "2000-01-01T00:00:01.0000000Z",
+        "IsLocked": false,
+        "OriginCategory": "Purchased"
+      },
+      "ReadingState": {
+        "EntitlementId": "00000000-0000-4000-8000-000000000003",
+        "Created": "2000-01-01T00:00:01.0000000Z",
+        "LastModified": "2000-01-01T00:00:01.0000000Z",
+        "StatusInfo": {
+          "LastModified": "2000-01-01T00:00:01.0000000Z",
+          "Status": "ReadyToRead",
+          "TimesStartedReading": 0
+        },
+        "Statistics": {
+          "LastModified": "2000-01-01T00:00:01.0000000Z"
+        },
+        "CurrentBookmark": {
+          "LastModified": "2000-01-01T00:00:01.0000000Z"
+        },
+        "PriorityTimestamp": "2000-01-01T00:00:01.0000000Z"
+      },
+      "BookMetadata": {
+        "CrossRevisionId": "00000000-0000-4000-8000-000000000001",
+        "RevisionId": "00000000-0000-4000-8000-000000000002",
+        "Publisher": {
+          "Name": "Sample Name 1",
+          "Imprint": ""
+        },
+        "PublicationDate": "2000-01-01T00:00:00.0000000Z",
+        "Language": "en",
+        "Isbn": "9780000000001",
+        "Subtitle": "Sample Subtitle 1",
+        "Genre": "00000000-0000-4000-8000-000000000004",
+        "Slug": "Sample Slug 1",
+        "CoverImageId": "00000000-0000-4000-8000-000000000005",
+        "CoverImageUrl": "//example.invalid/cover.jpg",
+        "IsSocialEnabled": true,
+        "WorkId": "00000000-0000-4000-8000-000000000001",
+        "ExternalIds": [],
+        "IsPreOrder": false,
+        "ContributorRoles": [
+          {
+            "Name": "Sample Name 2"
+          }
+        ],
+        "IsInternetArchive": false,
+        "IsAnnotationExportEnabled": false,
+        "IsAISummaryEnabled": false,
+        "AccessibilityDetails": {
+          "IsFixedLayout": false,
+          "IsTextToSpeechAllowed": false,
+          "PrimaryContentType": "",
+          "ContentTypes": [],
+          "EPubAccessibilities": [],
+          "HazardWarningTypes": [],
+          "IsAccessible": false
+        },
+        "EntitlementId": "00000000-0000-4000-8000-000000000003",
+        "Title": "Sample Title 1",
+        "Description": "Sample Description 1",
+        "Categories": [
+          "00000000-0000-4000-8000-000000000006",
+          "00000000-0000-4000-8000-000000000007",
+          "00000000-0000-4000-8000-000000000008"
+        ],
+        "DownloadUrls": [
+          {
+            "DrmType": "None",
+            "Format": "EPUB_TABLEOFCONTENTS",
+            "Url": "https://example.invalid/redacted",
+            "Platform": "Generic",
+            "Size": 100
+          },
+          {
+            "DrmType": "None",
+            "Format": "EPUB_SAMPLE",
+            "Url": "https://example.invalid/redacted",
+            "Platform": "Android",
+            "Size": 200
+          },
+          {
+            "DrmType": "None",
+            "Format": "EPUB_SAMPLE",
+            "Url": "https://example.invalid/redacted",
+            "Platform": "IPadV1",
+            "Size": 300
+          }
+        ],
+        "Contributors": [
+          "Sample Contributors 1"
+        ],
+        "Series": {
+          "Id": "00000000-0000-4000-8000-000000000009",
+          "Name": "Sample Name 3"
+        },
+        "CurrentDisplayPrice": {
+          "TotalAmount": 0,
+          "CurrencyCode": "USD"
+        },
+        "CurrentLoveDisplayPrice": {
+          "TotalAmount": 0
+        },
+        "IsEligibleForKoboLove": false,
+        "PhoneticPronunciations": {},
+        "RelatedGroupId": "00000000-0000-4000-8000-000000000010"
+      }
+    }
+  },
+  {
+    "NewEntitlement": {
+      "BookEntitlement": {
+        "ActivePeriod": {
+          "From": "2000-01-01T00:00:02.0000000Z"
+        },
+        "IsRemoved": false,
+        "Status": "Active",
+        "Accessibility": "Full",
+        "CrossRevisionId": "00000000-0000-4000-8000-000000000011",
+        "RevisionId": "00000000-0000-4000-8000-000000000012",
+        "IsHiddenFromArchive": false,
+        "Id": "00000000-0000-4000-8000-000000000013",
+        "Created": "2000-01-01T00:00:02.0000000Z",
+        "LastModified": "2000-01-01T00:00:02.0000000Z",
+        "IsLocked": false,
+        "OriginCategory": "Purchased"
+      },
+      "ReadingState": {
+        "EntitlementId": "00000000-0000-4000-8000-000000000013",
+        "Created": "2000-01-01T00:00:02.0000000Z",
+        "LastModified": "2000-01-01T00:00:02.0000000Z",
+        "StatusInfo": {
+          "LastModified": "2000-01-01T00:00:02.0000000Z",
+          "Status": "ReadyToRead",
+          "TimesStartedReading": 0
+        },
+        "Statistics": {
+          "LastModified": "2000-01-01T00:00:02.0000000Z"
+        },
+        "CurrentBookmark": {
+          "LastModified": "2000-01-01T00:00:02.0000000Z"
+        },
+        "PriorityTimestamp": "2000-01-01T00:00:02.0000000Z"
+      },
+      "BookMetadata": {
+        "CrossRevisionId": "00000000-0000-4000-8000-000000000011",
+        "RevisionId": "00000000-0000-4000-8000-000000000012",
+        "Publisher": {
+          "Name": "Sample Name 4",
+          "Imprint": ""
+        },
+        "PublicationDate": "2000-01-01T00:00:00.0000000Z",
+        "Language": "en",
+        "Isbn": "9780000000002",
+        "Genre": "00000000-0000-4000-8000-000000000014",
+        "Slug": "Sample Slug 2",
+        "CoverImageId": "00000000-0000-4000-8000-000000000015",
+        "CoverImageUrl": "//example.invalid/cover.jpg",
+        "IsSocialEnabled": true,
+        "WorkId": "00000000-0000-4000-8000-000000000011",
+        "ExternalIds": [
+          "SAMPLE-ID-1"
+        ],
+        "IsPreOrder": false,
+        "ContributorRoles": [
+          {
+            "Name": "Sample Name 5"
+          }
+        ],
+        "IsInternetArchive": false,
+        "IsAnnotationExportEnabled": false,
+        "IsAISummaryEnabled": true,
+        "AccessibilityDetails": {
+          "IsFixedLayout": false,
+          "IsTextToSpeechAllowed": false,
+          "PrimaryContentType": "",
+          "ContentTypes": [],
+          "EPubAccessibilities": [],
+          "HazardWarningTypes": [],
+          "IsAccessible": false
+        },
+        "EntitlementId": "00000000-0000-4000-8000-000000000013",
+        "Title": "Sample Title 2",
+        "Description": "Sample Description 2",
+        "Categories": [
+          "00000000-0000-4000-8000-000000000006",
+          "00000000-0000-4000-8000-000000000016",
+          "00000000-0000-4000-8000-000000000017"
+        ],
+        "DownloadUrls": [
+          {
+            "DrmType": "None",
+            "Format": "EPUB3_SAMPLE",
+            "Url": "https://example.invalid/redacted",
+            "Platform": "Generic",
+            "Size": 400
+          },
+          {
+            "DrmType": "KDRM",
+            "Format": "EPUB3",
+            "Url": "https://example.invalid/redacted",
+            "Platform": "Generic",
+            "Size": 500
+          }
+        ],
+        "Contributors": [
+          "Sample Contributors 2"
+        ],
+        "Series": {
+          "Id": "00000000-0000-4000-8000-000000000018",
+          "Name": "Sample Name 6",
+          "Number": "1",
+          "NumberFloat": 1
+        },
+        "CurrentDisplayPrice": {
+          "TotalAmount": -1,
+          "CurrencyCode": ""
+        },
+        "CurrentLoveDisplayPrice": {
+          "TotalAmount": 0
+        },
+        "IsEligibleForKoboLove": false,
+        "PhoneticPronunciations": {},
+        "RelatedGroupId": "00000000-0000-4000-8000-000000000019"
+      }
+    }
+  },
+  {
+    "NewEntitlement": {
+      "BookEntitlement": {
+        "ActivePeriod": {
+          "From": "2000-01-01T00:00:03.0000000Z"
+        },
+        "IsRemoved": false,
+        "Status": "Active",
+        "Accessibility": "Full",
+        "CrossRevisionId": "00000000-0000-4000-8000-000000000020",
+        "RevisionId": "00000000-0000-4000-8000-000000000021",
+        "IsHiddenFromArchive": false,
+        "Id": "00000000-0000-4000-8000-000000000022",
+        "Created": "2000-01-01T00:00:03.0000000Z",
+        "LastModified": "2000-01-01T00:00:03.0000000Z",
+        "IsLocked": false,
+        "OriginCategory": "Purchased"
+      },
+      "ReadingState": {
+        "EntitlementId": "00000000-0000-4000-8000-000000000022",
+        "Created": "2000-01-01T00:00:03.0000000Z",
+        "LastModified": "2000-01-01T00:00:03.0000000Z",
+        "StatusInfo": {
+          "LastModified": "2000-01-01T00:00:03.0000000Z",
+          "Status": "ReadyToRead",
+          "TimesStartedReading": 0
+        },
+        "Statistics": {
+          "LastModified": "2000-01-01T00:00:03.0000000Z"
+        },
+        "CurrentBookmark": {
+          "LastModified": "2000-01-01T00:00:03.0000000Z"
+        },
+        "PriorityTimestamp": "2000-01-01T00:00:03.0000000Z"
+      },
+      "BookMetadata": {
+        "CrossRevisionId": "00000000-0000-4000-8000-000000000020",
+        "RevisionId": "00000000-0000-4000-8000-000000000021",
+        "Publisher": {
+          "Name": "Sample Name 7",
+          "Imprint": ""
+        },
+        "PublicationDate": "2000-01-01T00:00:00.0000000Z",
+        "Language": "en",
+        "Isbn": "9780000000003",
+        "Subtitle": "Sample Subtitle 2",
+        "Genre": "00000000-0000-4000-8000-000000000014",
+        "Slug": "Sample Slug 3",
+        "CoverImageId": "00000000-0000-4000-8000-000000000023",
+        "CoverImageUrl": "//example.invalid/cover.jpg",
+        "IsSocialEnabled": true,
+        "WorkId": "00000000-0000-4000-8000-000000000020",
+        "ExternalIds": [],
+        "IsPreOrder": false,
+        "ContributorRoles": [
+          {
+            "Name": "Sample Name 8"
+          }
+        ],
+        "IsInternetArchive": false,
+        "IsAnnotationExportEnabled": false,
+        "IsAISummaryEnabled": true,
+        "AccessibilityDetails": {
+          "IsFixedLayout": false,
+          "IsTextToSpeechAllowed": false,
+          "PrimaryContentType": "",
+          "ContentTypes": [],
+          "EPubAccessibilities": [],
+          "HazardWarningTypes": [],
+          "IsAccessible": false
+        },
+        "EntitlementId": "00000000-0000-4000-8000-000000000022",
+        "Title": "Sample Title 3",
+        "Description": "Sample Description 3",
+        "Categories": [
+          "00000000-0000-4000-8000-000000000006",
+          "00000000-0000-4000-8000-000000000024",
+          "00000000-0000-4000-8000-000000000025"
+        ],
+        "DownloadUrls": [
+          {
+            "DrmType": "SignedNoDrm",
+            "Format": "EPUB3",
+            "Url": "https://example.invalid/redacted",
+            "Platform": "Generic",
+            "Size": 600
+          },
+          {
+            "DrmType": "None",
+            "Format": "EPUB3_SAMPLE",
+            "Url": "https://example.invalid/redacted",
+            "Platform": "Generic",
+            "Size": 700
+          }
+        ],
+        "Contributors": [
+          "Sample Contributors 3"
+        ],
+        "Series": {},
+        "CurrentDisplayPrice": {
+          "TotalAmount": -1,
+          "CurrencyCode": ""
+        },
+        "CurrentLoveDisplayPrice": {
+          "TotalAmount": 0
+        },
+        "IsEligibleForKoboLove": false,
+        "PhoneticPronunciations": {},
+        "RelatedGroupId": "00000000-0000-4000-8000-000000000026"
+      }
+    }
+  }
+]
