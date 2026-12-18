@@ -50,7 +50,7 @@ export function pickReadingApp(picked: readonly string[], kind: LibraryExportKin
 }
 
 // ---- stores -------------------------------------------------------------------------------------------------------
-/** One toggle per store on step 4. Kobo eBooks and audiobooks share a sign-in and a toggle. */
+/** One toggle per store on the stores step (3). Kobo eBooks and audiobooks share a sign-in and a toggle. */
 export type StoreId = "audible" | "kindle" | "librofm" | "chirp" | "kobo";
 export const STORE_ORDER: readonly StoreId[] = ["audible", "kindle", "librofm", "chirp", "kobo"];
 export const STORE_LABEL: Readonly<Record<StoreId, string>> = {

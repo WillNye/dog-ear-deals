@@ -34,9 +34,10 @@ export function SourcesStep() {
   const exports = useEngineQuery((e) => e.listExports(), ["exports", "tbr"]);
   const [busy, setBusy] = useState(false);
   const s = settings.data;
+  // If the lists can't be read, carry on as if there are none: the picker and the skip still work.
   const lists = exports.data ?? [];
   const has = lists.length > 0;
-  const ready = !!s && !!exports.data;
+  const ready = !!s && (!!exports.data || !!exports.error);
 
   const run = async (work: () => Promise<unknown>, to: string) => {
     if (busy) return;

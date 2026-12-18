@@ -118,6 +118,17 @@ describe("your list", () => {
     await waitFor(() => expect(where()).toBe("/setup/stores"));
   });
 
+  it("still offers the apps and the skip when the lists can't be read", async () => {
+    const base = fresh();
+    const engine = new Proxy(base, {
+      get: (t, p) => (p === "listExports" ? async () => Promise.reject(new Error("boom")) : (Reflect.get(t, p) as unknown)),
+    }) as EngineApi;
+    renderAt("/setup/sources", engine);
+    expect(await screen.findByRole("button", { name: /Goodreads/ }, SLOW)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /I don’t use a reading app/ }));
+    await waitFor(() => expect(where()).toBe("/setup/stores"));
+  });
+
   it("the picker's Continue goes to stores once a list is in", async () => {
     const e = fresh();
     expect((await addListFromFile(e, csv("goodreads.csv", GOODREADS))).ok).toBe(true);
