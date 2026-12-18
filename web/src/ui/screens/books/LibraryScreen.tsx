@@ -168,6 +168,9 @@ export function LibraryScreen() {
 
   const empty = libraryEmpty({
     format,
+    readFrom: stores
+      .filter((s) => s.tracked && RETAILER_FORMAT[s.retailer] === format)
+      .map((s) => RETAILER_LABEL[s.retailer]),
     hasStores: stores.length > 0,
     q,
     clearFilters: () => setFilters({ q: null, format: null }),
@@ -377,11 +380,13 @@ function blockerAction(blocker: Blocker, label: string, provider: ProviderCode):
  */
 function libraryEmpty({
   format,
+  readFrom,
   hasStores,
   q,
   clearFilters,
 }: {
   format: ConcreteFormat | null;
+  readFrom: string[];
   hasStores: boolean;
   q: string;
   clearFilters: () => void;
@@ -396,7 +401,13 @@ function libraryEmpty({
           </Button>
         }
       >
-        {q ? `Nothing you own matches “${q}”.` : `You don't own any ${format}s on a store we read yet.`}
+        {q
+          ? `Nothing you own matches “${q}”.`
+          : `No ${format}s in your library yet.${
+              readFrom.length > 0
+                ? ` We read your ${readFrom.join(", ")} ${readFrom.length === 1 ? "library" : "libraries"}; books you buy there show up after the next sync.`
+                : " None of your stores sell them, or none are connected yet."
+            }`}
       </EmptyState>
     );
   }

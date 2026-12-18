@@ -451,29 +451,6 @@
 }
 
 /* ---------- library ---------- */
-.storeTabs {
-  margin-top: 2px;
-}
-
-.storeTabs > div {
-  flex: none;
-}
-
-.storeTabs button {
-  flex: none;
-  padding: 0 12px;
-  font-size: 13.5px;
-}
-
-@media (min-width: 900px) {
-  .storeTabs {
-    margin: 0;
-    padding: 2px 0 4px;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-}
-
 .lcountWrap {
   margin-top: 14px;
 }

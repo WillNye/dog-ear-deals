@@ -1,5 +1,5 @@
 import { ArrowUpDown, Bell, BellOff, Plus } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { RETAILER_LABEL, RETAILER_PROVIDER } from "../../../core";
 import type {
@@ -38,7 +38,13 @@ const FORMATS = [
   { value: "ebook", label: "Ebook" },
 ];
 
-const NO_PENDING: ReadonlyMap<string, boolean> = new Map();
+interface PendingMute {
+  value: boolean;
+  /** Clock tick when the engine acknowledged the write; null while it is in flight. */
+  settled: number | null;
+}
+const NO_PENDING: ReadonlyMap<string, PendingMute> = new Map();
+const muteKey = (r: BookKey) => JSON.stringify([r.title, r.authors]);
 
 const LIST_TOPICS = ["wishlist", "tbr", "settings"] as const;
 const META_TOPICS = ["wishlist", "tbr", "settings", "exports", "connections", "library"] as const;
@@ -142,8 +148,14 @@ export function WishlistScreen() {
   );
   const region = meta?.region ?? null;
 
+  // Optimistic mute state, by book (a mute covers every format). An entry stays until a page read after the write was
+  // acknowledged shows the book (matching or not), or until the write fails; so a refresh can't flip the card back.
+  const [pending, setPending] = useState<ReadonlyMap<string, PendingMute>>(NO_PENDING);
+  const clock = useRef(0);
+
   const query = useCallback(
     async ({ offset, limit }: { offset: number; limit: number }) => {
+      const started = ++clock.current;
       const page = await ask(() =>
         engine.wishlist({
           search: q || undefined,
@@ -156,29 +168,35 @@ export function WishlistScreen() {
           window: { offset, limit },
         }),
       );
+      setPending((p) => {
+        if (p.size === 0) return p;
+        let next: Map<string, PendingMute> | null = null;
+        for (const row of page.items) {
+          const key = muteKey(row);
+          const e = p.get(key);
+          if (e && (row.muted === e.value || (e.settled !== null && e.settled < started))) {
+            next ??= new Map(p);
+            next.delete(key);
+          }
+        }
+        return next ?? p;
+      });
       return { items: page.items, total: page.total };
     },
     [engine, q, format, origin, show, sort],
   );
 
-  // Optimistic mute state, by book (a mute covers every format). Dropped once the list has been read again.
-  const [pendingAt, setPending] = useState<{ rev: number; map: ReadonlyMap<string, boolean> }>({ rev: 0, map: new Map() });
-  const pending = pendingAt.rev === listRevision ? pendingAt.map : NO_PENDING;
-  const muteKey = (r: BookKey) => JSON.stringify([r.title, r.authors]);
-
   const setMuted = useCallback(
     function setMuted(row: WishlistRow, muted: boolean, undo = true) {
       const key = muteKey(row);
-      const mark = (v: boolean | null) =>
-        setPending((p) => {
-          const next = new Map(p.rev === listRevision ? p.map : NO_PENDING);
-          if (v === null) next.delete(key);
-          else next.set(key, v);
-          return { rev: listRevision, map: next };
-        });
-      mark(muted);
+      setPending((p) => new Map(p).set(key, { value: muted, settled: null }));
       ask(() => engine.setMuted({ title: row.title, authors: row.authors }, muted)).then(
         () => {
+          const at = ++clock.current;
+          setPending((p) => {
+            const e = p.get(key);
+            return e && e.value === muted ? new Map(p).set(key, { value: muted, settled: at }) : p;
+          });
           if (undo) {
             toast.show({
               message: muted ? `Stopped tracking deals for “${row.title}”.` : `Tracking deals for “${row.title}” again.`,
@@ -187,17 +205,22 @@ export function WishlistScreen() {
           }
         },
         () => {
-          mark(null);
+          setPending((p) => {
+            if (p.get(key)?.value !== muted) return p;
+            const next = new Map(p);
+            next.delete(key);
+            return next;
+          });
           toast.show({ message: `We couldn’t ${muted ? "mute" : "unmute"} that book. Try again in a moment.`, tone: "warn" });
         },
       );
     },
-    [engine, toast, listRevision],
+    [engine, toast],
   );
 
   const renderItem = useCallback(
     (source: WishlistRow, mode: RenderMode) => {
-      const override = pending.get(muteKey(source));
+      const override = pending.get(muteKey(source))?.value;
       const row = override === undefined ? source : { ...source, muted: override };
       const deal = row.bestDeal;
       const toggle = row.muted ? (

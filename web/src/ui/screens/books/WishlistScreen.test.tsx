@@ -82,6 +82,33 @@ describe("WishlistScreen", () => {
     expect(await within(screen.getByRole("list", { name: "Wishlist" })).findByRole("button", { name: `Stop tracking deals for ${title}` })).toBeTruthy();
   });
 
+  it("keeps the muted state when the list refreshes before the write is acknowledged", async () => {
+    const engine = sampleEngine();
+    const real = engine.setMuted.bind(engine);
+    const listeners: Parameters<typeof engine.subscribe>[0][] = [];
+    const subscribe = engine.subscribe.bind(engine);
+    vi.spyOn(engine, "subscribe").mockImplementation((l) => (listeners.push(l), subscribe(l)));
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    vi.spyOn(engine, "setMuted").mockImplementation(async (k, m) => {
+      await gate;
+      return real(k, m);
+    });
+    renderScreen(<WishlistScreen />, engine, "/wishlist");
+    const list = await screen.findByRole("list", { name: "Wishlist" });
+    const stop = (await within(list).findAllByRole("button", { name: /^Stop tracking deals for / }))[0]!;
+    const title = stop.getAttribute("aria-label")!.replace("Stop tracking deals for ", "");
+    fireEvent.click(stop);
+    expect(await within(list).findByRole("button", { name: `Track deals for ${title}` })).toBeTruthy();
+    // The engine announces a change and the list is read again while the write is still pending.
+    act(() => listeners.forEach((l) => l({ type: "data", topics: ["wishlist"] })));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(within(screen.getByRole("list", { name: "Wishlist" })).getByRole("button", { name: `Track deals for ${title}` })).toBeTruthy();
+    release();
+    await waitFor(() => expect(screen.getByText(`Stopped tracking deals for “${title}”.`)).toBeTruthy());
+    expect(within(screen.getByRole("list", { name: "Wishlist" })).getByRole("button", { name: `Track deals for ${title}` })).toBeTruthy();
+  });
+
   it("says so, and reverts, when muting doesn't save", async () => {
     const engine = sampleEngine();
     vi.spyOn(engine, "setMuted").mockRejectedValue(new Error("db"));

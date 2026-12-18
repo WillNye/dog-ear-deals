@@ -64,6 +64,29 @@ describe("LibraryScreen", () => {
     for (const card of within(list).getAllByRole("article")) expect(card.textContent).not.toContain("Audible");
   });
 
+  it("says there are no ebooks yet, and which stores we read", async () => {
+    const { engine } = libraryFake({
+      summary: [
+        { retailer: "audible", tracked: true, count: 1, sync: sync("audible", Date.now() - HOUR) },
+        { retailer: "kindle", tracked: true, count: 0, sync: sync("kindle", Date.now() - HOUR) },
+      ],
+      books: [owned("Field Guide to Small Hours")],
+    });
+    renderScreen(<LibraryScreen />, engine, "/library?format=ebook");
+    expect(await screen.findByText(/^No ebooks in your library yet\./)).toBeTruthy();
+    expect(screen.getByText(/We read your Kindle library; books you buy there show up after the next sync\./)).toBeTruthy();
+  });
+
+  it("says ownership is unknown for Chirp once, with one sign-in", async () => {
+    renderScreen(<LibraryScreen />, sampleEngine(), "/library");
+    await screen.findByText("Ownership unknown");
+    expect(screen.getAllByText("Ownership unknown").length).toBe(1);
+    expect(screen.getAllByText(/We can't see what you already own on Chirp/).length).toBe(1);
+    const signIns = screen.getAllByRole("link", { name: /^Sign in for Chirp/ });
+    expect(signIns.length).toBe(1);
+    expect(signIns[0]!.getAttribute("href")).toBe("/settings/stores?connect=chirp");
+  });
+
   it("reads the format from the URL and clears it from the empty state", async () => {
     const { engine, library } = libraryFake({
       summary: [{ retailer: "audible", tracked: true, count: 1, sync: sync("audible", Date.now() - HOUR) }],
